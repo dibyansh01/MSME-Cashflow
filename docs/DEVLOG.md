@@ -1,7 +1,7 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
-## 2026-10-11 — P1-T1: Money helpers & Decimal migration plan (in review on `feat/p1-t1-money-helpers`)
+## 2026-10-11 — P1-T1: Money helpers & Decimal migration plan (merged into dev via PR #13)
 - Implemented `lib/money.ts` providing pure Decimal arithmetic (`d`, `zero`, `add`, `sub`, `mul`, `div`, `pct`, `roundHalfUp2`, `roundBankers2`, `allocate`, `eq`, `gt`, `gte`, `lt`, `lte`, `isZero`, `isPositive`, `isNegative`, `formatINR`). Zero new dependencies (reuses `Prisma.Decimal` backed by `decimal.js`).
 - Addressed banking-grade financial rounding: unrounded intermediate calculations, round-half-up for Indian GST/statutory compliance, banker's round-half-to-even for banking reconciliation, zero-loss multi-part apportionment via largest-remainder algorithm (`allocate`), and residual tax balancing (`tax = gross - base`).
 - Added full unit test suite `tests/unit/money.test.ts` (23 tests passing) validating exact precision, Indian comma parsing (`1,23,456.78`), 10,000-iteration accumulation drift, GST back-calculations, and INR formatting.
