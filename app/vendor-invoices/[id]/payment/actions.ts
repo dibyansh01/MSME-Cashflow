@@ -1,88 +1,110 @@
 'use server'
 
 import { prisma } from '@/lib/db/prisma'
+import {
+  d,
+  zero,
+  add,
+  sub,
+  roundHalfUp2,
+  gt,
+  isPositive,
+  isZero,
+  formatINR,
+  MoneyError,
+  Decimal,
+} from '@/lib/money'
 import { revalidatePath } from 'next/cache'
 
 export async function addVendorPayment(
-    prevState: { error?: string } | null,
-    formData: FormData
+  prevState: { error?: string } | null,
+  formData: FormData
 ) {
-    const vendorInvoiceId = formData.get('invoiceId') as string
-    const amountStr = formData.get('amount') as string
-    const method = formData.get('method') as string
-    const reference = formData.get('reference') as string
-    const notes = formData.get('notes') as string
-    const paymentDateStr = formData.get('paymentDate') as string
+  const vendorInvoiceId = formData.get('invoiceId') as string
+  const amountStr = formData.get('amount') as string
+  const method = formData.get('method') as string
+  const reference = formData.get('reference') as string
+  const notes = formData.get('notes') as string
+  const paymentDateStr = formData.get('paymentDate') as string
 
-    const amount = Number(amountStr)
-    const paymentDate = new Date(paymentDateStr)
-
-    if (!vendorInvoiceId || !amount || amount <= 0) {
-        return { error: 'Please enter a valid payment amount' }
+  let amount: Decimal
+  try {
+    amount = roundHalfUp2(d(amountStr))
+    if (!isPositive(amount)) {
+      return { error: 'Please enter a valid payment amount greater than zero' }
     }
-
-    if (isNaN(paymentDate.getTime())) {
-        return { error: 'Please select a valid payment date' }
+  } catch (err) {
+    if (err instanceof MoneyError) {
+      return { error: err.message }
     }
+    return { error: 'Please enter a valid payment amount' }
+  }
 
-    const invoice = await prisma.vendorInvoice.findUnique({
-        where: { id: vendorInvoiceId },
-        include: { payments: true },
-    })
+  const paymentDate = new Date(paymentDateStr)
+  if (!vendorInvoiceId) {
+    return { error: 'Vendor Invoice ID is required' }
+  }
+  if (isNaN(paymentDate.getTime())) {
+    return { error: 'Please select a valid payment date' }
+  }
 
-    if (!invoice) {
-        return { error: 'Vendor Invoice not found' }
+  const invoice = await prisma.vendorInvoice.findUnique({
+    where: { id: vendorInvoiceId },
+    include: { payments: true },
+  })
+
+  if (!invoice) {
+    return { error: 'Vendor Invoice not found' }
+  }
+
+  const totalPaidSoFar = invoice.payments.reduce(
+    (acc, p) => add(acc, p.amount),
+    zero()
+  )
+
+  const newTotalPaid = add(totalPaidSoFar, amount)
+  const totalInvoiceAmount = add(invoice.invoiceAmount, invoice.gstAmount ?? zero())
+
+  if (gt(newTotalPaid, totalInvoiceAmount)) {
+    return {
+      error: `Payment exceeds outstanding balance. Outstanding is ${formatINR(invoice.outstandingAmount)}`,
     }
+  }
 
-    const totalPaidSoFar = invoice.payments.reduce(
-        (sum, p) => sum + p.amount,
-        0
-    )
+  const newOutstanding = sub(totalInvoiceAmount, newTotalPaid)
 
-    const newTotalPaid = totalPaidSoFar + amount
+  let newStatus: 'UNPAID' | 'PARTIAL' | 'PAID' = 'UNPAID'
+  if (isZero(newOutstanding)) {
+    newStatus = 'PAID'
+  } else if (isPositive(newTotalPaid)) {
+    newStatus = 'PARTIAL'
+  }
 
-    if (newTotalPaid > invoice.invoiceAmount) {
-        return {
-            error: `Payment exceeds outstanding balance. Outstanding is ₹${invoice.outstandingAmount.toLocaleString()}`,
-        }
-    }
+  await prisma.$transaction([
+    prisma.vendorPayment.create({
+      data: {
+        vendorInvoiceId,
+        amount,
+        method,
+        reference,
+        notes,
+        paymentDate,
+      },
+    }),
 
-    const newOutstanding =
-        invoice.invoiceAmount - newTotalPaid
+    prisma.vendorInvoice.update({
+      where: { id: vendorInvoiceId },
+      data: {
+        paidAmount: newTotalPaid,
+        outstandingAmount: newOutstanding,
+        status: newStatus,
+      },
+    }),
+  ])
 
-    let newStatus: 'UNPAID' | 'PARTIAL' | 'PAID' = 'UNPAID'
+  revalidatePath(`/vendor-invoices/${vendorInvoiceId}`)
+  revalidatePath('/vendor-invoices')
+  revalidatePath('/dashboard')
 
-    if (newOutstanding === 0) {
-        newStatus = 'PAID'
-    } else if (newTotalPaid > 0) {
-        newStatus = 'PARTIAL'
-    }
-
-    await prisma.$transaction([
-        prisma.vendorPayment.create({
-            data: {
-                vendorInvoiceId,
-                amount,
-                method,
-                reference,
-                notes,
-                paymentDate,
-            },
-        }),
-
-        prisma.vendorInvoice.update({
-            where: { id: vendorInvoiceId },
-            data: {
-                paidAmount: newTotalPaid,
-                outstandingAmount: newOutstanding,
-                status: newStatus,
-            },
-        }),
-    ])
-
-    revalidatePath(`/vendor-invoices/${vendorInvoiceId}`)
-    revalidatePath('/vendor-invoices')
-    revalidatePath('/dashboard')
-
-    return { success: true, message: 'Payment recorded successfully!' }
+  return { success: true, message: 'Payment recorded successfully!' }
 }

@@ -14,7 +14,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; schedule in `docs/ANTIGRAVITY_P
 
 ## Phase 1 — Foundation (weeks 1–5)
 - [x] P1-T1 `lib/money.ts` + ADR (merged 2026-10-11)
-- [ ] P1-T2 Money columns → Decimal **[HUMAN GATE]**
+- [x] P1-T2 Money columns → Decimal **[HUMAN GATE]** (merged 2026-10-18)
 - [ ] P1-T3 Tenancy foundation (Organization, Membership, tenant client, RLS) **[HUMAN GATE]**
 - [ ] P1-T4 Move all data access to tenant client + cross-tenant tests
 - [ ] P1-T5 Permissions map, server-side enforcement, export RBAC

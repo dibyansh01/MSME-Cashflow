@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/db/prisma'
 import Link from 'next/link'
+import { formatINR, add, isPositive, zero } from '@/lib/money'
 
 export default async function VendorInvoiceDetail({
   params,
@@ -32,10 +33,30 @@ export default async function VendorInvoiceDetail({
       <div className="grid grid-cols-2 gap-4 border rounded p-4">
         <div>
           <div className="text-sm text-gray-500">
-            Invoice Amount
+            Base Amount
           </div>
           <div className="font-bold">
-            ₹{invoice.invoiceAmount.toLocaleString()}
+            {formatINR(invoice.invoiceAmount)}
+          </div>
+        </div>
+
+        {invoice.gstAmount && isPositive(invoice.gstAmount) && (
+          <div>
+            <div className="text-sm text-gray-500">
+              GST ({invoice.gstRate}%)
+            </div>
+            <div className="font-bold">
+              {formatINR(invoice.gstAmount)}
+            </div>
+          </div>
+        )}
+
+        <div>
+          <div className="text-sm text-gray-500">
+            Total Amount
+          </div>
+          <div className="font-bold text-lg">
+            {formatINR(add(invoice.invoiceAmount, invoice.gstAmount ?? zero()))}
           </div>
         </div>
 
@@ -44,7 +65,7 @@ export default async function VendorInvoiceDetail({
             Outstanding
           </div>
           <div className="font-bold text-red-600">
-            ₹{invoice.outstandingAmount.toLocaleString()}
+            {formatINR(invoice.outstandingAmount)}
           </div>
         </div>
 
@@ -89,7 +110,7 @@ export default async function VendorInvoiceDetail({
           {invoice.payments.map((p: any) => (
             <li key={p.id} className="border-b pb-2">
               <div className="text-sm font-medium">
-                ₹{p.amount.toLocaleString()} — {p.method}
+                {formatINR(p.amount)} — {p.method}
               </div>
               <div className="text-xs text-gray-600">
                 {new Date(p.paymentDate).toLocaleDateString()}

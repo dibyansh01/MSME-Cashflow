@@ -2,8 +2,17 @@
 
 import { prisma } from '@/lib/db/prisma'
 import { calculateGstAmounts } from '@/lib/utils/invoice'
+import {
+  d,
+  zero,
+  sub,
+  roundHalfUp2,
+  isPositive,
+  isZero,
+  MoneyError,
+  Decimal,
+} from '@/lib/money'
 import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
 
 export type VendorInvoiceFormState = {
   message?: string
@@ -13,7 +22,7 @@ export type VendorInvoiceFormState = {
 
 export async function createVendorInvoice(prevState: VendorInvoiceFormState, formData: FormData): Promise<VendorInvoiceFormState> {
   const vendorId = formData.get('vendorId') as string
-  let invoiceNo = formData.get('invoiceNo') as string
+  const invoiceNo = formData.get('invoiceNo') as string
   const invoiceDateStr = formData.get('invoiceDate') as string
   const dueDateStr = formData.get('dueDate') as string
   const amountStr = formData.get('amount') as string
@@ -23,34 +32,57 @@ export async function createVendorInvoice(prevState: VendorInvoiceFormState, for
     return { error: 'Please fill in all required fields' }
   }
 
-
-
-  const invoiceAmountEntered = parseFloat(amountStr)
-  if (isNaN(invoiceAmountEntered) || invoiceAmountEntered <= 0) {
-    return { error: 'Amount must be a positive number' }
+  let invoiceAmountEntered: Decimal
+  try {
+    invoiceAmountEntered = roundHalfUp2(d(amountStr))
+    if (!isPositive(invoiceAmountEntered)) {
+      return { error: 'Amount must be a positive number' }
+    }
+  } catch (err) {
+    if (err instanceof MoneyError) {
+      return { error: err.message }
+    }
+    return { error: 'Amount must be a valid monetary value' }
   }
 
   const isGstInclusive = formData.get('isGstInclusive') === 'true'
   const isGstEligible = formData.get('isGstEligible') === 'true'
   const gstRateStr = formData.get('gstRate') as string
-  const gstRate = gstRateStr ? Number(gstRateStr) : null
+  let gstRate: number | null = null
+  if (gstRateStr) {
+    const parsed = Number(gstRateStr)
+    if (!isNaN(parsed) && parsed >= 0) {
+      gstRate = parsed
+    }
+  }
 
-  const { baseAmount: invoiceAmount, gstAmount, totalAmount: outstandingAmount } = calculateGstAmounts({
+  const { baseAmount: invoiceAmount, gstAmount, totalAmount: grossAmount } = calculateGstAmounts({
     amountEntered: invoiceAmountEntered,
     gstRate,
     isGstInclusive
   })
 
-  // Determine status (handle paidAmount logic if any, but default paidAmount=0 from form usually)
-  // The form has paidAmount input.
   const paidAmountStr = formData.get('paidAmount') as string
-  const paidAmount = paidAmountStr ? Number(paidAmountStr) : 0
+  let paidAmount: Decimal = zero()
+  if (paidAmountStr && paidAmountStr.trim()) {
+    try {
+      paidAmount = roundHalfUp2(d(paidAmountStr))
+      if (paidAmount.isNegative()) {
+        return { error: 'Paid amount cannot be negative' }
+      }
+    } catch {
+      return { error: 'Invalid paid amount' }
+    }
+  }
 
-  const finalOutstandingAmount = outstandingAmount - paidAmount
+  const finalOutstandingAmount = sub(grossAmount, paidAmount)
 
   let status: 'UNPAID' | 'PARTIAL' | 'PAID' = 'UNPAID'
-  if (finalOutstandingAmount <= 0) status = 'PAID' // Should typically be 0
-  else if (paidAmount > 0) status = 'PARTIAL'
+  if (finalOutstandingAmount.isNegative() || isZero(finalOutstandingAmount)) {
+    status = 'PAID'
+  } else if (isPositive(paidAmount)) {
+    status = 'PARTIAL'
+  }
 
   const invoiceDate = new Date(invoiceDateStr)
   const dueDate = new Date(dueDateStr)
@@ -68,13 +100,13 @@ export async function createVendorInvoice(prevState: VendorInvoiceFormState, for
         isGstInclusive,
         isGstEligible,
         paidAmount,
-        outstandingAmount: finalOutstandingAmount,
+        outstandingAmount: finalOutstandingAmount.isNegative() ? zero() : finalOutstandingAmount,
         status,
         description,
       },
-    });
+    })
 
-    revalidatePath('/vendor-invoices');
+    revalidatePath('/vendor-invoices')
     return { success: true, message: 'Vendor Invoice created successfully' }
   } catch (e) {
     console.error(e)

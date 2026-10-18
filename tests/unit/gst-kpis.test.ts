@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
+import { Prisma } from "@prisma/client";
+import { zero, add, sub, roundHalfUp2, type MoneyInput } from "@/lib/money";
 
 interface GstItem {
-  gstAmount: number | null;
+  gstAmount: MoneyInput | null;
   isGstEligible?: boolean;
 }
 
@@ -14,47 +16,54 @@ export function calculateGstKpiSummary({
   vendorInvoices: GstItem[];
   expenses: GstItem[];
 }) {
-  const gstCollected = salesInvoices.reduce((sum, inv) => sum + (inv.gstAmount || 0), 0);
+  let gstCollected = zero();
+  let gstPaidClaimable = zero();
+  let gstPaidNonClaimable = zero();
 
-  let gstPaidClaimable = 0;
-  let gstPaidNonClaimable = 0;
+  for (const inv of salesInvoices) {
+    if (inv.gstAmount !== null && inv.gstAmount !== undefined) {
+      gstCollected = add(gstCollected, inv.gstAmount);
+    }
+  }
 
   for (const inv of vendorInvoices) {
-    const amount = inv.gstAmount || 0;
-    if (inv.isGstEligible) {
-      gstPaidClaimable += amount;
-    } else {
-      gstPaidNonClaimable += amount;
+    if (inv.gstAmount !== null && inv.gstAmount !== undefined) {
+      if (inv.isGstEligible) {
+        gstPaidClaimable = add(gstPaidClaimable, inv.gstAmount);
+      } else {
+        gstPaidNonClaimable = add(gstPaidNonClaimable, inv.gstAmount);
+      }
     }
   }
 
   for (const exp of expenses) {
-    const amount = exp.gstAmount || 0;
-    if (exp.isGstEligible) {
-      gstPaidClaimable += amount;
-    } else {
-      gstPaidNonClaimable += amount;
+    if (exp.gstAmount !== null && exp.gstAmount !== undefined) {
+      if (exp.isGstEligible) {
+        gstPaidClaimable = add(gstPaidClaimable, exp.gstAmount);
+      } else {
+        gstPaidNonClaimable = add(gstPaidNonClaimable, exp.gstAmount);
+      }
     }
   }
 
-  const netGstPayable = gstCollected - gstPaidClaimable;
+  const netGstPayable = sub(gstCollected, gstPaidClaimable);
 
   return {
-    gstCollected,
-    gstPaidClaimable,
-    gstPaidNonClaimable,
-    netGstPayable,
+    gstCollected: roundHalfUp2(gstCollected).toNumber(),
+    gstPaidClaimable: roundHalfUp2(gstPaidClaimable).toNumber(),
+    gstPaidNonClaimable: roundHalfUp2(gstPaidNonClaimable).toNumber(),
+    netGstPayable: roundHalfUp2(netGstPayable).toNumber(),
   };
 }
 
 describe("GST KPI Calculations (ported from verify-gst-kpis.ts)", () => {
-  it("calculates claimable, non-claimable, and net payable accurately", () => {
+  it("calculates claimable, non-claimable, and net payable accurately with Decimal inputs", () => {
     const summary = calculateGstKpiSummary({
-      salesInvoices: [{ gstAmount: 180 }],
-      vendorInvoices: [{ gstAmount: 90, isGstEligible: true }],
+      salesInvoices: [{ gstAmount: new Prisma.Decimal("180.00") }],
+      vendorInvoices: [{ gstAmount: new Prisma.Decimal("90.00"), isGstEligible: true }],
       expenses: [
-        { gstAmount: 10, isGstEligible: false },
-        { gstAmount: 18, isGstEligible: true },
+        { gstAmount: new Prisma.Decimal("10.00"), isGstEligible: false },
+        { gstAmount: new Prisma.Decimal("18.00"), isGstEligible: true },
       ],
     });
 
@@ -77,9 +86,9 @@ describe("GST KPI Calculations (ported from verify-gst-kpis.ts)", () => {
     expect(summary.netGstPayable).toBe(0);
   });
 
-  it("handles null gstAmount entries without throwing", () => {
+  it("handles null and undefined gstAmount entries without throwing", () => {
     const summary = calculateGstKpiSummary({
-      salesInvoices: [{ gstAmount: null }, { gstAmount: 50 }],
+      salesInvoices: [{ gstAmount: null }, { gstAmount: "50.00" }],
       vendorInvoices: [{ gstAmount: null, isGstEligible: true }],
       expenses: [{ gstAmount: null, isGstEligible: false }],
     });

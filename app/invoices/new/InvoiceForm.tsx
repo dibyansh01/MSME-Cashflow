@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { createInvoice, type InvoiceFormState } from '../actions'
 import { calculateGstAmounts } from '@/lib/utils/invoice'
+import { formatINR } from '@/lib/money'
 
 export default function InvoiceForm({ customers }: { customers: { id: string; name: string }[] }) {
     const initialState: InvoiceFormState = {
@@ -170,16 +171,16 @@ export default function InvoiceForm({ customers }: { customers: { id: string; na
 
                     <div className="grid grid-cols-2 gap-4 text-sm text-gray-600 bg-gray-100 p-3 rounded">
                         <div>Base Amount:</div>
-                        <div className="text-right font-medium">₹{calculatedBaseAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                        <div className="text-right font-medium">{formatINR(calculatedBaseAmount)}</div>
 
                         <div>GST ({gstRate}%):</div>
-                        <div className="text-right font-medium">₹{gstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                        <div className="text-right font-medium">{formatINR(gstAmount)}</div>
                     </div>
                 </div>
 
                 <div className="flex justify-between items-center border-t pt-3 mt-2">
                     <span className="font-medium text-gray-700">Total Invoice Value:</span>
-                    <span className="text-xl font-bold">₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                    <span className="text-xl font-bold">{formatINR(totalAmount)}</span>
                 </div>
             </div>
 

@@ -3,6 +3,8 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { Pool } from 'pg'
 import dotenv from 'dotenv'
 import bcrypt from 'bcrypt'
+import { calculateGstAmounts } from '../lib/utils/invoice'
+import { d, zero, sub } from '../lib/money'
 
 dotenv.config()
 
@@ -30,11 +32,6 @@ const addDays = (date: Date, days: number): Date => {
     const result = new Date(date);
     result.setDate(result.getDate() + days);
     return result;
-};
-
-const getRandomFloat = (min: number, max: number, decimals: number = 2) => {
-    const str = (Math.random() * (max - min) + min).toFixed(decimals);
-    return parseFloat(str);
 };
 
 // --- Data Constants ---
@@ -89,17 +86,10 @@ const GST_RATES = [0, 5, 12, 18, 28];
 async function main() {
     console.log('Start seeding ...');
 
-    // 1. Cleanup existing data (Order matters for foreign keys)
-
-
-    // ... imports
-
-    // ... existing code ...
-
     console.log('Cleaning up old data...');
     // Cash In
-    await prisma.paymentEntry.deleteMany({});
     await prisma.followUp.deleteMany({});
+    await prisma.paymentEntry.deleteMany({});
     await prisma.invoice.deleteMany({});
     await prisma.customer.deleteMany({});
 
@@ -113,38 +103,25 @@ async function main() {
     // Users
     await prisma.user.deleteMany({});
 
-    console.log('Cleared existing data.');
+    console.log('Old data cleared.');
 
     // 1. Create Users
-    const hashedPassword = await bcrypt.hash('password123', 10);
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash('password123', salt);
 
-    await prisma.user.createMany({
-        data: [
-            {
-                name: "Admin User",
-                email: "test@email.com",
-                password: hashedPassword,
-                role: "OWNER"
-            },
-            {
-                name: "Accounts Manager",
-                email: "accounts@msme.com",
-                password: hashedPassword,
-                role: "ACCOUNTS"
-            },
-            {
-                name: "Sales Executive",
-                email: "sales@msme.com",
-                password: hashedPassword,
-                role: "SALES"
-            }
-        ]
-    });
-    console.log('Created test users.');
+    const users = [
+        { name: 'Admin Owner', email: 'test@email.com', role: 'OWNER', password: hashedPassword },
+        { name: 'Accounts Manager', email: 'accounts@msme.com', role: 'ACCOUNTS', password: hashedPassword },
+        { name: 'Sales Executive', email: 'sales@msme.com', role: 'SALES', password: hashedPassword },
+    ];
 
-    const customers = [];
+    for (const u of users) {
+        await prisma.user.create({ data: u });
+    }
+    console.log(`Created ${users.length} users.`);
 
     // 2. Create Customers
+    const customers = [];
     for (let i = 0; i < 20; i++) {
         const isCompany = Math.random() > 0.3;
         const name = isCompany ? getRandomElement(COMPANY_NAMES) + ` ${i}` : getRandomElement(NAMES) + ` ${i}`;
@@ -172,14 +149,17 @@ async function main() {
             const isOverdue = dueDate < today;
 
             // Financials
-            const baseAmount = getRandomInt(1000, 50000);
+            const baseAmount = d(getRandomInt(1000, 50000));
             const gstRate = getRandomElement(GST_RATES);
-            const gstAmount = parseFloat((baseAmount * (gstRate / 100)).toFixed(2));
-            const totalAmount = baseAmount + gstAmount;
+            const { gstAmount, totalAmount } = calculateGstAmounts({
+                amountEntered: baseAmount,
+                gstRate,
+                isGstInclusive: false
+            });
 
             // Status Logic
             let status = 'UNPAID';
-            let paidAmount = 0;
+            let paidAmount = zero();
             const scenario = Math.random();
 
             if (scenario < 0.3) {
@@ -188,18 +168,19 @@ async function main() {
             }
             else if (scenario < 0.6) {
                 status = isOverdue ? 'OVERDUE' : 'UNPAID';
-                paidAmount = 0;
+                paidAmount = zero();
             }
             else if (scenario < 0.7) {
                 status = 'PARTIAL';
-                paidAmount = getRandomInt(100, Math.floor(totalAmount - 100));
+                const maxPartial = Math.max(100, Math.floor(totalAmount.toNumber() - 100));
+                paidAmount = d(getRandomInt(100, maxPartial));
             }
             else {
                 status = isOverdue ? 'OVERDUE' : 'UNPAID';
             }
 
-            if (paidAmount >= totalAmount) status = 'PAID';
-            else if (paidAmount > 0) status = 'PARTIAL';
+            if (paidAmount.greaterThanOrEqualTo(totalAmount)) status = 'PAID';
+            else if (paidAmount.greaterThan(0)) status = 'PARTIAL';
             else if (isOverdue) status = 'OVERDUE';
 
             const invoice = await prisma.invoice.create({
@@ -215,13 +196,13 @@ async function main() {
                     isGstInclusive: false,
 
                     paidAmount: paidAmount,
-                    outstandingAmount: totalAmount - paidAmount,
+                    outstandingAmount: sub(totalAmount, paidAmount),
                     status: status,
                 }
             });
             invoiceCount++;
 
-            if (paidAmount > 0) {
+            if (paidAmount.greaterThan(0)) {
                 await prisma.paymentEntry.create({
                     data: {
                         invoiceId: invoice.id,
@@ -248,7 +229,6 @@ async function main() {
         }
     }
     console.log(`Created ${invoiceCount} customer invoices.`);
-
 
     // --- CASH OUT SEEDING ---
 
@@ -283,12 +263,14 @@ async function main() {
         const relatedVendor = Math.random() > 0.5 ? getRandomElement(vendors) : null;
 
         // Financials
-        const baseAmount = getRandomInt(500, 15000);
+        const baseAmount = d(getRandomInt(500, 15000));
         const gstRate = getRandomElement(GST_RATES);
-        const gstAmount = parseFloat((baseAmount * (gstRate / 100)).toFixed(2));
+        const { gstAmount } = calculateGstAmounts({
+            amountEntered: baseAmount,
+            gstRate,
+            isGstInclusive: false
+        });
 
-        // GST Eligibility (Claimable vs Blocked)
-        // 80% Eligible, 20% Blocked
         const isGstEligible = Math.random() < 0.8;
 
         await prisma.expense.create({
@@ -323,17 +305,18 @@ async function main() {
             const isOverdue = dueDate < today;
 
             // Financials
-            const baseAmount = getRandomInt(2000, 70000);
+            const baseAmount = d(getRandomInt(2000, 70000));
             const gstRate = getRandomElement(GST_RATES);
-            // Vendor invoices usually have GST
-            const gstAmount = parseFloat((baseAmount * (gstRate / 100)).toFixed(2));
-            const totalAmount = baseAmount + gstAmount;
+            const { gstAmount, totalAmount } = calculateGstAmounts({
+                amountEntered: baseAmount,
+                gstRate,
+                isGstInclusive: false
+            });
 
-            const isGstEligible = Math.random() < 0.9; // 90% claimable for vendors
+            const isGstEligible = Math.random() < 0.9;
 
-            // Scenario: 40% Paid, 30% Unpaid, 30% Overdue
             let status = 'UNPAID';
-            let paidAmount = 0;
+            let paidAmount = zero();
             const scenario = Math.random();
 
             if (scenario < 0.4) {
@@ -341,15 +324,15 @@ async function main() {
                 paidAmount = totalAmount;
             } else if (scenario < 0.7) {
                 status = isOverdue ? 'OVERDUE' : 'UNPAID';
-                paidAmount = 0;
+                paidAmount = zero();
             } else {
-                // Partial
                 status = 'PARTIAL';
-                paidAmount = getRandomInt(500, Math.floor(totalAmount - 100));
+                const maxPartial = Math.max(500, Math.floor(totalAmount.toNumber() - 100));
+                paidAmount = d(getRandomInt(500, maxPartial));
             }
 
-            if (paidAmount >= totalAmount) status = 'PAID';
-            else if (paidAmount > 0) status = 'PARTIAL';
+            if (paidAmount.greaterThanOrEqualTo(totalAmount)) status = 'PAID';
+            else if (paidAmount.greaterThan(0)) status = 'PARTIAL';
             else if (isOverdue) status = 'OVERDUE';
 
             const vinv = await prisma.vendorInvoice.create({
@@ -366,13 +349,13 @@ async function main() {
                     isGstEligible: isGstEligible,
 
                     paidAmount: paidAmount,
-                    outstandingAmount: totalAmount - paidAmount,
+                    outstandingAmount: sub(totalAmount, paidAmount),
                     status: status
                 }
             });
             vendorInvoiceCount++;
 
-            if (paidAmount > 0) {
+            if (paidAmount.greaterThan(0)) {
                 await prisma.vendorPayment.create({
                     data: {
                         vendorInvoiceId: vinv.id,
