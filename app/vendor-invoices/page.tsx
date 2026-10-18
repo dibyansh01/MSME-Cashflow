@@ -5,10 +5,18 @@ import Link from 'next/link'
 import { Pagination } from '@/app/components/ui/Pagination'
 import { Badge } from '@/app/components/ui/Badge'
 import { Search } from '@/app/components/ui/Search'
-// import { getNextNDays, getDateRangeFromPreset } from '@/lib/utils/date'
+import {
+  add,
+  formatINR,
+  gt,
+  isPositive,
+  isZero,
+  zero,
+} from '@/lib/money'
+
 function getDateRangeFromPreset(preset: string) {
   const now = new Date()
-  const today = new Date(now.setHours(0, 0, 0, 0))
+  now.setHours(0, 0, 0, 0)
 
   if (preset === 'this_month') {
     return {
@@ -199,22 +207,22 @@ export default async function VendorInvoicesPage({
           <tbody className="divide-y divide-border">
             {invoices.map((inv: any) => {
               const isOverdue =
-                inv.outstandingAmount > 0 && inv.dueDate < today
+                gt(inv.outstandingAmount, 0) && new Date(inv.dueDate) < today
 
               let displayStatus: 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE' =
                 'UNPAID'
 
-              if (inv.outstandingAmount === 0) {
+              if (isZero(inv.outstandingAmount)) {
                 displayStatus = 'PAID'
               } else if (isOverdue) {
                 displayStatus = 'OVERDUE'
-              } else if (inv.paidAmount > 0) {
+              } else if (isPositive(inv.paidAmount)) {
                 displayStatus = 'PARTIAL'
               } else {
                 displayStatus = 'UNPAID'
               }
 
-              const totalAmount = inv.invoiceAmount + (inv.gstAmount || 0);
+              const totalAmount = add(inv.invoiceAmount, inv.gstAmount ?? zero())
 
               return (
                 <tr key={inv.id} className="hover:bg-muted/50 transition-colors">
@@ -234,19 +242,19 @@ export default async function VendorInvoicesPage({
                     {new Date(inv.dueDate).toLocaleDateString()}
                   </td>
                   <td className="p-3 text-right">
-                    ₹{inv.invoiceAmount.toLocaleString()}
+                    {formatINR(inv.invoiceAmount)}
                   </td>
                   <td className="p-3 text-right text-muted-foreground">
-                    {inv.gstAmount ? `₹${inv.gstAmount.toLocaleString()}` : '-'}
+                    {inv.gstAmount && isPositive(inv.gstAmount) ? formatINR(inv.gstAmount) : '-'}
                   </td>
                   <td className="p-3 text-right font-medium">
-                    ₹{totalAmount.toLocaleString()}
+                    {formatINR(totalAmount)}
                   </td>
                   <td className="p-3 text-right text-green-600 dark:text-green-400">
-                    {inv.paidAmount > 0 ? `₹${inv.paidAmount.toLocaleString()}` : '-'}
+                    {isPositive(inv.paidAmount) ? formatINR(inv.paidAmount) : '-'}
                   </td>
                   <td className="p-3 text-right font-medium text-red-600 dark:text-red-400">
-                    ₹{inv.outstandingAmount.toLocaleString()}
+                    {formatINR(inv.outstandingAmount)}
                   </td>
                   <td className="p-3">
                     {displayStatus === 'OVERDUE' && (

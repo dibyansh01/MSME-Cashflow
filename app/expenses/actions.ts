@@ -2,6 +2,13 @@
 
 import { prisma } from '@/lib/db/prisma'
 import { calculateGstAmounts } from '@/lib/utils/invoice'
+import {
+  d,
+  roundHalfUp2,
+  isPositive,
+  MoneyError,
+  Decimal,
+} from '@/lib/money'
 import { revalidatePath } from 'next/cache'
 
 export type ExpenseFormState = {
@@ -24,18 +31,36 @@ export async function createExpense(
     return { error: 'Please fill in all required fields' }
   }
 
+  let amountEntered: Decimal
+  try {
+    amountEntered = roundHalfUp2(d(amountRaw as string))
+    if (!isPositive(amountEntered)) {
+      return { error: 'Expense amount must be greater than zero' }
+    }
+  } catch (err) {
+    if (err instanceof MoneyError) {
+      return { error: err.message }
+    }
+    return { error: 'Invalid expense amount' }
+  }
+
   try {
     const expenseDate = new Date(expenseDateStr)
     const vendorId = vendorIdRaw || null
 
-    const amountEntered = Number(amountRaw)
     const isGstInclusive = formData.get('isGstInclusive') === 'true'
     const isGstEligible = formData.get('isGstEligible') === 'true'
     const gstRateStr = formData.get('gstRate') as string
-    const gstRate = gstRateStr ? Number(gstRateStr) : null
+    let gstRate: number | null = null
+    if (gstRateStr) {
+      const parsed = Number(gstRateStr)
+      if (!isNaN(parsed) && parsed >= 0) {
+        gstRate = parsed
+      }
+    }
 
     const { baseAmount: amount, gstAmount } = calculateGstAmounts({
-      amountEntered: amountEntered,
+      amountEntered,
       gstRate,
       isGstInclusive
     })

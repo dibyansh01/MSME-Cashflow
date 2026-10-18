@@ -1,6 +1,17 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-10-18 — P1-T2: Move money columns to Decimal (merged into dev) [HUMAN GATE]
+- Migrated 11 financial database columns across 5 tables (`Invoice`, `PaymentEntry`, `Expense`, `VendorInvoice`, `VendorPayment`) from IEEE-754 `Float` (`DoublePrecision`) to PostgreSQL `DECIMAL(14,2)`.
+- Generated and safely applied migration `20261018093500_money_columns_to_decimal`. Documented safety review and reversible rollback steps in `docs/runbooks/migrations.md`.
+- Rewrote `calculateGstAmounts` in `lib/utils/invoice.ts` with pure `Decimal` math and statutory residual balancing (`tax = gross - base` for inclusive amounts), guaranteeing zero penny drift.
+- Refactored all mutation server actions (`invoices/actions.ts`, `invoices/[id]/payment/actions.ts`, `vendor-invoices/actions.ts`, `vendor-invoices/[id]/payment/actions.ts`, `expenses/actions.ts`) to use `lib/money.ts` helpers (`d`, `add`, `sub`, `roundHalfUp2`, `gt`, `isZero`).
+- Refactored analytics and services (`dashboardService.ts`, `gstAnalyticsService.ts`, `customerRisk.ts`, `export/route.ts`) to calculate with Decimal precision and format outputs with `formatINR`.
+- Fixed UI list views across invoices, vendor invoices, payables queue, customers, and vendors to eliminate JavaScript Decimal string concatenation and object equality bugs, standardizing on `formatINR`.
+- Updated `prisma/seed.ts` to use Decimal values and avoid `parseFloat`, while preserving documented demo accounts.
+- Added unit test suite `tests/unit/decimal-migration.test.ts` (5 tests) and updated `tests/unit/gst-calculation.test.ts` (7 tests) and `tests/unit/gst-kpis.test.ts` (4 tests) — all 56 tests passing.
+- Quality gates: `npm run typecheck`, `npm run lint` (0 errors), `npm test` (56/56), and `npm run build` (21/21 routes) all green.
+
 ## 2026-10-11 — P1-T1: Money helpers & Decimal migration plan (merged into dev via PR #13)
 - Implemented `lib/money.ts` providing pure Decimal arithmetic (`d`, `zero`, `add`, `sub`, `mul`, `div`, `pct`, `roundHalfUp2`, `roundBankers2`, `allocate`, `eq`, `gt`, `gte`, `lt`, `lte`, `isZero`, `isPositive`, `isNegative`, `formatINR`). Zero new dependencies (reuses `Prisma.Decimal` backed by `decimal.js`).
 - Addressed banking-grade financial rounding: unrounded intermediate calculations, round-half-up for Indian GST/statutory compliance, banker's round-half-to-even for banking reconciliation, zero-loss multi-part apportionment via largest-remainder algorithm (`allocate`), and residual tax balancing (`tax = gross - base`).

@@ -1,8 +1,20 @@
 'use server'
 
 import { prisma } from '@/lib/db/prisma'
+import {
+  d,
+  zero,
+  add,
+  sub,
+  roundHalfUp2,
+  gt,
+  isPositive,
+  isZero,
+  formatINR,
+  MoneyError,
+  Decimal,
+} from '@/lib/money'
 import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
 
 export async function addPayment(
   prevState: { error?: string } | null,
@@ -15,13 +27,23 @@ export async function addPayment(
   const notes = formData.get('notes') as string
   const paymentDateStr = formData.get('paymentDate') as string
 
-  const amount = Number(amountStr)
-  const paymentDate = new Date(paymentDateStr)
-
-  if (!invoiceId || !amount || amount <= 0) {
+  let amount: Decimal
+  try {
+    amount = roundHalfUp2(d(amountStr))
+    if (!isPositive(amount)) {
+      return { error: 'Please enter a valid payment amount greater than zero' }
+    }
+  } catch (err) {
+    if (err instanceof MoneyError) {
+      return { error: err.message }
+    }
     return { error: 'Please enter a valid payment amount' }
   }
 
+  const paymentDate = new Date(paymentDateStr)
+  if (!invoiceId) {
+    return { error: 'Invoice ID is required' }
+  }
   if (isNaN(paymentDate.getTime())) {
     return { error: 'Please select a valid payment date' }
   }
@@ -35,31 +57,29 @@ export async function addPayment(
     return { error: 'Invoice not found' }
   }
 
+  // Exact Decimal summation of prior payments
   const totalPaidSoFar = invoice.payments.reduce(
-    (sum, p) => sum + p.amount,
-    0
+    (acc, p) => add(acc, p.amount),
+    zero()
   )
 
-  const newTotalPaid = totalPaidSoFar + amount
+  const newTotalPaid = add(totalPaidSoFar, amount)
 
-  // Calculate total invoice amount (Base + GST)
-  const gstAmount = invoice.gstAmount || 0
-  const totalInvoiceAmount = invoice.invoiceAmount + gstAmount
+  // Total invoice amount = base + gst
+  const totalInvoiceAmount = add(invoice.invoiceAmount, invoice.gstAmount ?? zero())
 
-  if (newTotalPaid > totalInvoiceAmount) {
+  if (gt(newTotalPaid, totalInvoiceAmount)) {
     return {
-      error: `Payment exceeds outstanding balance. Outstanding is ₹${invoice.outstandingAmount.toLocaleString()}`,
+      error: `Payment exceeds outstanding balance. Outstanding is ${formatINR(invoice.outstandingAmount)}`,
     }
   }
 
-  const newOutstanding =
-    totalInvoiceAmount - newTotalPaid
+  const newOutstanding = sub(totalInvoiceAmount, newTotalPaid)
 
   let newStatus: 'UNPAID' | 'PARTIAL' | 'PAID' = 'UNPAID'
-
-  if (newOutstanding === 0) {
+  if (isZero(newOutstanding)) {
     newStatus = 'PAID'
-  } else if (newTotalPaid > 0) {
+  } else if (isPositive(newTotalPaid)) {
     newStatus = 'PARTIAL'
   }
 

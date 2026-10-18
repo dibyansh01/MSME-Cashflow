@@ -65,8 +65,8 @@ export async function GET(req: NextRequest) {
 
                 let status = 'New'
                 if (invoices.length > 0) {
-                    const hasOverdue = invoices.some((inv: any) => inv.outstandingAmount > 0 && new Date(inv.dueDate) < today)
-                    const totalOutstanding = invoices.reduce((sum: number, inv: any) => sum + inv.outstandingAmount, 0)
+                    const hasOverdue = invoices.some((inv: any) => Number(inv.outstandingAmount) > 0 && new Date(inv.dueDate) < today)
+                    const totalOutstanding = invoices.reduce((sum: number, inv: any) => sum + Number(inv.outstandingAmount), 0)
                     if (hasOverdue) status = 'Overdue'
                     else if (totalOutstanding > 0) status = 'Pending'
                     else status = 'Paid'
@@ -142,11 +142,11 @@ export async function GET(req: NextRequest) {
 
             // Transform
             data = data.map((inv: any) => {
-                const isOverdue = inv.outstandingAmount > 0 && new Date(inv.dueDate) < today
+                const isOverdue = Number(inv.outstandingAmount) > 0 && new Date(inv.dueDate) < today
                 let displayStatus = 'UNPAID'
-                if (inv.outstandingAmount === 0) displayStatus = 'PAID'
+                if (Number(inv.outstandingAmount) === 0) displayStatus = 'PAID'
                 else if (isOverdue) displayStatus = 'OVERDUE'
-                else if (inv.paidAmount > 0) displayStatus = 'PARTIAL'
+                else if (Number(inv.paidAmount) > 0) displayStatus = 'PARTIAL'
 
                 return {
                     invoiceNo: inv.invoiceNo,
@@ -154,8 +154,8 @@ export async function GET(req: NextRequest) {
                     location: inv.customer.location || '-',
                     invoiceDate: new Date(inv.invoiceDate).toLocaleDateString(),
                     dueDate: new Date(inv.dueDate).toLocaleDateString(),
-                    amount: inv.invoiceAmount,
-                    outstanding: inv.outstandingAmount,
+                    amount: Number(inv.invoiceAmount),
+                    outstanding: Number(inv.outstandingAmount),
                     status: displayStatus
                 }
             })
@@ -249,7 +249,7 @@ export async function GET(req: NextRequest) {
                     customer: inv.customer.name,
                     location: inv.customer.location || '-',
                     invoiceNo: inv.invoiceNo,
-                    outstanding: inv.outstandingAmount,
+                    outstanding: Number(inv.outstandingAmount),
                     dueDate: new Date(inv.dueDate).toLocaleDateString(),
                     method: fu.method,
                     status: fu.status,
@@ -305,8 +305,8 @@ export async function GET(req: NextRequest) {
                 today.setHours(0, 0, 0, 0)
                 let status = 'New'
                 if (invoices.length > 0) {
-                    const hasOverdue = invoices.some((inv: any) => inv.outstandingAmount > 0 && new Date(inv.dueDate) < today)
-                    const totalOutstanding = invoices.reduce((sum: number, inv: any) => sum + inv.outstandingAmount, 0)
+                    const hasOverdue = invoices.some((inv: any) => Number(inv.outstandingAmount) > 0 && new Date(inv.dueDate) < today)
+                    const totalOutstanding = invoices.reduce((sum: number, inv: any) => sum + Number(inv.outstandingAmount), 0)
                     if (hasOverdue) status = 'Overdue'
                     else if (totalOutstanding > 0) status = 'Pending'
                     else status = 'Paid'
@@ -415,19 +415,19 @@ export async function GET(req: NextRequest) {
             })
 
             data = data.map((inv: any) => {
-                const isOverdue = inv.outstandingAmount > 0 && new Date(inv.dueDate) < today
+                const isOverdue = Number(inv.outstandingAmount) > 0 && new Date(inv.dueDate) < today
                 let displayStatus = 'UNPAID'
-                if (inv.outstandingAmount === 0) displayStatus = 'PAID'
+                if (Number(inv.outstandingAmount) === 0) displayStatus = 'PAID'
                 else if (isOverdue) displayStatus = 'OVERDUE'
-                else if (inv.paidAmount > 0) displayStatus = 'PARTIAL'
+                else if (Number(inv.paidAmount) > 0) displayStatus = 'PARTIAL'
 
                 return {
                     invoiceNo: inv.invoiceNo,
                     vendor: inv.vendor.name,
                     invoiceDate: new Date(inv.invoiceDate).toLocaleDateString(),
                     dueDate: new Date(inv.dueDate).toLocaleDateString(),
-                    amount: inv.invoiceAmount,
-                    outstanding: inv.outstandingAmount,
+                    amount: Number(inv.invoiceAmount),
+                    outstanding: Number(inv.outstandingAmount),
                     status: displayStatus
                 }
             })

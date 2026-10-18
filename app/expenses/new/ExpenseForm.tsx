@@ -5,6 +5,7 @@ import { createExpense, type ExpenseFormState } from '../actions'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { calculateGstAmounts } from '@/lib/utils/invoice'
+import { formatINR } from '@/lib/money'
 
 type Props = {
     categories: { id: string; name: string }[]
@@ -198,10 +199,10 @@ export default function ExpenseForm({ categories, vendors }: Props) {
 
                     <div className="grid grid-cols-2 gap-4 text-sm text-gray-600 bg-gray-100 p-3 rounded">
                         <div>Base Amount:</div>
-                        <div className="text-right font-medium">₹{baseAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                        <div className="text-right font-medium">{formatINR(baseAmount)}</div>
 
                         <div>Total Pay-out:</div>
-                        <div className="text-right font-bold text-black">₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                        <div className="text-right font-bold text-black">{formatINR(totalAmount)}</div>
                     </div>
                 </div>
             </div>

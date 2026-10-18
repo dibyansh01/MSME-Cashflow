@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { createVendorInvoice, type VendorInvoiceFormState } from '../actions'
 import { useState } from 'react'
 import { calculateGstAmounts } from '@/lib/utils/invoice'
+import { formatINR } from '@/lib/money'
 
 export default function VendorInvoiceForm({ vendors }: { vendors: { id: string; name: string }[] }) {
     const initialState: VendorInvoiceFormState = {
@@ -184,10 +185,10 @@ export default function VendorInvoiceForm({ vendors }: { vendors: { id: string; 
 
                     <div className="grid grid-cols-2 gap-4 text-sm text-gray-600 bg-gray-100 p-3 rounded">
                         <div>Base Amount:</div>
-                        <div className="text-right font-medium">₹{baseAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                        <div className="text-right font-medium">{formatINR(baseAmount)}</div>
 
                         <div>Total Payable:</div>
-                        <div className="text-right font-bold text-black">₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                        <div className="text-right font-bold text-black">{formatINR(totalAmount)}</div>
                     </div>
                 </div>
             </div>

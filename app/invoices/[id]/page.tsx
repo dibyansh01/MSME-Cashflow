@@ -2,6 +2,7 @@ import { prisma } from '@/lib/db/prisma'
 import { getServerSession } from 'next-auth'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import { formatINR, add, isPositive, zero } from '@/lib/money'
 
 
 export default async function InvoiceDetailPage({
@@ -57,17 +58,17 @@ export default async function InvoiceDetailPage({
             Base Amount
           </div>
           <div className="font-bold">
-            ₹{invoice.invoiceAmount.toLocaleString()}
+            {formatINR(invoice.invoiceAmount)}
           </div>
         </div>
 
-        {invoice.gstAmount && invoice.gstAmount > 0 && (
+        {invoice.gstAmount && isPositive(invoice.gstAmount) && (
           <div>
             <div className="text-sm text-gray-500">
               GST ({invoice.gstRate}%)
             </div>
             <div className="font-bold">
-              ₹{invoice.gstAmount.toLocaleString()}
+              {formatINR(invoice.gstAmount)}
             </div>
           </div>
         )}
@@ -77,7 +78,7 @@ export default async function InvoiceDetailPage({
             Total Amount
           </div>
           <div className="font-bold text-lg">
-            ₹{(invoice.invoiceAmount + (invoice.gstAmount || 0)).toLocaleString()}
+            {formatINR(add(invoice.invoiceAmount, invoice.gstAmount ?? zero()))}
           </div>
         </div>
 
@@ -86,7 +87,7 @@ export default async function InvoiceDetailPage({
             Outstanding
           </div>
           <div className="font-bold text-red-600">
-            ₹{invoice.outstandingAmount.toLocaleString()}
+            {formatINR(invoice.outstandingAmount)}
           </div>
         </div>
 
@@ -181,7 +182,7 @@ export default async function InvoiceDetailPage({
           {invoice.payments.map((p: any) => (
             <li key={p.id} className="border-b pb-2">
               <div className="text-sm font-medium">
-                ₹{p.amount.toLocaleString()} — {p.method}
+                {formatINR(p.amount)} — {p.method}
               </div>
               <div className="text-xs text-gray-600">
                 {new Date(p.paymentDate).toLocaleDateString()}

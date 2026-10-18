@@ -2,7 +2,7 @@ import { getServerSession } from 'next-auth'
 import { redirect } from 'next/navigation'
 import { prisma } from '@/lib/db/prisma'
 import Link from 'next/link'
-import { Badge } from '@/app/components/ui/Badge'
+import { formatINR } from '@/lib/money'
 
 export default async function PayablesQueuePage() {
   const session = await getServerSession()
@@ -87,7 +87,7 @@ export default async function PayablesQueuePage() {
                     </Link>
                   </td>
                   <td className="p-3 font-semibold">
-                    ₹{inv.outstandingAmount.toLocaleString()}
+                    {formatINR(inv.outstandingAmount)}
                   </td>
                   <td className="p-3">
                     <Link
@@ -152,7 +152,7 @@ export default async function PayablesQueuePage() {
                     </Link>
                   </td>
                   <td className="p-3 font-medium">
-                    ₹{inv.outstandingAmount.toLocaleString()}
+                    {formatINR(inv.outstandingAmount)}
                   </td>
                   <td className="p-3">
                     <Link

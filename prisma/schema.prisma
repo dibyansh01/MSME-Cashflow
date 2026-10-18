@@ -39,13 +39,13 @@ model Invoice {
   invoiceDate   DateTime
   dueDate       DateTime
   
-  invoiceAmount Float    // Base amount (excluding GST)
-  gstAmount     Float?   // GST charged on invoice (optional)
+  invoiceAmount Decimal  @db.Decimal(14, 2) // Base amount (excluding GST)
+  gstAmount     Decimal? @db.Decimal(14, 2) // GST charged on invoice (optional)
   gstRate       Float?   // GST rate (e.g. 5, 12, 18)
   isGstInclusive Boolean  @default(false)
 
-  paidAmount    Float    @default(0)
-  outstandingAmount Float // Base amount + GST - paidAmount
+  paidAmount    Decimal  @default(0) @db.Decimal(14, 2)
+  outstandingAmount Decimal @db.Decimal(14, 2) // Base amount + GST - paidAmount
 
   status        String   // UNPAID, PARTIAL, PAID, OVERDUE
   createdAt     DateTime @default(now())
@@ -78,7 +78,7 @@ model FollowUp {
 model PaymentEntry {
   id          String   @id @default(uuid())
   invoiceId  String
-  amount     Float
+  amount     Decimal  @db.Decimal(14, 2)
   paymentDate DateTime @default(now())
   method      String   // CASH, UPI, BANK, CHEQUE, OTHER
   reference   String?  // Transaction ID or Cheque Number
@@ -130,8 +130,8 @@ model Expense {
   vendorId    String?
   categoryId  String
   expenseDate DateTime
-  amount      Float   // Base expense amount
-  gstAmount     Float?
+  amount      Decimal  @db.Decimal(14, 2) // Base expense amount
+  gstAmount     Decimal? @db.Decimal(14, 2)
   gstRate       Float?
   isGstInclusive Boolean @default(false)
   isGstEligible  Boolean @default(false)
@@ -155,13 +155,13 @@ model VendorInvoice {
   invoiceDate       DateTime
   dueDate           DateTime
 
-  invoiceAmount     Float    // Base amount (excluding GST)
-  gstAmount         Float?
+  invoiceAmount     Decimal  @db.Decimal(14, 2) // Base amount (excluding GST)
+  gstAmount         Decimal? @db.Decimal(14, 2)
   gstRate           Float?
   isGstInclusive    Boolean  @default(false)
   isGstEligible     Boolean  @default(true)
-  paidAmount        Float    @default(0)
-  outstandingAmount Float
+  paidAmount        Decimal  @default(0) @db.Decimal(14, 2)
+  outstandingAmount Decimal  @db.Decimal(14, 2)
 
   status            String   // UNPAID, PARTIAL, PAID
   description       String?
@@ -180,7 +180,7 @@ model VendorInvoice {
 model VendorPayment {
   id              String   @id @default(uuid())
   vendorInvoiceId String
-  amount          Float
+  amount          Decimal  @db.Decimal(14, 2)
   paymentDate     DateTime @default(now())
   method          String   // CASH, UPI, BANK, CHEQUE
   reference       String?  // Transaction ID

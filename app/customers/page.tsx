@@ -9,6 +9,12 @@ import { ExportButton } from '@/app/components/ui/ExportButton'
 import { FilterPopover } from '@/app/components/ui/FilterPopover'
 import { Filter } from '@/app/components/ui/Filter'
 import { ActiveFilters } from '@/app/components/ui/ActiveFilters'
+import {
+  add,
+  gt,
+  isPositive,
+  zero,
+} from '@/lib/money'
 
 /**
  * Customers List Page.
@@ -252,16 +258,19 @@ export default async function CustomersPage({
                     today.setHours(0, 0, 0, 0)
 
                     const hasOverdue = invoices.some(
-                      (inv: any) => inv.outstandingAmount > 0 && new Date(inv.dueDate) < today
+                      (inv: any) => gt(inv.outstandingAmount, 0) && new Date(inv.dueDate) < today
                     )
 
                     if (hasOverdue) {
                       return <Badge variant="danger">Overdue</Badge>
                     }
 
-                    const totalOutstanding = invoices.reduce((sum: number, inv: any) => sum + inv.outstandingAmount, 0)
+                    const totalOutstanding = invoices.reduce(
+                      (sum: any, inv: any) => add(sum, inv.outstandingAmount),
+                      zero()
+                    )
 
-                    if (totalOutstanding > 0) {
+                    if (isPositive(totalOutstanding)) {
                       return <Badge variant="warning">Pending</Badge>
                     }
 

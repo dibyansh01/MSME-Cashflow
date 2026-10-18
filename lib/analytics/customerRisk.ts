@@ -1,4 +1,10 @@
 import { prisma } from '@/lib/db/prisma'
+import {
+  zero,
+  add,
+  gt,
+  roundHalfUp2,
+} from '@/lib/money'
 
 export async function getCustomerRiskSummary() {
   const customers = await prisma.customer.findMany({
@@ -14,19 +20,18 @@ export async function getCustomerRiskSummary() {
   const today = new Date()
 
   return customers.map((customer) => {
-    let totalOutstanding = 0
+    let dTotalOutstanding = zero()
     let oldestDueDays = 0
     let brokenPromises = 0
 
     for (const inv of customer.invoices) {
-      if (inv.outstandingAmount > 0) {
-        totalOutstanding += inv.outstandingAmount
+      if (gt(inv.outstandingAmount, 0)) {
+        dTotalOutstanding = add(dTotalOutstanding, inv.outstandingAmount)
 
-        const daysOverdue =
-          Math.floor(
-            (today.getTime() - new Date(inv.dueDate).getTime()) /
-              (1000 * 60 * 60 * 24)
-          )
+        const daysOverdue = Math.floor(
+          (today.getTime() - new Date(inv.dueDate).getTime()) /
+            (1000 * 60 * 60 * 24)
+        )
 
         if (daysOverdue > oldestDueDays) {
           oldestDueDays = daysOverdue
@@ -37,7 +42,7 @@ export async function getCustomerRiskSummary() {
             fu.status === 'PROMISED' &&
             fu.nextFollowUpOn &&
             new Date(fu.nextFollowUpOn) < today &&
-            inv.outstandingAmount > 0
+            gt(inv.outstandingAmount, 0)
           ) {
             brokenPromises++
           }
@@ -57,7 +62,7 @@ export async function getCustomerRiskSummary() {
     return {
       customerId: customer.id,
       customerName: customer.name,
-      totalOutstanding,
+      totalOutstanding: roundHalfUp2(dTotalOutstanding).toNumber(),
       oldestDueDays,
       brokenPromises,
       risk,

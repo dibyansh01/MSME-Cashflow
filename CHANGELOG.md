@@ -1,6 +1,16 @@
 # Changelog
 ## [Unreleased]
 ### Added
+- **P1-T2 Move Money Columns to Decimal**:
+  - Migrated 11 monetary database columns across 5 models (`Invoice`, `PaymentEntry`, `Expense`, `VendorInvoice`, `VendorPayment`) from IEEE-754 `Float` to PostgreSQL `DECIMAL(14,2)` via migration `20261018093500_money_columns_to_decimal`.
+  - Added operational migration runbook and rollback plan in `docs/runbooks/migrations.md`.
+  - Rewrote `calculateGstAmounts` in `lib/utils/invoice.ts` using `Prisma.Decimal` and statutory residual balancing (`tax = gross - base` for tax-inclusive invoices), eliminating penny drift.
+  - Refactored server actions across invoices, payments, vendor invoices, vendor payments, and expenses to perform exact Decimal arithmetic via `lib/money.ts`.
+  - Refactored `dashboardService.ts`, `gstAnalyticsService.ts`, and `customerRisk.ts` to compute analytics with Decimal precision.
+  - Fixed table list views across invoices, vendor invoices, payables queue, customers, and vendors to eliminate JavaScript Decimal string concatenation and object equality bugs, standardizing on `formatINR`.
+  - Updated `prisma/seed.ts` to generate Decimal amounts and use `calculateGstAmounts`, preserving documented demo account logins.
+  - Added `tests/unit/decimal-migration.test.ts` (5 tests) and updated GST calculation tests — all 56 tests passing.
+
 - **P1-T1 Money Helpers & Decimal Migration Plan**:
   - Implemented canonical money module (`lib/money.ts`) utilizing `Prisma.Decimal` (zero new dependencies).
   - Enforced banking-grade financial rounding and reconciliation: unrounded intermediate calculations, statutory round-half-up (`roundHalfUp2`) per Section 170 CGST Act, banker's round-half-to-even (`roundBankers2`), zero-loss multi-part allocation (`allocate`), and residual tax balancing.

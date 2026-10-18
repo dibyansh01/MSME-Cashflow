@@ -22,6 +22,7 @@ import { DateRangeFilter } from '@/app/components/ui/DateRangeFilter'
 import { ExportButton } from '@/app/components/ui/ExportButton'
 import { FilterPopover } from '@/app/components/ui/FilterPopover'
 import { ActiveFilters } from '@/app/components/ui/ActiveFilters'
+import { formatINR } from '@/lib/money'
 
 /**
  * Follow-ups Queue Page ("Collections").
@@ -227,7 +228,7 @@ export default async function FollowupsQueuePage({
                   </td>
 
                   <td className="p-3 font-medium">
-                    ₹{inv.outstandingAmount.toLocaleString()}
+                    {formatINR(inv.outstandingAmount)}
                   </td>
 
                   <td className="p-3">
