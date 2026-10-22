@@ -748,9 +748,10 @@ NEXTAUTH_URL="http://localhost:3000"
 
 4. **Seed Database with Realistic Demo Data (Local Dev Only):**
    ```bash
-   npx prisma db seed
+   npm run db:seed
    ```
-   *The seed script populates test users across roles, customers across major Indian cities, vendors, expense categories, and realistic invoices, payments, follow-ups, and expenses.*
+   *The seed script populates Default Organization (`org_default_001`), test users across roles with memberships, customers across major Indian cities, vendors, expense categories, and realistic invoices, payments, follow-ups, and expenses.*
+
 
 ---
 

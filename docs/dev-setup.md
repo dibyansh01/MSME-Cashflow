@@ -30,20 +30,20 @@
 
 5. **Seed Sample Data (Local Dev Only):**
    ```bash
-   npx prisma db seed
+   npm run db:seed
    ```
 
 ---
 
 ## 2. Seeded Local Demo Accounts
 
-When seeded in a local development environment, the database creates the following test accounts (Password: `password123` for all):
+When seeded in a local development environment, the database creates the `Default Organization` (`org_default_001`) and associates the following test accounts with their respective organization memberships (Password: `password123` for all):
 
-| Role | Email | Password | Purpose |
-| :--- | :--- | :--- | :--- |
-| **OWNER (Admin)** | `test@email.com` | `password123` | Full access to Executive Dashboard, Cash Flow Forecasting, and GST Leakage Audit |
-| **ACCOUNTS** | `accounts@msme.com` | `password123` | Operational access to Billing, Payables Queue, and Vendor settlements |
-| **SALES** | `sales@msme.com` | `password123` | Customer onboarding, invoice creation, and Collections Queue follow-ups |
+| Role | Email | Password | Organization | Purpose |
+| :--- | :--- | :--- | :--- | :--- |
+| **OWNER (Admin)** | `test@email.com` | `password123` | Default Org (`org_default_001`) | Full access to Executive Dashboard, Cash Flow Forecasting, and GST Leakage Audit |
+| **ACCOUNTS** | `accounts@msme.com` | `password123` | Default Org (`org_default_001`) | Operational access to Billing, Payables Queue, and Vendor settlements |
+| **SALES** | `sales@msme.com` | `password123` | Default Org (`org_default_001`) | Customer onboarding, invoice creation, and Collections Queue follow-ups |
 
 ---
 

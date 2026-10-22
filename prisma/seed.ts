@@ -58,25 +58,23 @@ const EXPENSE_CATEGORIES = [
     'Utilities',
     'Transport & Logistics',
     'Packaging & Consumables',
-    'Loan EMI / Interest',
-    'Taxes & Statutory',
-    'Maintenance & Repairs',
-    'Marketing & Advertising',
+    'Repairs & Maintenance',
+    'Marketing & Sales',
+    'Statutory Dues (GST, TDS)',
+    'Bank Charges',
+    'Office Supplies & Admin',
     'Professional Fees',
-    'Office Expenses',
-    'Miscellaneous',
-];
-
-const NAMES = [
-    "John Doe", "Jane Smith", "Alice Johnson", "Bob Brown",
-    "Charlie Davis", "Diana Evans", "Ethan Ford", "Fiona Green",
-    "George Harris", "Hannah Ian", "Ian Jenkins", "Karen Kelly"
+    'Miscellaneous'
 ];
 
 const CITIES = [
-    "New York", "London", "Mumbai", "Delhi", "Bangalore",
-    "Singapore", "Dubai", "Toronto", "Sydney", "Berlin",
-    "San Francisco", "Tokyo", "Paris", "Chicago", "Boston"
+    "Mumbai", "Delhi", "Bengaluru", "Ahmedabad", "Hyderabad",
+    "Chennai", "Kolkata", "Pune", "Jaipur", "Surat"
+];
+
+const NAMES = [
+    "Rajesh Sharma", "Amit Patel", "Priya Singh", "Suresh Kumar",
+    "Anita Desai", "Vikram Malhotra", "Sunita Gupta", "Rahul Verma"
 ];
 
 const GST_RATES = [0, 5, 12, 18, 28];
@@ -100,12 +98,25 @@ async function main() {
     await prisma.expenseCategory.deleteMany({});
     await prisma.vendor.deleteMany({});
 
-    // Users
+    // Tenancy & Users
+    await prisma.membership.deleteMany({});
+    await prisma.organization.deleteMany({});
     await prisma.user.deleteMany({});
 
     console.log('Old data cleared.');
 
-    // 1. Create Users
+    // 0. Create Default Organization
+    const defaultOrg = await prisma.organization.create({
+        data: {
+            id: 'org_default_001',
+            name: 'Default Organization',
+            timezone: 'Asia/Kolkata',
+        }
+    });
+    const orgId = defaultOrg.id;
+    console.log(`Created organization: ${defaultOrg.name} (${orgId})`);
+
+    // 1. Create Users & Memberships
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash('password123', salt);
 
@@ -116,9 +127,16 @@ async function main() {
     ];
 
     for (const u of users) {
-        await prisma.user.create({ data: u });
+        const createdUser = await prisma.user.create({ data: u });
+        await prisma.membership.create({
+            data: {
+                organizationId: orgId,
+                userId: createdUser.id,
+                role: u.role,
+            }
+        });
     }
-    console.log(`Created ${users.length} users.`);
+    console.log(`Created ${users.length} users with organization memberships.`);
 
     // 2. Create Customers
     const customers = [];
@@ -128,6 +146,7 @@ async function main() {
 
         customers.push(await prisma.customer.create({
             data: {
+                organizationId: orgId,
                 name: name,
                 email: `contact${i}@${name.replace(/\s+/g, '').replace(/[^a-zA-Z]/g, '').toLowerCase()}.com`,
                 phone: `98765${getRandomInt(10000, 99999)}`,
@@ -185,6 +204,7 @@ async function main() {
 
             const invoice = await prisma.invoice.create({
                 data: {
+                    organizationId: orgId,
                     customerId: customer.id,
                     invoiceNo: `INV-${new Date().getFullYear()}-${getRandomInt(1000, 9999)}-${invoiceCount}`,
                     invoiceDate: invoiceDate,
@@ -205,6 +225,7 @@ async function main() {
             if (paidAmount.greaterThan(0)) {
                 await prisma.paymentEntry.create({
                     data: {
+                        organizationId: orgId,
                         invoiceId: invoice.id,
                         amount: paidAmount,
                         paymentDate: addDays(invoiceDate, getRandomInt(1, 10)),
@@ -218,6 +239,7 @@ async function main() {
             if (status === 'OVERDUE' || status === 'PARTIAL') {
                 await prisma.followUp.create({
                     data: {
+                        organizationId: orgId,
                         invoiceId: invoice.id,
                         followUpDate: addDays(today, getRandomInt(1, 5)),
                         method: 'CALL',
@@ -237,6 +259,7 @@ async function main() {
     for (const vName of VENDOR_NAMES) {
         vendors.push(await prisma.vendor.create({
             data: {
+                organizationId: orgId,
                 name: vName,
                 email: `info@${vName.split(' ')[0].toLowerCase()}.com`,
                 phone: `99887${getRandomInt(10000, 99999)}`,
@@ -251,7 +274,10 @@ async function main() {
     const categories = [];
     for (const catName of EXPENSE_CATEGORIES) {
         categories.push(await prisma.expenseCategory.create({
-            data: { name: catName }
+            data: {
+                organizationId: orgId,
+                name: catName,
+            }
         }));
     }
     console.log(`Created ${categories.length} expense categories.`);
@@ -275,6 +301,7 @@ async function main() {
 
         await prisma.expense.create({
             data: {
+                organizationId: orgId,
                 categoryId: cat.id,
                 vendorId: relatedVendor?.id,
                 expenseDate: addDays(new Date(), -getRandomInt(0, 60)),
@@ -337,6 +364,7 @@ async function main() {
 
             const vinv = await prisma.vendorInvoice.create({
                 data: {
+                    organizationId: orgId,
                     vendorId: vendor.id,
                     invoiceNo: `SUP-${vendor.name.substring(0, 3).toUpperCase()}-${getRandomInt(1000, 9999)}`,
                     invoiceDate: invoiceDate,
@@ -358,6 +386,7 @@ async function main() {
             if (paidAmount.greaterThan(0)) {
                 await prisma.vendorPayment.create({
                     data: {
+                        organizationId: orgId,
                         vendorInvoiceId: vinv.id,
                         amount: paidAmount,
                         paymentDate: addDays(invoiceDate, getRandomInt(1, 5)),
