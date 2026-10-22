@@ -28,6 +28,7 @@ export const authOptions: NextAuthOptions = {
 
                     const user = await prisma.user.findUnique({
                         where: { email: credentials.email },
+                        include: { memberships: true },
                     })
 
                     if (!user) {
@@ -43,11 +44,16 @@ export const authOptions: NextAuthOptions = {
                         throw new Error('INVALID_PASSWORD')
                     }
 
+                    const activeMembership = user.memberships?.[0]
+                    const organizationId = activeMembership?.organizationId || 'org_default_001'
+                    const role = activeMembership?.role || user.role
+
                     return {
                         id: user.id,
                         name: user.name,
                         email: user.email,
-                        role: user.role,
+                        role,
+                        organizationId,
                     }
                 } catch (err) {
                     console.error('AUTH ERROR:', err)
@@ -62,19 +68,21 @@ export const authOptions: NextAuthOptions = {
 
     },
     callbacks: {
-        // Adds user ID and Role to the JWT token
+        // Adds user ID, Role, and Organization ID to the JWT token
         async jwt({ token, user }: { token: JWT; user?: User }) {
             if (user) {
                 token.id = user.id
                 token.role = user.role
+                token.organizationId = user.organizationId
             }
             return token
         },
-        // Adds user ID and Role to the session object
+        // Adds user ID, Role, and Organization ID to the session object
         async session({ session, token }: { session: Session; token: JWT }) {
             if (session.user) {
                 session.user.id = token.id
                 session.user.role = token.role
+                session.user.organizationId = token.organizationId
             }
             return session
         },

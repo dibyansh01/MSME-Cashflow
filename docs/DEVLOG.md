@@ -1,6 +1,18 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-10-22 — P1-T3: Tenancy foundation (in review) [HUMAN GATE]
+- Branch: `feat/P1-T3-tenancy-foundation`
+- Established multi-tenancy core architecture: added `Organization` and `Membership` models, and linked all 9 domain data models (`Customer`, `Invoice`, `FollowUp`, `PaymentEntry`, `Vendor`, `ExpenseCategory`, `Expense`, `VendorInvoice`, `VendorPayment`) with foreign keys and compound indexes starting with `organizationId`.
+- Implemented `lib/db/tenant.ts` providing Prisma Client extension (`createTenantClient` / `getTenantClient`), `withTenant` context via Node.js `AsyncLocalStorage`, and `withTenantTransaction` executing `SET LOCAL app.current_org = '<orgId>'` for database-level RLS.
+- Generated migration `20261022203000_tenancy_foundation` following the safe 3-phase pattern: add nullable column -> backfill existing rows & users into default organization `org_default_001` -> enforce NOT NULL + compound indexes + PostgreSQL Row-Level Security (RLS) policies.
+- Documented safety review and reversible rollback SQL in `docs/runbooks/migrations.md`.
+- Authored ADR 0001 (`docs/adr/0001-tenancy-multitenant-architecture.md`) documenting the two-tier multi-tenancy isolation strategy (Prisma extension + PostgreSQL RLS).
+- Updated NextAuth `jwt` and `session` callbacks in `lib/authOptions.ts` and `types/next-auth.d.ts` to populate `session.user.organizationId` and `session.user.role` from the active membership.
+- Updated `prisma/seed.ts` to be fully tenant-aware, creating default organization and memberships.
+- Added comprehensive unit test suite in `tests/unit/tenancy.test.ts` (7 tests covering query injection, context isolation, cross-tenant contamination detection). All 63 test suite tests passing.
+- Quality gates: `npm run typecheck` (0 errors), `npm run lint` (0 errors), `npm test` (63/63 passing).
+
 ## 2026-10-18 — P1-T2: Move money columns to Decimal (merged into dev) [HUMAN GATE]
 - Migrated 11 financial database columns across 5 tables (`Invoice`, `PaymentEntry`, `Expense`, `VendorInvoice`, `VendorPayment`) from IEEE-754 `Float` (`DoublePrecision`) to PostgreSQL `DECIMAL(14,2)`.
 - Generated and safely applied migration `20261018093500_money_columns_to_decimal`. Documented safety review and reversible rollback steps in `docs/runbooks/migrations.md`.

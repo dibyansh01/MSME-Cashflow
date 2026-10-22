@@ -1,6 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/db/prisma'
+import { getSessionOrgId } from '@/lib/db/tenant'
 import { calculateGstAmounts } from '@/lib/utils/invoice'
 import {
   d,
@@ -65,8 +66,10 @@ export async function createExpense(
       isGstInclusive
     })
 
+    const organizationId = await getSessionOrgId()
     await prisma.expense.create({
       data: {
+        organizationId,
         expenseDate,
         categoryId,
         vendorId,

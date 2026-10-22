@@ -1,6 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/db/prisma'
+import { getSessionOrgId } from '@/lib/db/tenant'
 import { revalidatePath } from 'next/cache'
 
 export type FollowupFormState = {
@@ -42,8 +43,10 @@ export async function createFollowUpAction(
       }
     }
 
+    const organizationId = await getSessionOrgId()
     await prisma.followUp.create({
       data: {
+        organizationId,
         invoiceId,
         method,
         status,

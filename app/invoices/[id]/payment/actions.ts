@@ -1,6 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/db/prisma'
+import { getSessionOrgId } from '@/lib/db/tenant'
 import {
   d,
   zero,
@@ -83,9 +84,12 @@ export async function addPayment(
     newStatus = 'PARTIAL'
   }
 
+  const organizationId = await getSessionOrgId()
+
   await prisma.$transaction([
     prisma.paymentEntry.create({
       data: {
+        organizationId,
         invoiceId,
         amount,
         method,

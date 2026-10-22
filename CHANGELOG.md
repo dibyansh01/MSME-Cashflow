@@ -1,6 +1,16 @@
 # Changelog
 ## [Unreleased]
 ### Added
+- **P1-T3 Tenancy Foundation**:
+  - Introduced `Organization` and `Membership` models to `prisma/schema.prisma` and connected 9 business domain models (`Customer`, `Invoice`, `FollowUp`, `PaymentEntry`, `Vendor`, `ExpenseCategory`, `Expense`, `VendorInvoice`, `VendorPayment`) with foreign keys and compound indexes starting with `organizationId`.
+  - Implemented `lib/db/tenant.ts` providing Prisma Client extension (`createTenantClient` / `getTenantClient`), `withTenant` context management via `AsyncLocalStorage`, and `withTenantTransaction` setting `SET LOCAL app.current_org` for PostgreSQL Row-Level Security (RLS).
+  - Drafted migration `20261022203000_tenancy_foundation` applying the zero-downtime 3-phase pattern: add nullable column -> backfill existing rows & users into default organization `org_default_001` -> enforce NOT NULL + compound indexes + PostgreSQL RLS policies.
+  - Documented migration safety assessment and reversible rollback procedures in `docs/runbooks/migrations.md`.
+  - Authored ADR 0001 (`docs/adr/0001-tenancy-multitenant-architecture.md`) establishing the two-tier multi-tenancy isolation strategy.
+  - Updated NextAuth JWT and session callbacks in `lib/authOptions.ts` and `types/next-auth.d.ts` to attach `session.user.organizationId` and `session.user.role` from the active membership.
+  - Updated `prisma/seed.ts` to be fully tenant-aware, generating default organization and memberships.
+  - Added unit test suite in `tests/unit/tenancy.test.ts` (7 tests passing) covering query scoping, context isolation, and cross-tenant contamination detection.
+
 - **P1-T2 Move Money Columns to Decimal**:
   - Migrated 11 monetary database columns across 5 models (`Invoice`, `PaymentEntry`, `Expense`, `VendorInvoice`, `VendorPayment`) from IEEE-754 `Float` to PostgreSQL `DECIMAL(14,2)` via migration `20261018093500_money_columns_to_decimal`.
   - Added operational migration runbook and rollback plan in `docs/runbooks/migrations.md`.
