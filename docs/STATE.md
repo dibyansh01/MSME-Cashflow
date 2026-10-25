@@ -1,9 +1,9 @@
 # STATE.md — shared memory between conversations
 *Updated by `/end-of-day`. Read at the start of every conversation.*
 
-- **Current phase / task:** Phase 1 / P1-T4
-- **Done:** Phase 0 complete (P0-T1..P0-T5); P1-T1 canonical money helpers & ADR 0002 (merged); P1-T2 Decimal migration (merged into dev); P1-T3 Tenancy foundation & ADR 0001 (merged 2026-10-22)
-- **In progress (branch):** `feat/P1-T4-tenant-data-access` (P1-T4 in review)
+- **Current phase / task:** Phase 1 / P1-T5
+- **Done:** Phase 0 complete (P0-T1..P0-T5); P1-T1 canonical money helpers & ADR 0002 (merged); P1-T2 Decimal migration (merged into dev); P1-T3 Tenancy foundation & ADR 0001 (merged 2026-10-22); P1-T4 Tenant data access & cross-tenant tests (merged 2026-10-25)
+- **In progress (branch):** —
 - **Blocked / waiting on me:** collect 5 real Tally/Busy exports; CA review of compliance-rules.md
 - **Decisions made:** ADR 0000 (Vitest, Zod, Prettier); ADR 0001 (Two-tier tenancy: Prisma Client Extension + PostgreSQL RLS); ADR 0002 (Prisma.Decimal money representation, banking rounding, zero-loss allocation, P1-T2 migration roadmap)
 - **Open questions:** —

@@ -1,20 +1,20 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
-## 2026-10-25 — P1-T4: Move all data access to tenant client & cross-tenant tests (in review)
+## 2026-10-25 — P1-T4: Move all data access to tenant client & cross-tenant tests (merged into dev)
 - Branch: `feat/P1-T4-tenant-data-access`
 - Eliminated all raw `prisma` imports across 24 feature files:
   - 13 React Server Component pages in `app/**` migrated to `getSessionTenant()`.
   - 8 mutation server actions migrated to `getSessionTenant()` / `withTenantTransaction()`.
   - Export API route handler `app/api/export/route.ts` migrated to `getTenantClient(session.user.organizationId)`.
   - Services and analytics (`customerService.ts`, `expenseCategoryService.ts`, `dashboardService.ts`, `gstAnalyticsService.ts`, `customerRisk.ts`) migrated to accept/resolve `orgId` and query through `getTenantClient(orgId)`.
-- Introduced ergonomic tenant helper `getSessionTenant()` in `lib/db/tenant.ts` providing typed Prisma client extension scoped to the caller's session organization.
+- Introduced ergonomic tenant helper `getSessionTenant()` in `lib/db/tenant.ts` providing typed Prisma client extension scoped to the caller's session organization. Hardened session resolution to strictly require active `organizationId` with zero fallbacks.
 - Wrapped transaction operations in `withTenantTransaction` to automatically provide a tenant-scoped client (`tenantTx`) with PostgreSQL RLS `app.current_org` active.
 - Encapsulated NextAuth user and membership lookups into `lib/db/users.ts` (`findUserWithMembershipsByEmail`), strictly confining raw `prisma` usage to `lib/db/`.
 - Configured ESLint rule `no-restricted-imports` in `eslint.config.mjs` prohibiting `@/lib/db/prisma` outside `lib/db/`.
 - Added automated repository-wide guard test `tests/unit/tenancy-import-guard.test.ts` ensuring zero raw prisma imports outside `lib/db/`.
-- Created comprehensive cross-tenant test suite in `tests/unit/cross-tenant.test.ts` (6 test cases) asserting complete data partitioning between Org A and Org B across customers, invoices, payments, vendors, and dashboard metrics, and verifying rejection of cross-tenant contamination.
-- Quality gates: `npm run typecheck` (0 errors), `npm run lint` (0 errors), `npm test` (11 test files, 69 tests passing), `npm run format:check` (all files clean), `npm run build` (21/21 routes compiled successfully).
+- Created comprehensive cross-tenant test suite in `tests/unit/cross-tenant.test.ts` (5 test cases) asserting complete data partitioning between Org A and Org B across customers, invoices, payments, vendors, and aggregate calculations (`_sum`), and verifying rejection of cross-tenant contamination.
+- Quality gates: `npm run typecheck` (0 errors), `npm run lint` (0 errors), `npm test` (11 test files, 73 tests passing), `npm run format:check` (all files clean), `npm run build` (21/21 routes compiled successfully).
 
 ## 2026-10-22 — P1-T3: Tenancy foundation (in review) [HUMAN GATE]
 - Branch: `feat/P1-T3-tenancy-foundation`
