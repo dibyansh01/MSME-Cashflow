@@ -1,7 +1,7 @@
 import { getServerSession } from 'next-auth'
 import { redirect } from 'next/navigation'
 import { getExpenseCategories } from '@/lib/services/expenseCategoryService'
-import { prisma } from '@/lib/db/prisma'
+import { getSessionTenant } from '@/lib/db/tenant'
 import ExpenseForm from './ExpenseForm'
 
 export default async function NewExpensePage() {
@@ -11,9 +11,11 @@ export default async function NewExpensePage() {
     redirect('/login')
   }
 
+  const { db, orgId } = await getSessionTenant()
+
   const [categories, vendors] = await Promise.all([
-    getExpenseCategories(),
-    prisma.vendor.findMany({ orderBy: { name: 'asc' } }),
+    getExpenseCategories(orgId),
+    db.vendor.findMany({ orderBy: { name: 'asc' } }),
   ])
 
   return (

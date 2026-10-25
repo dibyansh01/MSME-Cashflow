@@ -1,7 +1,6 @@
 'use server'
 
-import { prisma } from '@/lib/db/prisma'
-import { getSessionOrgId } from '@/lib/db/tenant'
+import { getSessionTenant } from '@/lib/db/tenant'
 import { revalidatePath } from 'next/cache'
 
 /**
@@ -27,10 +26,9 @@ export async function createCustomer(prevState: CustomerFormState, formData: For
   }
 
   try {
-    const organizationId = await getSessionOrgId()
-    await prisma.customer.create({
+    const { db } = await getSessionTenant()
+    await db.customer.create({
       data: {
-        organizationId,
         name,
         phone: phone || null,
         email: email || null,

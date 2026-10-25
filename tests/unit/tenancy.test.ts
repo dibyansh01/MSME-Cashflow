@@ -1,11 +1,18 @@
 import { describe, it, expect, vi } from "vitest";
+import { getServerSession } from "next-auth";
 import {
   withTenant,
   getTenantContext,
   requireTenantContext,
   createTenantClient,
+  getSessionOrgId,
+  getSessionTenant,
   TENANT_MODELS,
 } from "@/lib/db/tenant";
+
+vi.mock("next-auth", () => ({
+  getServerSession: vi.fn(),
+}));
 
 describe("Tenancy Foundation (P1-T3)", () => {
   describe("Context Isolation (withTenant & AsyncLocalStorage)", () => {
@@ -62,7 +69,8 @@ describe("Tenancy Foundation (P1-T3)", () => {
           return {
             customer: {
               findMany: async (args: any) => {
-                const queryFn = extension.query?.customer?.findMany || extension.query?.$allModels?.findMany;
+                const queryFn =
+                  extension.query?.customer?.findMany || extension.query?.$allModels?.findMany;
                 if (queryFn) {
                   return queryFn({
                     model: "Customer",
@@ -95,7 +103,8 @@ describe("Tenancy Foundation (P1-T3)", () => {
           return {
             invoice: {
               create: async (args: any) => {
-                const queryFn = extension.query?.invoice?.create || extension.query?.$allModels?.create;
+                const queryFn =
+                  extension.query?.invoice?.create || extension.query?.$allModels?.create;
                 if (queryFn) {
                   return queryFn({
                     model: "Invoice",
@@ -188,5 +197,49 @@ describe("Tenancy Foundation (P1-T3)", () => {
       expect(capturedArgs.where.organizationId).toBe("org-1");
     });
   });
-});
 
+  describe("Session Tenancy Resolution (getSessionTenant & getSessionOrgId)", () => {
+    it("throws unauthorized error when session is null", async () => {
+      vi.mocked(getServerSession).mockResolvedValueOnce(null);
+      await expect(getSessionOrgId()).rejects.toThrowError(
+        /UNAUTHORIZED: Active organization context required/
+      );
+
+      vi.mocked(getServerSession).mockResolvedValueOnce(null);
+      await expect(getSessionTenant()).rejects.toThrowError(
+        /UNAUTHORIZED: Active organization context required/
+      );
+    });
+
+    it("throws unauthorized error when session has no organizationId", async () => {
+      vi.mocked(getServerSession).mockResolvedValueOnce({
+        user: { email: "user@example.com" },
+      } as any);
+      await expect(getSessionOrgId()).rejects.toThrowError(
+        /UNAUTHORIZED: Active organization context required/
+      );
+
+      vi.mocked(getServerSession).mockResolvedValueOnce({
+        user: { email: "user@example.com" },
+      } as any);
+      await expect(getSessionTenant()).rejects.toThrowError(
+        /UNAUTHORIZED: Active organization context required/
+      );
+    });
+
+    it("resolves active orgId and tenant client when valid session exists", async () => {
+      const mockSession = {
+        user: { email: "owner@example.com", organizationId: "org-alpha-99" },
+      };
+      vi.mocked(getServerSession).mockResolvedValue(mockSession as any);
+
+      const orgId = await getSessionOrgId();
+      expect(orgId).toBe("org-alpha-99");
+
+      const tenant = await getSessionTenant();
+      expect(tenant.orgId).toBe("org-alpha-99");
+      expect(tenant.session).toEqual(mockSession);
+      expect(tenant.db).toBeDefined();
+    });
+  });
+});

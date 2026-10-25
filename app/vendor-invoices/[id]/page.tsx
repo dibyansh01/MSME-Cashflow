@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/db/prisma'
+import { getSessionTenant } from '@/lib/db/tenant'
 import Link from 'next/link'
 import { formatINR, add, isPositive, zero } from '@/lib/money'
 
@@ -8,7 +8,8 @@ export default async function VendorInvoiceDetail({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  const invoice = await prisma.vendorInvoice.findUnique({
+  const { db } = await getSessionTenant()
+  const invoice = await db.vendorInvoice.findUnique({
     where: { id: id },
     include: {
       vendor: true,

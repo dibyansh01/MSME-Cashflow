@@ -17,7 +17,7 @@ export default async function GstAnalyticsPage({
     searchParams: Promise<{ from?: string; to?: string; period?: string }>
 }) {
     const session = await getServerSession();
-    if (!session) {
+    if (!session?.user?.organizationId) {
         redirect('/login');
     }
 
@@ -35,7 +35,8 @@ export default async function GstAnalyticsPage({
         };
     }
 
-    const data = await getGstAnalyticsData(range, period);
+    const orgId = session.user.organizationId;
+    const data = await getGstAnalyticsData(range, period, orgId);
 
     return (
         <div className="p-6 space-y-8 max-w-7xl mx-auto animate-fade-in pb-20">

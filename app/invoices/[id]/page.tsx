@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/db/prisma'
+import { getSessionTenant } from '@/lib/db/tenant'
 import { getServerSession } from 'next-auth'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -23,7 +23,9 @@ export default async function InvoiceDetailPage({
     redirect('/login')
   }
 
-  const invoice = await prisma.invoice.findUnique({
+  const { db } = await getSessionTenant()
+
+  const invoice = await db.invoice.findUnique({
     where: { id: id },
     include: {
       customer: true,

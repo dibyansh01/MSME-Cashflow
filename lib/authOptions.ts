@@ -1,6 +1,6 @@
 import { NextAuthOptions } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
-import { prisma } from '@/lib/db/prisma'
+import { findUserWithMembershipsByEmail } from '@/lib/db/users'
 import bcrypt from 'bcrypt'
 import type { JWT } from "next-auth/jwt"
 import type { Session, User } from "next-auth"
@@ -26,10 +26,7 @@ export const authOptions: NextAuthOptions = {
                         throw new Error('MISSING_CREDENTIALS')
                     }
 
-                    const user = await prisma.user.findUnique({
-                        where: { email: credentials.email },
-                        include: { memberships: true },
-                    })
+                    const user = await findUserWithMembershipsByEmail(credentials.email)
 
                     if (!user) {
                         throw new Error('USER_NOT_FOUND')

@@ -1,13 +1,14 @@
 import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
-import { prisma } from '@/lib/db/prisma';
+import { getSessionTenant } from '@/lib/db/tenant';
 import VendorInvoiceForm from './VendorInvoiceForm';
 
 export default async function NewVendorInvoicePage() {
   const session = await getServerSession();
   if (!session) redirect('/login');
 
-  const vendors = await prisma.vendor.findMany({
+  const { db } = await getSessionTenant();
+  const vendors = await db.vendor.findMany({
     orderBy: { name: 'asc' },
   });
 

@@ -1,7 +1,6 @@
 'use server'
 
-import { prisma } from '@/lib/db/prisma'
-import { getSessionOrgId } from '@/lib/db/tenant'
+import { getSessionTenant } from '@/lib/db/tenant'
 import { calculateGstAmounts } from '@/lib/utils/invoice'
 import { d, roundHalfUp2, sub, gt, isZero, isPositive, MoneyError, Decimal } from '@/lib/money'
 import { revalidatePath } from 'next/cache'
@@ -66,7 +65,8 @@ export async function createInvoice(prevState: InvoiceFormState, formData: FormD
   const invoiceDate = new Date(invoiceDateStr)
 
   try {
-    const customer = await prisma.customer.findUnique({
+    const { db } = await getSessionTenant()
+    const customer = await db.customer.findUnique({
       where: { id: customerId },
       select: { creditTerms: true },
     })
@@ -83,10 +83,8 @@ export async function createInvoice(prevState: InvoiceFormState, formData: FormD
     if (isZero(outstandingAmount)) status = 'PAID'
     else if (isPositive(paidAmount)) status = 'PARTIAL'
 
-    const organizationId = await getSessionOrgId()
-    await prisma.invoice.create({
+    await db.invoice.create({
       data: {
-        organizationId,
         customerId,
         invoiceNo,
         invoiceDate,

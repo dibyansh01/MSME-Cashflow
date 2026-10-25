@@ -1,7 +1,6 @@
 'use server'
 
-import { prisma } from '@/lib/db/prisma'
-import { getSessionOrgId } from '@/lib/db/tenant'
+import { getSessionTenant, withTenantTransaction } from '@/lib/db/tenant'
 import {
   d,
   zero,
@@ -49,7 +48,9 @@ export async function addPayment(
     return { error: 'Please select a valid payment date' }
   }
 
-  const invoice = await prisma.invoice.findUnique({
+  const { db, orgId } = await getSessionTenant()
+
+  const invoice = await db.invoice.findUnique({
     where: { id: invoiceId },
     include: { payments: true },
   })
@@ -60,7 +61,7 @@ export async function addPayment(
 
   // Exact Decimal summation of prior payments
   const totalPaidSoFar = invoice.payments.reduce(
-    (acc, p) => add(acc, p.amount),
+    (acc: Decimal, p: { amount: Decimal }) => add(acc, p.amount),
     zero()
   )
 
@@ -84,12 +85,9 @@ export async function addPayment(
     newStatus = 'PARTIAL'
   }
 
-  const organizationId = await getSessionOrgId()
-
-  await prisma.$transaction([
-    prisma.paymentEntry.create({
+  await withTenantTransaction(orgId, async (tx) => {
+    await tx.paymentEntry.create({
       data: {
-        organizationId,
         invoiceId,
         amount,
         method,
@@ -97,17 +95,17 @@ export async function addPayment(
         notes,
         paymentDate,
       },
-    }),
+    })
 
-    prisma.invoice.update({
+    await tx.invoice.update({
       where: { id: invoiceId },
       data: {
         paidAmount: newTotalPaid,
         outstandingAmount: newOutstanding,
         status: newStatus,
       },
-    }),
-  ])
+    })
+  })
 
   revalidatePath(`/invoices/${invoiceId}`)
   revalidatePath('/invoices')

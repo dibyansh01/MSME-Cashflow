@@ -1,6 +1,6 @@
 import { getServerSession } from 'next-auth'
 import { redirect } from 'next/navigation'
-import { prisma } from '@/lib/db/prisma'
+import { getSessionTenant } from '@/lib/db/tenant'
 import Link from 'next/link'
 import { Pagination } from '@/app/components/ui/Pagination'
 import { Search } from '@/app/components/ui/Search'
@@ -36,6 +36,8 @@ export default async function VendorsPage({
   if (!session) {
     redirect('/login')
   }
+
+  const { db } = await getSessionTenant()
 
   const { page, q, creditTerms, status } = await searchParams
   const currentPage = Number(page || '1')
@@ -105,7 +107,7 @@ export default async function VendorsPage({
 
   // Parallel fetch: data + count + options
   const [vendors, totalCount, creditTermsData] = await Promise.all([
-    prisma.vendor.findMany({
+    db.vendor.findMany({
       where: whereClause,
       include: {
         invoices: {
@@ -120,8 +122,8 @@ export default async function VendorsPage({
       skip: (currentPage - 1) * pageSize,
       take: pageSize,
     }),
-    prisma.vendor.count({ where: whereClause }),
-    prisma.vendor.findMany({
+    db.vendor.count({ where: whereClause }),
+    db.vendor.findMany({
       select: { creditTerms: true },
       where: { creditTerms: { not: null } },
       distinct: ['creditTerms'],

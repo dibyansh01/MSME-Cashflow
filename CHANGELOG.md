@@ -1,6 +1,15 @@
 # Changelog
 ## [Unreleased]
 ### Added
+- **P1-T4 Tenant Migration of All Data Access**:
+  - Replaced all raw `prisma` imports across 24 feature files (`app/**`, `lib/services/**`, `app/api/**`) with tenant-scoped client via `getSessionTenant()` / `getTenantClient(orgId)`.
+  - Added ergonomic helper `getSessionTenant()` in `lib/db/tenant.ts` that resolves session `organizationId` and returns a typed, scoped client.
+  - Wrapped transaction operations in `withTenantTransaction` to automatically provide a tenant-scoped client (`tenantTx`) with PostgreSQL RLS `app.current_org` active.
+  - Encapsulated NextAuth credential user and membership lookups in `lib/db/users.ts`, strictly confining raw `prisma` usage to `lib/db/`.
+  - Configured ESLint rule `no-restricted-imports` in `eslint.config.mjs` prohibiting `@/lib/db/prisma` outside `lib/db/`.
+  - Added automated import guard unit test `tests/unit/tenancy-import-guard.test.ts` scanning the entire repository outside `lib/db/`.
+  - Added comprehensive cross-tenant isolation test suite `tests/unit/cross-tenant.test.ts` verifying complete partitioning of customers, invoices, payments, vendors, dashboard metrics, and rejection of cross-tenant contamination.
+
 - **P1-T3 Tenancy Foundation**:
   - Introduced `Organization` and `Membership` models to `prisma/schema.prisma` and connected 9 business domain models (`Customer`, `Invoice`, `FollowUp`, `PaymentEntry`, `Vendor`, `ExpenseCategory`, `Expense`, `VendorInvoice`, `VendorPayment`) with foreign keys and compound indexes starting with `organizationId`.
   - Implemented `lib/db/tenant.ts` providing Prisma Client extension (`createTenantClient` / `getTenantClient`), `withTenant` context management via `AsyncLocalStorage`, and `withTenantTransaction` setting `SET LOCAL app.current_org` for PostgreSQL Row-Level Security (RLS).

@@ -1,6 +1,6 @@
 import { getServerSession } from 'next-auth'
 import { redirect } from 'next/navigation'
-import { prisma } from '@/lib/db/prisma'
+import { getSessionTenant } from '@/lib/db/tenant'
 import InvoiceForm from './InvoiceForm'
 
 export default async function NewInvoicePage() {
@@ -10,7 +10,8 @@ export default async function NewInvoicePage() {
     redirect('/login')
   }
 
-  const customers = await prisma.customer.findMany({
+  const { db } = await getSessionTenant()
+  const customers = await db.customer.findMany({
     orderBy: { name: 'asc' },
   })
 
