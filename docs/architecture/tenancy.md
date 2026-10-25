@@ -16,6 +16,7 @@
   - Transactions use `withTenantTransaction(orgId, fn)` to execute `SET LOCAL app.current_org = '<orgId>'`.
 - **Session Identification:**
   - Tenant scope is derived exclusively from authenticated server session (`session.user.organizationId`), never accepted from client query params or request bodies.
+  - Zero default fallback: unassigned sessions without an active `organizationId` throw an unauthorized error in `getSessionTenant()` / `getSessionOrgId()` and return HTTP 403 Forbidden on API endpoints.
 
 ## Code Conventions
 ```typescript
