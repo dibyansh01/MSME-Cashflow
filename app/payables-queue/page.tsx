@@ -1,6 +1,6 @@
 import { getServerSession } from 'next-auth'
 import { redirect } from 'next/navigation'
-import { prisma } from '@/lib/db/prisma'
+import { getSessionTenant } from '@/lib/db/tenant'
 import Link from 'next/link'
 import { formatINR } from '@/lib/money'
 
@@ -11,11 +11,13 @@ export default async function PayablesQueuePage() {
     redirect('/login')
   }
 
+  const { db } = await getSessionTenant()
+
   const today = new Date()
   today.setHours(0, 0, 0, 0)
 
   // Fetch overdue invoices
-  const overdueInvoices = await prisma.vendorInvoice.findMany({
+  const overdueInvoices = await db.vendorInvoice.findMany({
     where: {
       outstandingAmount: { gt: 0 },
       dueDate: { lt: today },
@@ -28,7 +30,7 @@ export default async function PayablesQueuePage() {
   const next7Days = new Date(today)
   next7Days.setDate(today.getDate() + 7)
 
-  const upcomingInvoices = await prisma.vendorInvoice.findMany({
+  const upcomingInvoices = await db.vendorInvoice.findMany({
     where: {
       outstandingAmount: { gt: 0 },
       dueDate: { gte: today, lte: next7Days },

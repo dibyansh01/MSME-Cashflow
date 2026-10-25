@@ -15,7 +15,7 @@ export default async function DashboardPage({
 }) {
   const session = await getServerSession()
 
-  if (!session) {
+  if (!session?.user?.organizationId) {
     redirect('/login')
   }
 
@@ -30,7 +30,8 @@ export default async function DashboardPage({
     }
   }
 
-  const data = await getDashboardData(range)
+  const orgId = session.user.organizationId
+  const data = await getDashboardData(range, orgId)
 
   // Determine period label
   const presetLabelMap: Record<string, string> = {

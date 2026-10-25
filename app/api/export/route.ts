@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/authOptions'
-import { prisma } from '@/lib/db/prisma'
+import { getTenantClient } from '@/lib/db/tenant'
 import ExcelJS from 'exceljs'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
@@ -15,6 +15,15 @@ export async function GET(req: NextRequest) {
     if (!session) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+
+    const orgId = session.user?.organizationId
+    if (!orgId) {
+        return NextResponse.json(
+            { error: 'Forbidden: No active organization context' },
+            { status: 403 }
+        )
+    }
+    const db = getTenantClient(orgId)
 
     const { searchParams } = new URL(req.url)
     const type = searchParams.get('type') // 'excel' | 'pdf'
@@ -42,7 +51,7 @@ export async function GET(req: NextRequest) {
                 ],
             } : {}
 
-            data = await prisma.customer.findMany({
+            data = await db.customer.findMany({
                 where: whereClause,
                 include: {
                     invoices: {
@@ -133,7 +142,7 @@ export async function GET(req: NextRequest) {
                 else if (statusUpper === 'UNPAID') whereClause.AND.push({ outstandingAmount: { gt: 0 }, paidAmount: 0, dueDate: { gte: today } })
             }
 
-            data = await prisma.invoice.findMany({
+            data = await db.invoice.findMany({
                 where: whereClause,
                 include: { customer: true },
                 orderBy: { dueDate: 'asc' },
@@ -231,7 +240,7 @@ export async function GET(req: NextRequest) {
                 whereClause.AND.push({ status: { equals: status, mode: 'insensitive' } })
             }
 
-            data = await prisma.followUp.findMany({
+            data = await db.followUp.findMany({
                 where: whereClause,
                 include: {
                     invoice: { include: { customer: true } }
@@ -284,7 +293,7 @@ export async function GET(req: NextRequest) {
                 ],
             } : {}
 
-            data = await prisma.vendor.findMany({
+            data = await db.vendor.findMany({
                 where: whereClause,
                 include: {
                     invoices: {
@@ -351,7 +360,7 @@ export async function GET(req: NextRequest) {
             }
             if (paymentMode) whereClause.AND.push({ paymentMode })
 
-            data = await prisma.expense.findMany({
+            data = await db.expense.findMany({
                 where: whereClause,
                 include: { category: true, vendor: true },
                 orderBy: { expenseDate: 'desc' },
@@ -407,7 +416,7 @@ export async function GET(req: NextRequest) {
                 if (range) whereClause.AND.push({ dueDate: { gte: range.startDate, lte: range.endDate } })
             }
 
-            data = await prisma.vendorInvoice.findMany({
+            data = await db.vendorInvoice.findMany({
                 where: whereClause,
                 include: { vendor: true },
                 orderBy: { dueDate: 'asc' },

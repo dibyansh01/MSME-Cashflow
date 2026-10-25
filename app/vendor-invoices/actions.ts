@@ -1,7 +1,6 @@
 'use server'
 
-import { prisma } from '@/lib/db/prisma'
-import { getSessionOrgId } from '@/lib/db/tenant'
+import { getSessionTenant } from '@/lib/db/tenant'
 import { calculateGstAmounts } from '@/lib/utils/invoice'
 import {
   d,
@@ -89,10 +88,9 @@ export async function createVendorInvoice(prevState: VendorInvoiceFormState, for
   const dueDate = new Date(dueDateStr)
 
   try {
-    const organizationId = await getSessionOrgId()
-    await prisma.vendorInvoice.create({
+    const { db } = await getSessionTenant()
+    await db.vendorInvoice.create({
       data: {
-        organizationId,
         vendorId,
         invoiceNo,
         invoiceDate,

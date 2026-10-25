@@ -1,6 +1,6 @@
 import { getServerSession } from 'next-auth'
 import { redirect } from 'next/navigation'
-import { prisma } from '@/lib/db/prisma'
+import { getSessionTenant } from '@/lib/db/tenant'
 import Link from 'next/link'
 import { Pagination } from '@/app/components/ui/Pagination'
 import { Search } from '@/app/components/ui/Search'
@@ -37,6 +37,8 @@ export default async function CustomersPage({
   if (!session) {
     redirect('/login')
   }
+
+  const { db } = await getSessionTenant()
 
   const { page, q, location, creditTerms, status } = await searchParams
   const currentPage = Number(page || '1')
@@ -120,7 +122,7 @@ export default async function CustomersPage({
 
   // Parallel fetch: data + count + distinct options for filters
   const [customers, totalCount, locationsData, creditTermsData] = await Promise.all([
-    prisma.customer.findMany({
+    db.customer.findMany({
       where: whereClause,
       include: {
         invoices: {
@@ -135,16 +137,16 @@ export default async function CustomersPage({
       skip: (currentPage - 1) * pageSize,
       take: pageSize,
     }),
-    prisma.customer.count({ where: whereClause }),
+    db.customer.count({ where: whereClause }),
     // Fetch distinct locations for filter options
-    prisma.customer.findMany({
+    db.customer.findMany({
       select: { location: true },
       where: { location: { not: null } },
       distinct: ['location'],
       orderBy: { location: 'asc' }
     }),
     // Fetch distinct credit terms for filter options
-    prisma.customer.findMany({
+    db.customer.findMany({
       select: { creditTerms: true },
       where: { creditTerms: { not: null } },
       distinct: ['creditTerms'],

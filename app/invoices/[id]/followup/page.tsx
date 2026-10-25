@@ -1,6 +1,6 @@
 import { getServerSession } from 'next-auth'
 import { redirect } from 'next/navigation'
-import { prisma } from '@/lib/db/prisma'
+import { getSessionTenant } from '@/lib/db/tenant'
 import FollowupForm from './FollowupForm'
 
 export default async function AddFollowupPage({
@@ -12,8 +12,9 @@ export default async function AddFollowupPage({
   const { id } = await params
   if (!session) redirect('/login')
   
+  const { db } = await getSessionTenant()
 
-  const invoice = await prisma.invoice.findUnique({
+  const invoice = await db.invoice.findUnique({
     where: { id: id },
     include: { customer: true },
   })

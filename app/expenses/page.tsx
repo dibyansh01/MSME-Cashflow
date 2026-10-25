@@ -1,6 +1,6 @@
 import { getServerSession } from 'next-auth'
 import { redirect } from 'next/navigation'
-import { prisma } from '@/lib/db/prisma'
+import { getSessionTenant } from '@/lib/db/tenant'
 import Link from 'next/link'
 import { Pagination } from '@/app/components/ui/Pagination'
 import { Badge } from '@/app/components/ui/Badge'
@@ -46,6 +46,8 @@ export default async function ExpensesPage({
     redirect('/login')
   }
 
+  const { db } = await getSessionTenant()
+
   const { page, q, expenseDateRange, paymentMode } = await searchParams
   const currentPage = Number(page || '1')
   const pageSize = 10
@@ -86,14 +88,14 @@ export default async function ExpensesPage({
   }
 
   const [expenses, totalCount] = await Promise.all([
-    prisma.expense.findMany({
+    db.expense.findMany({
       where: whereClause,
       include: { category: true, vendor: true },
       orderBy: { expenseDate: 'desc' },
       skip: (currentPage - 1) * pageSize,
       take: pageSize,
     }),
-    prisma.expense.count({ where: whereClause }),
+    db.expense.count({ where: whereClause }),
   ])
 
   const totalPages = Math.ceil(totalCount / pageSize)

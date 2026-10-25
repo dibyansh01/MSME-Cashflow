@@ -16,27 +16,43 @@
   - Transactions use `withTenantTransaction(orgId, fn)` to execute `SET LOCAL app.current_org = '<orgId>'`.
 - **Session Identification:**
   - Tenant scope is derived exclusively from authenticated server session (`session.user.organizationId`), never accepted from client query params or request bodies.
+  - Zero default fallback: unassigned sessions without an active `organizationId` throw an unauthorized error in `getSessionTenant()` / `getSessionOrgId()` and return HTTP 403 Forbidden on API endpoints.
 
 ## Code Conventions
 ```typescript
-// 1. Using explicit tenant client:
-import { getTenantClient } from "@/lib/db/tenant";
+// 1. In Server Components, Server Actions, and Route Handlers:
+import { getSessionTenant } from "@/lib/db/tenant";
 
-const db = getTenantClient(session.user.organizationId);
+const { db, orgId } = await getSessionTenant();
 const customers = await db.customer.findMany(); // automatically includes where: { organizationId }
 
-// 2. Using withTenant context:
+// 2. Using explicit tenant client with orgId:
+import { getTenantClient } from "@/lib/db/tenant";
+
+const db = getTenantClient(orgId);
+const invoices = await db.invoice.findMany();
+
+// 3. Using withTenant context:
 import { withTenant, getTenantClient } from "@/lib/db/tenant";
 
-await withTenant(session.user.organizationId, async () => {
+await withTenant(orgId, async () => {
   const db = getTenantClient();
   const invoices = await db.invoice.findMany();
 });
 
-// 3. Transaction with PostgreSQL RLS:
+// 4. Transaction with PostgreSQL RLS & tenant extension:
 import { withTenantTransaction } from "@/lib/db/tenant";
 
-await withTenantTransaction(session.user.organizationId, async (tx) => {
-  // SET LOCAL app.current_org is active for this transaction
+await withTenantTransaction(orgId, async (tx) => {
+  // SET LOCAL app.current_org is active in Postgres and tx is a tenant-scoped client
+  await tx.paymentEntry.create({ data: { ... } });
 });
 ```
+
+## Import Guard & Enforcement
+- Raw `prisma` client (`@/lib/db/prisma`) is strictly prohibited outside `lib/db/`.
+- Enforced at compile/lint time via ESLint `no-restricted-imports` rule in `eslint.config.mjs`.
+- Verified at test/CI time via `tests/unit/tenancy-import-guard.test.ts` scanning the entire repository.
+- User authentication lookups are encapsulated in `lib/db/users.ts`.
+- Isolation verified by unit test suite in `tests/unit/cross-tenant.test.ts`.
+

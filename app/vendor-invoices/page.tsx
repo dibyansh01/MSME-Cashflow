@@ -1,6 +1,6 @@
 import { getServerSession } from 'next-auth'
 import { redirect } from 'next/navigation'
-import { prisma } from '@/lib/db/prisma'
+import { getSessionTenant } from '@/lib/db/tenant'
 import Link from 'next/link'
 import { Pagination } from '@/app/components/ui/Pagination'
 import { Badge } from '@/app/components/ui/Badge'
@@ -54,6 +54,8 @@ export default async function VendorInvoicesPage({
   if (!session) {
     redirect('/login')
   }
+
+  const { db } = await getSessionTenant()
 
   const { page, q, status, invoiceDateRange, dueDateRange } = await searchParams
   const currentPage = Number(page || '1')
@@ -129,14 +131,14 @@ export default async function VendorInvoicesPage({
   }
 
   const [invoices, totalCount] = await Promise.all([
-    prisma.vendorInvoice.findMany({
+    db.vendorInvoice.findMany({
       where: whereClause,
       include: { vendor: true },
       orderBy: { dueDate: 'asc' },
       skip: (currentPage - 1) * pageSize,
       take: pageSize,
     }),
-    prisma.vendorInvoice.count({ where: whereClause }),
+    db.vendorInvoice.count({ where: whereClause }),
   ])
 
   const totalPages = Math.ceil(totalCount / pageSize)

@@ -17,6 +17,36 @@ const eslintConfig = defineConfig([
       "prefer-const": "warn",
     },
   },
+  {
+    files: ["app/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}", "components/**/*.{ts,tsx}"],
+    ignores: ["lib/db/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@/lib/db/prisma",
+              message:
+                "Direct usage of raw Prisma client is forbidden outside lib/db/. Use getTenantClient() or getSessionTenant() from @/lib/db/tenant instead.",
+            },
+            {
+              name: "@/lib/db/prisma.ts",
+              message:
+                "Direct usage of raw Prisma client is forbidden outside lib/db/. Use getTenantClient() or getSessionTenant() from @/lib/db/tenant instead.",
+            },
+          ],
+          patterns: [
+            {
+              group: ["*/**/lib/db/prisma*"],
+              message:
+                "Direct usage of raw Prisma client is forbidden outside lib/db/. Use getTenantClient() or getSessionTenant() from @/lib/db/tenant instead.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

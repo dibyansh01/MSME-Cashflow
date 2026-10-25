@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/db/prisma';
+import { getTenantClient } from '@/lib/db/tenant';
 import { getNextNDays } from '@/lib/utils/date';
 import { getCustomerRiskSummary } from '@/lib/analytics/customerRisk';
 import { getDaysOverdue, getAgingBucket } from '@/lib/utils/aging';
@@ -18,7 +18,8 @@ export interface DateRange {
     to: Date;
 }
 
-export async function getDashboardData(range?: DateRange) {
+export async function getDashboardData(range?: DateRange, orgId?: string) {
+    const db = getTenantClient(orgId);
     // Default to Next 30 Days if no range provided
     const defaultRange = getNextNDays(30);
     const from = range?.from || new Date(); // Today
@@ -36,7 +37,7 @@ export async function getDashboardData(range?: DateRange) {
     // ============================================
 
     // Filter Invoices by Date Range
-    const invoices = await prisma.invoice.findMany({
+    const invoices = await db.invoice.findMany({
         where: {
             invoiceDate: {
                 gte: fromStartOfDay,
@@ -81,7 +82,7 @@ export async function getDashboardData(range?: DateRange) {
         }
     }
 
-    const actualCollections = await prisma.paymentEntry.aggregate({
+    const actualCollections = await db.paymentEntry.aggregate({
         _sum: { amount: true },
         where: {
             paymentDate: {
@@ -102,7 +103,7 @@ export async function getDashboardData(range?: DateRange) {
     // 2. CASH-OUT & NET CASH (FILTERED BY DATE)
     // ============================================
 
-    const expenses = await prisma.expense.aggregate({
+    const expenses = await db.expense.aggregate({
         _sum: { amount: true },
         where: {
             expenseDate: {
@@ -113,7 +114,7 @@ export async function getDashboardData(range?: DateRange) {
     });
     const totalExpenseAmount = expenses._sum.amount ? d(expenses._sum.amount) : zero();
 
-    const vendorPayments = await prisma.vendorPayment.aggregate({
+    const vendorPayments = await db.vendorPayment.aggregate({
         _sum: { amount: true },
         where: {
             paymentDate: {
@@ -130,7 +131,7 @@ export async function getDashboardData(range?: DateRange) {
     // ============================================
     // 3. VENDOR PAYABLES (FILTERED BY DATE - Invoices generated)
     // ============================================
-    const vendorInvoices = await prisma.vendorInvoice.findMany({
+    const vendorInvoices = await db.vendorInvoice.findMany({
         where: {
             invoiceDate: {
                 gte: fromStartOfDay,
@@ -168,7 +169,7 @@ export async function getDashboardData(range?: DateRange) {
     if (fromStartOfDay < todayStart) {
         const pastEnd = toEndOfDay < todayStart ? toEndOfDay : new Date(todayStart.getTime() - 1);
 
-        const collections = await prisma.paymentEntry.aggregate({
+        const collections = await db.paymentEntry.aggregate({
             _sum: { amount: true },
             where: {
                 paymentDate: {
@@ -179,7 +180,7 @@ export async function getDashboardData(range?: DateRange) {
         });
         pastInflows = collections._sum.amount ? d(collections._sum.amount) : zero();
 
-        const expenseSum = await prisma.expense.aggregate({
+        const expenseSum = await db.expense.aggregate({
             _sum: { amount: true },
             where: {
                 expenseDate: {
@@ -188,7 +189,7 @@ export async function getDashboardData(range?: DateRange) {
                 }
             }
         });
-        const vendorPaymentSum = await prisma.vendorPayment.aggregate({
+        const vendorPaymentSum = await db.vendorPayment.aggregate({
             _sum: { amount: true },
             where: {
                 paymentDate: {
@@ -207,7 +208,7 @@ export async function getDashboardData(range?: DateRange) {
     if (toEndOfDay >= todayStart) {
         const futureStart = fromStartOfDay > todayStart ? fromStartOfDay : todayStart;
 
-        const expectedIn = await prisma.invoice.aggregate({
+        const expectedIn = await db.invoice.aggregate({
             _sum: { outstandingAmount: true },
             where: {
                 outstandingAmount: { gt: 0 },
@@ -219,7 +220,7 @@ export async function getDashboardData(range?: DateRange) {
         });
         futureInflows = expectedIn._sum.outstandingAmount ? d(expectedIn._sum.outstandingAmount) : zero();
 
-        const expectedOut = await prisma.vendorInvoice.aggregate({
+        const expectedOut = await db.vendorInvoice.aggregate({
             _sum: { outstandingAmount: true },
             where: {
                 outstandingAmount: { gt: 0 },
@@ -240,7 +241,7 @@ export async function getDashboardData(range?: DateRange) {
     // 5. OPERATIONAL (Follow-ups & Risk)
     // ============================================
 
-    const upcomingFollowups = await prisma.followUp.findMany({
+    const upcomingFollowups = await db.followUp.findMany({
         where: {
             nextFollowUpOn: {
                 not: null,
@@ -268,14 +269,14 @@ export async function getDashboardData(range?: DateRange) {
     }
     const upcomingUnique = Array.from(latestByInvoice.values());
 
-    const riskSummary = await getCustomerRiskSummary();
-    const highRiskCustomers = riskSummary.filter((c) => c.risk === 'HIGH');
+    const riskSummary = await getCustomerRiskSummary(orgId);
+    const highRiskCustomers = riskSummary.filter((c: any) => c.risk === 'HIGH');
 
     // ============================================
     // 6. GST INSIGHTS
     // ============================================
 
-    const gstCollectedAgg = await prisma.invoice.aggregate({
+    const gstCollectedAgg = await db.invoice.aggregate({
         _sum: { gstAmount: true },
         where: {
             invoiceDate: {
@@ -287,7 +288,7 @@ export async function getDashboardData(range?: DateRange) {
     });
     const gstCollected = gstCollectedAgg._sum.gstAmount ? d(gstCollectedAgg._sum.gstAmount) : zero();
 
-    const vendorInvoicesGst = await prisma.vendorInvoice.findMany({
+    const vendorInvoicesGst = await db.vendorInvoice.findMany({
         where: {
             invoiceDate: {
                 gte: fromStartOfDay,
@@ -301,7 +302,7 @@ export async function getDashboardData(range?: DateRange) {
         }
     });
 
-    const expensesGst = await prisma.expense.findMany({
+    const expensesGst = await db.expense.findMany({
         where: {
             expenseDate: {
                 gte: fromStartOfDay,

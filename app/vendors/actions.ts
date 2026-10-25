@@ -1,7 +1,6 @@
 'use server'
 
-import { prisma } from '@/lib/db/prisma'
-import { getSessionOrgId } from '@/lib/db/tenant'
+import { getSessionTenant } from '@/lib/db/tenant'
 import { revalidatePath } from 'next/cache'
 
 export type VendorFormState = {
@@ -26,10 +25,9 @@ export async function createVendor(
   }
 
   try {
-    const organizationId = await getSessionOrgId()
-    await prisma.vendor.create({
+    const { db } = await getSessionTenant()
+    await db.vendor.create({
       data: {
-        organizationId,
         name,
         phone,
         email,

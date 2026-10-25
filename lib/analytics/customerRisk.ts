@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/db/prisma'
+import { getTenantClient } from '@/lib/db/tenant'
 import {
   zero,
   add,
@@ -6,8 +6,9 @@ import {
   roundHalfUp2,
 } from '@/lib/money'
 
-export async function getCustomerRiskSummary() {
-  const customers = await prisma.customer.findMany({
+export async function getCustomerRiskSummary(orgId?: string) {
+  const db = getTenantClient(orgId)
+  const customers = await db.customer.findMany({
     include: {
       invoices: {
         include: {
@@ -19,7 +20,7 @@ export async function getCustomerRiskSummary() {
 
   const today = new Date()
 
-  return customers.map((customer) => {
+  return customers.map((customer: any) => {
     let dTotalOutstanding = zero()
     let oldestDueDays = 0
     let brokenPromises = 0

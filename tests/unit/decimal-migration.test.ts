@@ -1,16 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { Prisma } from "@prisma/client";
-import {
-  d,
-  zero,
-  add,
-  sub,
-  formatINR,
-  allocate,
-  eq,
-  gt,
-  isZero,
-} from "@/lib/money";
+import { d, zero, add, sub, formatINR, allocate, eq, gt, isZero } from "@/lib/money";
 
 describe("Decimal Migration & Financial Integrity (P1-T2)", () => {
   it("accumulates thousands of small fractional payments with zero floating-point drift", () => {

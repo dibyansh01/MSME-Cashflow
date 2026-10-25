@@ -5,11 +5,15 @@ import { authOptions } from "@/lib/authOptions";
 
 /**
  * Resolves the active organizationId from the NextAuth server session.
- * @todo (P1-T5): Remove 'org_default_001' fallback and strictly enforce authenticated session.
+ * Throws if no authenticated session or organization context exists.
  */
 export async function getSessionOrgId(): Promise<string> {
   const session = await getServerSession(authOptions);
-  return session?.user?.organizationId || "org_default_001";
+  const orgId = session?.user?.organizationId;
+  if (!orgId) {
+    throw new Error("UNAUTHORIZED: Active organization context required");
+  }
+  return orgId;
 }
 
 /**
@@ -129,9 +133,7 @@ export function createTenantClient<TClient extends { $extends: any }>(
     throw new Error("INVALID_TENANT_ID: organizationId must be a non-empty string");
   }
 
-  const baseClient = (client ?? prisma) as any;
-
-  return baseClient.$extends({
+  const extension = {
     name: "tenant-extension",
     query: {
       $allModels: {
@@ -221,7 +223,9 @@ export function createTenantClient<TClient extends { $extends: any }>(
         },
       },
     },
-  });
+  };
+
+  return client ? (client as any).$extends(extension) : prisma.$extends(extension);
 }
 
 /**
@@ -234,16 +238,34 @@ export function getTenantClient(orgId?: string) {
 }
 
 /**
+ * Resolves the active organizationId from the NextAuth session and returns
+ * the organizationId, authenticated session, and tenant-scoped Prisma client.
+ * Throws if no active session or organization context exists.
+ */
+export async function getSessionTenant() {
+  const session = await getServerSession(authOptions);
+  const orgId = session?.user?.organizationId;
+  if (!orgId) {
+    throw new Error("UNAUTHORIZED: Active organization context required");
+  }
+  const db = getTenantClient(orgId);
+  return { orgId, session, db };
+}
+
+/**
  * Runs a transactional operation setting PostgreSQL session variable
  * `app.current_org` for Row-Level Security (RLS) enforcement.
  */
 export async function withTenantTransaction<T>(
   orgId: string,
+  // reason: Prisma interactive transaction client with extensions requires polymorphic client inference
   fn: (tx: any) => Promise<T>
 ): Promise<T> {
   const sanitizedOrgId = orgId.replace(/[^a-zA-Z0-9_-]/g, "");
-  return prisma.$transaction(async (tx: any) => {
-    await tx.$executeRawUnsafe(`SET LOCAL app.current_org = '${sanitizedOrgId}'`);
-    return withTenant(orgId, () => fn(tx));
+  return prisma.$transaction(async (baseTx: any) => {
+    await baseTx.$executeRawUnsafe(`SET LOCAL app.current_org = '${sanitizedOrgId}'`);
+    const tenantTx = createTenantClient(orgId, baseTx);
+    return withTenant(orgId, () => fn(tenantTx));
   });
 }
+

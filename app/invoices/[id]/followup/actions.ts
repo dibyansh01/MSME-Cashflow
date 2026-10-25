@@ -1,7 +1,6 @@
 'use server'
 
-import { prisma } from '@/lib/db/prisma'
-import { getSessionOrgId } from '@/lib/db/tenant'
+import { getSessionTenant } from '@/lib/db/tenant'
 import { revalidatePath } from 'next/cache'
 
 export type FollowupFormState = {
@@ -20,7 +19,9 @@ export async function createFollowUpAction(
     const notes = formData.get('notes') as string | null
     const nextFollowUpOn = formData.get('nextFollowUpOn') as string | null
 
-    const invoice = await prisma.invoice.findUnique({
+    const { db } = await getSessionTenant()
+
+    const invoice = await db.invoice.findUnique({
       where: { id: invoiceId },
     })
 
@@ -43,10 +44,8 @@ export async function createFollowUpAction(
       }
     }
 
-    const organizationId = await getSessionOrgId()
-    await prisma.followUp.create({
+    await db.followUp.create({
       data: {
-        organizationId,
         invoiceId,
         method,
         status,

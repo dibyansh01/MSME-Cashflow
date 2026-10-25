@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/db/prisma';
+import { getTenantClient } from '@/lib/db/tenant';
 import { Prisma } from '@prisma/client';
 import {
     zero,
@@ -40,7 +40,8 @@ export interface GstAnalyticsData {
     };
 }
 
-export async function getGstAnalyticsData(range?: DateRange, period: Period = 'month'): Promise<GstAnalyticsData> {
+export async function getGstAnalyticsData(range?: DateRange, period: Period = 'month', orgId?: string): Promise<GstAnalyticsData> {
+    const db = getTenantClient(orgId);
     const today = new Date();
     const defaultFrom = new Date(today);
     defaultFrom.setMonth(today.getMonth() - 6);
@@ -60,7 +61,7 @@ export async function getGstAnalyticsData(range?: DateRange, period: Period = 'm
 
     const trendData: Record<string, { collected: Prisma.Decimal; paidClaimable: Prisma.Decimal; label: string }> = {};
 
-    const invoices = await prisma.invoice.findMany({
+    const invoices = await db.invoice.findMany({
         where: {
             invoiceDate: {
                 gte: fromStartOfDay,
@@ -74,7 +75,7 @@ export async function getGstAnalyticsData(range?: DateRange, period: Period = 'm
         }
     });
 
-    const vendorInvoices = await prisma.vendorInvoice.findMany({
+    const vendorInvoices = await db.vendorInvoice.findMany({
         where: {
             invoiceDate: {
                 gte: fromStartOfDay,
@@ -89,7 +90,7 @@ export async function getGstAnalyticsData(range?: DateRange, period: Period = 'm
         }
     });
 
-    const expenses = await prisma.expense.findMany({
+    const expenses = await db.expense.findMany({
         where: {
             expenseDate: {
                 gte: fromStartOfDay,
@@ -123,7 +124,7 @@ export async function getGstAnalyticsData(range?: DateRange, period: Period = 'm
         return `Week of ${date.toLocaleDateString('default', { day: 'numeric', month: 'short' })}`;
     };
 
-    invoices.forEach(inv => {
+    invoices.forEach((inv: any) => {
         const key = getDateKey(inv.invoiceDate, period);
         if (!trendData[key]) trendData[key] = { collected: zero(), paidClaimable: zero(), label: getLabel(key, period) };
         if (inv.gstAmount) {
@@ -131,7 +132,7 @@ export async function getGstAnalyticsData(range?: DateRange, period: Period = 'm
         }
     });
 
-    vendorInvoices.forEach(inv => {
+    vendorInvoices.forEach((inv: any) => {
         const key = getDateKey(inv.invoiceDate, period);
         if (!trendData[key]) trendData[key] = { collected: zero(), paidClaimable: zero(), label: getLabel(key, period) };
         if (inv.gstAmount) {
@@ -139,7 +140,7 @@ export async function getGstAnalyticsData(range?: DateRange, period: Period = 'm
         }
     });
 
-    expenses.forEach(exp => {
+    expenses.forEach((exp: any) => {
         const key = getDateKey(exp.expenseDate, period);
         if (!trendData[key]) trendData[key] = { collected: zero(), paidClaimable: zero(), label: getLabel(key, period) };
         if (exp.gstAmount) {
@@ -168,29 +169,29 @@ export async function getGstAnalyticsData(range?: DateRange, period: Period = 'm
     };
 
     await Promise.all([
-        prisma.invoice.findMany({
+        db.invoice.findMany({
             where: {
                 invoiceDate: { gte: fromStartOfDay, lte: toEndOfDay },
                 gstRate: { not: null }
             },
             select: { gstRate: true, gstAmount: true }
-        }).then(res => res.forEach(r => addToMix(r.gstRate, r.gstAmount))),
+        }).then((res: any[]) => res.forEach((r: any) => addToMix(r.gstRate, r.gstAmount))),
 
-        prisma.vendorInvoice.findMany({
+        db.vendorInvoice.findMany({
             where: {
                 invoiceDate: { gte: fromStartOfDay, lte: toEndOfDay },
                 gstRate: { not: null }
             },
             select: { gstRate: true, gstAmount: true }
-        }).then(res => res.forEach(r => addToMix(r.gstRate, r.gstAmount))),
+        }).then((res: any[]) => res.forEach((r: any) => addToMix(r.gstRate, r.gstAmount))),
 
-        prisma.expense.findMany({
+        db.expense.findMany({
             where: {
                 expenseDate: { gte: fromStartOfDay, lte: toEndOfDay },
                 gstRate: { not: null }
             },
             select: { gstRate: true, gstAmount: true }
-        }).then(res => res.forEach(r => addToMix(r.gstRate, r.gstAmount))),
+        }).then((res: any[]) => res.forEach((r: any) => addToMix(r.gstRate, r.gstAmount))),
     ]);
 
     const rateMixChartData: GstRateMixItem[] = Object.entries(mixData)
@@ -201,7 +202,7 @@ export async function getGstAnalyticsData(range?: DateRange, period: Period = 'm
     // 3. GST LEAKAGE ANALYSIS (Non-Claimable)
     // ============================================
 
-    const expenseLeakage = await prisma.expense.findMany({
+    const expenseLeakage = await db.expense.findMany({
         where: {
             expenseDate: { gte: fromStartOfDay, lte: toEndOfDay },
             isGstEligible: false,
@@ -213,7 +214,7 @@ export async function getGstAnalyticsData(range?: DateRange, period: Period = 'm
     const leakageByCategoryMap: Record<string, Prisma.Decimal> = {};
     let totalLeakage = zero();
 
-    expenseLeakage.forEach(exp => {
+    expenseLeakage.forEach((exp: any) => {
         const catName = exp.category.name;
         if (exp.gstAmount) {
             leakageByCategoryMap[catName] = add(leakageByCategoryMap[catName] ?? zero(), exp.gstAmount);
@@ -221,7 +222,7 @@ export async function getGstAnalyticsData(range?: DateRange, period: Period = 'm
         }
     });
 
-    const vendorLeakage = await prisma.vendorInvoice.findMany({
+    const vendorLeakage = await db.vendorInvoice.findMany({
         where: {
             invoiceDate: { gte: fromStartOfDay, lte: toEndOfDay },
             isGstEligible: false,
@@ -232,7 +233,7 @@ export async function getGstAnalyticsData(range?: DateRange, period: Period = 'm
 
     const leakageByVendorMap: Record<string, Prisma.Decimal> = {};
 
-    vendorLeakage.forEach(inv => {
+    vendorLeakage.forEach((inv: any) => {
         const vName = inv.vendor.name;
         if (inv.gstAmount) {
             leakageByVendorMap[vName] = add(leakageByVendorMap[vName] ?? zero(), inv.gstAmount);
