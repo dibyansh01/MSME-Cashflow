@@ -1,7 +1,7 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
-## 2026-12-10 — P1-T4b: Tenancy hardening (in review) [HUMAN GATE]
+## 2026-12-10 — P1-T4b: Tenancy hardening (merged into dev) [HUMAN GATE]
 - Branch: `feat/P1-T4b-tenancy-hardening`. Plan approved in conversation; production DB confirmed as Supabase.
 - Migration `20261210120000_tenancy_hardening`: runtime role `cashflow_app` (no superuser/owner/BYPASSRLS, password set per environment), strict policies on all 9 tenant tables (unset tenant → zero rows), 4 missing policies added, Supabase `anon`/`authenticated` revoked from `public`.
 - `lib/db/tenant.ts`: 14 duplicated handlers → one op→mode table; adds `upsert`, `createManyAndReturn`, `updateManyAndReturn`; rejects moving rows across orgs; sets `app.current_org` on every tenant-model query (batch `[set_config, query]`); parameterised `set_config`.
@@ -10,7 +10,7 @@
 - Env: `MIGRATION_DATABASE_URL` for migrations and seed. `db:seed` was broken on clean machines (`tsx` missing) → `npx --yes tsx`.
 - Verified on a throwaway PostgreSQL 16 with a **non-superuser** owner (Supabase-like): full migration history from zero, seed (119 invoices), app role sees 0 rows raw / 119 via tenant client / 0 for another org; rollback SQL tested atomically and re-applied; dropping one policy fails 5 integration tests.
 - Quality gates: typecheck clean, lint 0 errors, 90 unit tests, 41 integration tests.
-- Left for you: review PR, cross-review with a different model, Supabase production setup (runbook), switch local `.env` to the two URLs.
+- Merged into dev at the owner's request without a PR or a different-model cross-review (gh CLI unavailable). Still to do: Supabase production setup (runbook) before the next production deploy; switch local `.env` to the two URLs.
 
 ## 2026-12-10 — Plan review before P1-T5; plan revised (no code changes)
 - Full review of code against PROGRESS/DEVLOG claims. Quality gates green (typecheck clean, lint 0 errors / 193 warnings, 73/73 tests).

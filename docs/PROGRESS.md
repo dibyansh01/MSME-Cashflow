@@ -17,7 +17,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [x] P1-T2 Money columns → Decimal **[HUMAN GATE]** (merged 2026-10-18)
 - [x] P1-T3 Tenancy foundation (Organization, Membership, tenant client, RLS) **[HUMAN GATE]** (merged 2026-10-22)
 - [x] P1-T4 Move all data access to tenant client + cross-tenant tests (merged 2026-10-25)
-- [~] P1-T4b Tenancy hardening: remove default-org fallback, complete + enforce RLS, real-Postgres cross-tenant test **[HUMAN GATE]** *(added 2026-12-10)*: **in review** on `feat/P1-T4b-tenancy-hardening`; needs your PR review, cross-review, and the Supabase setup steps before production deploy
+- [x] P1-T4b Tenancy hardening: default-org fallback removed, RLS completed + enforced, real-Postgres cross-tenant tests **[HUMAN GATE]** (merged into dev 2026-12-10; cross-review skipped at your request; **Supabase production setup still pending**, see runbook)
 - [ ] P1-T5 Permissions map, server-side enforcement, export RBAC, `Role` enum (COLLECTOR row scoping → P2-T4)
 - [ ] P1-T6 Audit log (+ payment cascades → `Restrict`)
 - [-] P1-T7 Auth hardening (do only: login rate-limit + invite users now; MFA/password-reset later at P6) **[HUMAN GATE]**
@@ -87,7 +87,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 
 ## Change log (latest first): what each task changed, in plain language
 
-### 2026-12-10: P1-T4b Tenancy hardening (in review, branch `feat/P1-T4b-tenancy-hardening`)
+### 2026-12-10: P1-T4b Tenancy hardening (merged into dev)
 **What you get:** one business can no longer see another business's data, even if a bug slips into a query. The database itself now enforces it.
 - **Database:** new migration makes the app connect as a restricted role (`cashflow_app`) and adds strict isolation rules to all 9 business tables. Previously the rules were switched off in practice.
 - **Login:** a user who isn't part of any company is refused with a clear message, instead of being dropped into the default company.
