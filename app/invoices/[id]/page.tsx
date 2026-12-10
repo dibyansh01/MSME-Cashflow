@@ -1,4 +1,5 @@
 import { requirePagePermission } from '@/lib/auth/guard'
+import { can } from '@/lib/auth/permissions'
 import Link from 'next/link'
 import { formatINR, add, isPositive, zero } from '@/lib/money'
 
@@ -8,7 +9,7 @@ export default async function InvoiceDetailPage({
 }: {
   params: Promise<{ id: string }>
 }) {
-  const { db } = await requirePagePermission('invoice:view')
+  const { db, role } = await requirePagePermission('invoice:view')
 
   const { id } = await params
 
@@ -104,20 +105,23 @@ export default async function InvoiceDetailPage({
 
       {/* Actions */}
       <div className="flex gap-4">
-        <Link
-          href={`/invoices/${invoice.id}/followup`}
-          className="bg-black text-white px-4 py-2 rounded"
-        >
-          + Add Follow-up
-        </Link>
+        {can(role, 'followup:create') && (
+          <Link
+            href={`/invoices/${invoice.id}/followup`}
+            className="bg-black text-white px-4 py-2 rounded"
+          >
+            + Add Follow-up
+          </Link>
+        )}
 
-        {/* Placeholder for Day 6 */}
-        <Link
-          href={`/invoices/${invoice.id}/payment`}
-          className="px-4 py-2 border rounded"
-        >
-          + Add Payment
-        </Link>
+        {can(role, 'receipt:record') && (
+          <Link
+            href={`/invoices/${invoice.id}/payment`}
+            className="px-4 py-2 border rounded"
+          >
+            + Add Payment
+          </Link>
+        )}
 
       </div>
 

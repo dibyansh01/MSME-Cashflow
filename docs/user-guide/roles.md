@@ -7,7 +7,7 @@ Every person in your company signs in with their own account and has one **role*
 | **Owner / मालिक** | Business owner | Everything |
 | **Accounts / लेखा** | Accountant, accounts staff | Everything operational |
 | **Sales / बिक्री** | Sales team | Customers, invoices, payments received, follow-ups |
-| **Collector / वसूली** | Field collection staff | Follow-up queue only |
+| **Collector / वसूली** | Field collection staff | Follow-up queue; can look up customers and invoices |
 | **Viewer / केवल देखें** | Your CA or an advisor | Sees and downloads everything, changes nothing |
 
 ## What each role can do
@@ -31,8 +31,10 @@ Every person in your company signs in with their own account and has one **role*
 ## Good to know
 - **Home page depends on the role.** Owner, Accounts and Viewer open on the Dashboard; Sales and Collector open on Follow-ups.
 - **"You don't have access to this page"** means your role doesn't include that section. Ask your owner.
-- **Changing someone's role** takes effect the next time they sign in.
+- **Changing someone's role** takes effect the next time they sign in. Today a sign-in lasts up to 30 days, so to cut someone off immediately, also change their password. Faster role changes come with the invite flow (P1-T7).
 - **No company, no sign-in.** An account that isn't linked to any company sees "Your account isn't linked to a company yet. Ask your owner to invite you."
-- **Coming later:** Collectors will see only the customers assigned to them (P2-T4). Owners will invite people and change roles from Settings (P1-T7).
+- **Until P2-T4, a Collector can see all customers and invoices** (names, phone numbers, amounts) and download the collection list. From P2-T4 they will see only the customers assigned to them.
+- **Sales can record payments received.** This matches how the app worked before roles were enforced. If in your company only Accounts should mark bills as paid, tell us and we'll change it.
+- **Coming later:** owners will invite people and change roles from Settings (P1-T7).
 
 *Source of truth for developers: `lib/auth/permissions.ts` (tested by `tests/unit/permissions.test.ts`).*

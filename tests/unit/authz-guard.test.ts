@@ -42,6 +42,18 @@ describe("every page checks a permission", () => {
 describe("every server action checks a permission first", () => {
   const actionFiles = files.filter((f) => /['"]use server['"]/.test(fs.readFileSync(f, "utf8")));
 
+  it.each(actionFiles.map(rel))(
+    "%s: exports actions only as `export async function` (so the check below sees them)",
+    (file) => {
+      const src = fs.readFileSync(path.join(ROOT, file), "utf8");
+      const exportsOtherwise = src
+        .split("\n")
+        .filter((l) => /^export\s/.test(l))
+        .filter((l) => !/^export\s+(async\s+function|type|interface)\s/.test(l));
+      expect(exportsOtherwise).toEqual([]);
+    }
+  );
+
   it.each(actionFiles.map(rel))("%s: each exported action starts with authorize()", (file) => {
     const src = fs.readFileSync(path.join(ROOT, file), "utf8");
     const bodies = src.split(/export async function /).slice(1);

@@ -1,4 +1,5 @@
 import { requirePagePermission } from '@/lib/auth/guard'
+import { can } from '@/lib/auth/permissions'
 import Link from 'next/link'
 import { Prisma } from '@prisma/client'
 
@@ -165,7 +166,7 @@ export default async function FollowupsQueuePage({
               <DateRangeFilter label="Next Follow-up" paramPrefix="nextFollowUp" />
               <DateRangeFilter label="Due Date" paramPrefix="dueDate" />
             </FilterPopover>
-            <ExportButton entity="collection" />
+            {can(auth.role, 'export:collection') && <ExportButton entity="collection" />}
           </div>
         </div>
       </div>

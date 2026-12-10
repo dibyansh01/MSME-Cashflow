@@ -1,4 +1,5 @@
 import { requirePagePermission } from '@/lib/auth/guard'
+import { can } from '@/lib/auth/permissions'
 import Link from 'next/link'
 import { Pagination } from '@/app/components/ui/Pagination'
 import { Badge } from '@/app/components/ui/Badge'
@@ -121,12 +122,14 @@ export default async function ExpensesPage({
               className="w-full"
             />
           </FilterPopover>
-          <Link
-            href="/expenses/new"
-            className="flex-shrink-0 bg-primary text-primary-foreground px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors text-sm font-medium"
-          >
-            + New
-          </Link>
+          {can(auth.role, 'expense:create') && (
+            <Link
+              href="/expenses/new"
+              className="flex-shrink-0 bg-primary text-primary-foreground px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors text-sm font-medium"
+            >
+              + New
+            </Link>
+          )}
         </div>
       </div>
 
