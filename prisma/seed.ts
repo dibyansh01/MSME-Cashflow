@@ -13,7 +13,9 @@ if (process.env.NODE_ENV === 'production') {
   process.exit(1)
 }
 
-const connectionString = `${process.env.DATABASE_URL}`
+// The seed writes rows for several organizations, so it connects as the table owner
+// (MIGRATION_DATABASE_URL), not as the RLS-restricted app role in DATABASE_URL.
+const connectionString = `${process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL}`
 const pool = new Pool({ connectionString })
 const adapter = new PrismaPg(pool)
 const prisma = new PrismaClient({ adapter })

@@ -1,6 +1,17 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-10 — P1-T4b: Tenancy hardening (in review) [HUMAN GATE]
+- Branch: `feat/P1-T4b-tenancy-hardening`. Plan approved in conversation; production DB confirmed as Supabase.
+- Migration `20261210120000_tenancy_hardening`: runtime role `cashflow_app` (no superuser/owner/BYPASSRLS, password set per environment), strict policies on all 9 tenant tables (unset tenant → zero rows), 4 missing policies added, Supabase `anon`/`authenticated` revoked from `public`.
+- `lib/db/tenant.ts`: 14 duplicated handlers → one op→mode table; adds `upsert`, `createManyAndReturn`, `updateManyAndReturn`; rejects moving rows across orgs; sets `app.current_org` on every tenant-model query (batch `[set_config, query]`); parameterised `set_config`.
+- **Bug found by the new real-DB tests:** `withTenantTransaction` threw `base.$extends is not a function` on every call since P1-T3, so recording customer and vendor payments was broken. In-memory mocks hid it. Fixed by extending before opening the transaction; regression tests added.
+- Login: removed `org_default_001` and `user.role` fallbacks (`lib/auth/membership.ts`, oldest membership wins), `NO_MEMBERSHIP` message, logger instead of console.
+- Env: `MIGRATION_DATABASE_URL` for migrations and seed. `db:seed` was broken on clean machines (`tsx` missing) → `npx --yes tsx`.
+- Verified on a throwaway PostgreSQL 16 with a **non-superuser** owner (Supabase-like): full migration history from zero, seed (119 invoices), app role sees 0 rows raw / 119 via tenant client / 0 for another org; rollback SQL tested atomically and re-applied; dropping one policy fails 5 integration tests.
+- Quality gates: typecheck clean, lint 0 errors, 90 unit tests, 41 integration tests.
+- Left for you: review PR, cross-review with a different model, Supabase production setup (runbook), switch local `.env` to the two URLs.
+
 ## 2026-12-10 — Plan review before P1-T5; plan revised (no code changes)
 - Full review of code against PROGRESS/DEVLOG claims. Quality gates green (typecheck clean, lint 0 errors / 193 warnings, 73/73 tests).
 - Found: (1) `lib/authOptions.ts` still falls back to `org_default_001` for users without a membership — the BACKLOG item was closed in P1-T4 but the fallback only moved; (2) RLS is not effective: enabled on 9 tables but policies on only 5, policies allow all rows when `app.current_org` is unset, `app.current_org` is only set inside `withTenantTransaction`, and RLS is not forced for the table owner; (3) cross-tenant tests use an in-memory mock, not Postgres; tenant extension doesn't cover `upsert`/nested writes; (4) `docs/api/README.md` claims `requirePermission` and Zod validation that don't exist yet; (5) P1-T2..P1-T4 merged locally without PR/cross-review, `dev` not pushed, `main` 60 commits behind; (6) payment cascade deletes conflict with the planned audit log.

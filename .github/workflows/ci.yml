@@ -14,6 +14,21 @@ jobs:
   validate:
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: cashflow
+          POSTGRES_PASSWORD: cashflow_ci_only
+          POSTGRES_DB: cashflow_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cashflow"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     env:
       DATABASE_URL: "postgresql://cashflow:cashflow_dev_only@localhost:5432/cashflow_dev?schema=public"
       NEXTAUTH_SECRET: "ci-dummy-secret-value-for-testing"
@@ -47,6 +62,12 @@ jobs:
 
       - name: Run Unit Tests
         run: npm test
+
+      - name: Run Integration Tests (real PostgreSQL + RLS)
+        env:
+          INTEGRATION_OWNER_URL: "postgresql://cashflow:cashflow_ci_only@localhost:5432/cashflow_test?schema=public"
+          INTEGRATION_APP_URL: "postgresql://cashflow_app:cashflow_app_ci_only@localhost:5432/cashflow_test?schema=public"
+        run: npm run test:integration
 
       - name: Build Application
         run: npm run build

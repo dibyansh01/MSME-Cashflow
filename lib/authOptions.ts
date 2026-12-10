@@ -2,6 +2,8 @@ import { NextAuthOptions } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import { findUserWithMembershipsByEmail } from '@/lib/db/users'
 import bcrypt from 'bcrypt'
+import { selectActiveMembership } from '@/lib/auth/membership'
+import { logger } from '@/lib/logger'
 import type { JWT } from "next-auth/jwt"
 import type { Session, User } from "next-auth"
 
@@ -41,9 +43,12 @@ export const authOptions: NextAuthOptions = {
                         throw new Error('INVALID_PASSWORD')
                     }
 
-                    const activeMembership = user.memberships?.[0]
-                    const organizationId = activeMembership?.organizationId || 'org_default_001'
-                    const role = activeMembership?.role || user.role
+                    // No fallback organization: a user must belong to one to sign in.
+                    const active = selectActiveMembership(user.memberships)
+                    if (!active.ok) {
+                        throw new Error(active.error)
+                    }
+                    const { organizationId, role } = active.membership
 
                     return {
                         id: user.id,
@@ -53,7 +58,10 @@ export const authOptions: NextAuthOptions = {
                         organizationId,
                     }
                 } catch (err) {
-                    console.error('AUTH ERROR:', err)
+                    // Log the reason code only; never the email or password.
+                    logger.warn('auth.sign_in_rejected', {
+                        reason: err instanceof Error ? err.message : 'UNKNOWN',
+                    })
                     throw err // IMPORTANT: rethrow so NextAuth can pass error
                 }
             }

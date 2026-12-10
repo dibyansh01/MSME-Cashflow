@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL cannot be empty"),
+  // Owner connection for migrations and seed. Falls back to DATABASE_URL when unset.
+  MIGRATION_DATABASE_URL: z.string().min(1).optional(),
   NEXTAUTH_SECRET: z.string().min(1, "NEXTAUTH_SECRET cannot be empty"),
   NEXTAUTH_URL: z.string().url("NEXTAUTH_URL must be a valid URL").default("http://localhost:3000"),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
