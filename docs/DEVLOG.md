@@ -1,6 +1,12 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-10 — Plan review before P1-T5; plan revised (no code changes)
+- Full review of code against PROGRESS/DEVLOG claims. Quality gates green (typecheck clean, lint 0 errors / 193 warnings, 73/73 tests).
+- Found: (1) `lib/authOptions.ts` still falls back to `org_default_001` for users without a membership — the BACKLOG item was closed in P1-T4 but the fallback only moved; (2) RLS is not effective: enabled on 9 tables but policies on only 5, policies allow all rows when `app.current_org` is unset, `app.current_org` is only set inside `withTenantTransaction`, and RLS is not forced for the table owner; (3) cross-tenant tests use an in-memory mock, not Postgres; tenant extension doesn't cover `upsert`/nested writes; (4) `docs/api/README.md` claims `requirePermission` and Zod validation that don't exist yet; (5) P1-T2..P1-T4 merged locally without PR/cross-review, `dev` not pushed, `main` 60 commits behind; (6) payment cascade deletes conflict with the planned audit log.
+- Decisions (DEVELOPMENT_PLAN Part H1): A) insert **P1-T4b Tenancy hardening** [HUMAN GATE] before P1-T5; B) P1-T5 adds `Role` enum and drops `User.role`, COLLECTOR row scoping moves to P2-T4; C) P1-T6 changes payment cascades to `Restrict`; D) payment race + lint/console cleanup to BACKLOG; E) PRs + cross-review per task again, merge `dev` → `main` at Phase 1 exit; F) PX-T1 pilot script brought forward to right after P1-T5 — schedule is ~5 weeks behind the playbook and week-12 go/no-go needs pilot evidence.
+- Next: P1-T4b plan.
+
 ## 2026-10-25 — P1-T4: Move all data access to tenant client & cross-tenant tests (merged into dev)
 - Branch: `feat/P1-T4-tenant-data-access`
 - Eliminated all raw `prisma` imports across 24 feature files:

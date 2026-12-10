@@ -226,15 +226,17 @@ model Insight { id String @id organizationId String type String severity String 
 
 **P1-T4 [CL] Tenant migration of all data access.** Replace raw `prisma` imports in `app/**`, `lib/services/**`, `app/api/**` with the tenant client. A lint rule or grep check in CI fails if raw prisma is imported outside `lib/db/`. *Acceptance:* **cross-tenant tests**: create Org A and Org B with data; every list/detail/export/action for A returns zero B rows and cannot mutate B ids (test at least: customers, invoices, receipts, vendors, export, dashboard).
 
-**P1-T5 [CL] Permissions.** `lib/auth/permissions.ts`: map `role → permissions` (e.g., `invoice:create`, `receipt:record`, `vendor:view`, `export:customers`, `plan:view`, `settings:manage`). Replace page-level checks with `requirePermission()` in every server action and route handler (including export per entity). Add `COLLECTOR` role scoped to assigned customers. *Acceptance:* permission matrix test table; SALES cannot export vendors/expenses.
+**P1-T4b [CL] Tenancy hardening.** *(Added 2026-12-10 after a review of P1-T3/P1-T4: the RLS layer was not effective and a default-org fallback remained.)* (1) Remove the `'org_default_001'` fallback in `lib/authOptions.ts`; a user with no membership cannot sign in. (2) Migration: add the missing RLS policies (`FollowUp`, `PaymentEntry`, `ExpenseCategory`, `VendorPayment`); drop the `app.current_org IS NULL OR …` clause so an unset tenant sees zero rows; `FORCE ROW LEVEL SECURITY` (or connect as a non-owner app role; record the choice in ADR 0001). (3) Set `app.current_org` for reads too, not only inside `withTenantTransaction`; or document precisely which paths RLS covers. (4) Cover `upsert` and nested `connect`/`create` writes in the tenant extension (reject or scope). (5) Add one **integration test against real Postgres** (`docker compose`): Org A cannot read/write Org B through the tenant client **and** through raw SQL with RLS active. Name the unnamed migration `20261022160259` in the runbook (what it does, why). *Acceptance:* integration test fails if any policy is removed; login without membership is rejected. **[HUMAN GATE]**.
 
-**P1-T6 [CL] Audit log.** `AuditLog` model + `writeAudit(tx, …)` called inside every money-affecting mutation transaction (invoice create/edit/delete, receipt, allocation, adjustment, vendor payment). Provide a read-only audit view for OWNER. *Acceptance:* tests assert a row per mutation with before/after.
+**P1-T5 [CL] Permissions.** `lib/auth/permissions.ts`: map `role → permissions` (e.g., `invoice:create`, `receipt:record`, `vendor:view`, `export:customers`, `plan:view`, `settings:manage`). Replace page-level checks with `requirePermission()` in every server action and route handler (including export per entity). Make `Membership.role` a Prisma `enum Role` and drop the duplicate `User.role` (migration). Define the `COLLECTOR` role and its permissions now; **row scoping to assigned customers is deferred to P2-T4**, which adds `Customer.assignedCollectorId`. Correct `docs/api/README.md` so it only claims what is enforced. *Acceptance:* permission matrix test table; SALES cannot export vendors/expenses; every server action/route handler is covered by a test or a guard test that fails if `requirePermission` is missing.
+
+**P1-T6 [CL] Audit log.** `AuditLog` model + `writeAudit(tx, …)` called inside every money-affecting mutation transaction (invoice create/edit/delete, receipt, allocation, adjustment, vendor payment). Provide a read-only audit view for OWNER. Change `onDelete: Cascade` on `PaymentEntry` and `VendorPayment` to `Restrict` so money rows cannot disappear without an audit row (migration). *Acceptance:* tests assert a row per mutation with before/after; deleting an invoice that has payments is refused.
 
 **P1-T7 [CL] Auth hardening.** Rate-limit login; secure cookies; password reset flow; optional TOTP MFA for OWNER; invite-user flow (OWNER invites by email/phone, picks role). **[HUMAN GATE]**.
 
 **P1-T8 [GM] Onboarding shell.** Sign-up → create organization → invite users → empty-state screens that point to "Import your Tally data". Reuse `AppLayout`, `ui` primitives.
 
-**Exit criteria:** all money Decimal; two seeded orgs isolated by tests; audit log live; permissions enforced server-side; docs updated (tenancy, data-model, ADRs 0001–0003).
+**Exit criteria:** all money Decimal; two seeded orgs isolated by tests **against a real Postgres with RLS active**; audit log live; permissions enforced server-side; docs updated (tenancy, data-model, ADRs 0001–0003).
 
 ---
 
@@ -246,7 +248,7 @@ model Insight { id String @id organizationId String type String severity String 
 
 **P2-T3 [CL] Computed status.** Remove stored OVERDUE; derive status in domain (`UNPAID | PARTIAL | PAID | OVERDUE | WRITTEN_OFF`). Update filters/KPIs.
 
-**P2-T4 [CL] Party fields.** Add `gstin` (format-validated), `creditLimit`, `segment`, `assignedCollectorId` to Customer; add Udyam/MSE/agreement fields to Vendor (C12/C13). Forms updated, with plain-language hints ("Udyam number: from the vendor's Udyam certificate").
+**P2-T4 [CL] Party fields.** Add `gstin` (format-validated), `creditLimit`, `segment`, `assignedCollectorId` to Customer, and enforce `COLLECTOR` row scoping (assigned customers only, deferred from P1-T5) with a test; add Udyam/MSE/agreement fields to Vendor (C12/C13). Forms updated, with plain-language hints ("Udyam number: from the vendor's Udyam certificate").
 
 **P2-T5 [CL] Promise-to-pay.** Add `Promise`; link FollowUps to customers (optionally invoices). New UI: log a promise (amount, date, assignee). Promise status auto-evaluates (KEPT/BROKEN) by comparing receipts after the promised date. Update customer risk to use broken-promise ratio. *Reuse:* the existing follow-up queue UI.
 
@@ -452,4 +454,15 @@ Agents can build the software. They **cannot**:
 ---
 
 ## PART H — Solo-developer / Antigravity addendum
+
+### H1. Plan revisions (2026-12-10)
+Recorded after a full review at the start of P1-T5 (details in `docs/DEVLOG.md`, 2026-12-10).
+| # | Change | Why |
+|---|---|---|
+| A | New task **P1-T4b Tenancy hardening** before P1-T5 | RLS policies were missing on 4 tables, allowed all rows when the tenant was unset, and weren't forced; a default-org fallback remained in login; cross-tenant tests only used an in-memory mock |
+| B | **P1-T5** narrowed: `Role` enum, drop `User.role`; COLLECTOR row scoping moved to **P2-T4** | `assignedCollectorId` doesn't exist until P2-T4 |
+| C | **P1-T6** also changes payment cascades to `Restrict` | Cascade delete silently removes money rows, defeating the audit log |
+| D | BACKLOG: payment race in `addPayment`, lint `any` warnings | Out of scope for current tasks |
+| E | Process: push `dev`; every task from P1-T4b on goes through a PR + cross-review by a different model; merge `dev` → `main` at Phase 1 exit | P1-T2..P1-T4 were merged locally without PR or cross-review; `main` is 60 commits behind |
+| F | **PX-T1 pilot script** brought forward: start right after P1-T5 (or in parallel in its own worktree under `tools/pilot/`) | Schedule is ~5 weeks behind the playbook; the week-12 go/no-go needs pilot evidence |
 The schedule, scope cuts, week-12 go/no-go gate, and the throwaway pilot script (PX-T1) are defined in `docs/ANTIGRAVITY_PLAYBOOK.md` §6 and **override** the estimates in Part G of this plan. Run tasks with the `/start-task` → `/implement` → `/cross-review` → `/docs-sync` → `/end-of-day` workflows in `.agent/workflows/`.

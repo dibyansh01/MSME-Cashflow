@@ -17,8 +17,9 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; schedule in `docs/ANTIGRAVITY_P
 - [x] P1-T2 Money columns → Decimal **[HUMAN GATE]** (merged 2026-10-18)
 - [x] P1-T3 Tenancy foundation (Organization, Membership, tenant client, RLS) **[HUMAN GATE]** (merged 2026-10-22)
 - [x] P1-T4 Move all data access to tenant client + cross-tenant tests (merged 2026-10-25)
-- [ ] P1-T5 Permissions map, server-side enforcement, export RBAC
-- [ ] P1-T6 Audit log
+- [ ] P1-T4b Tenancy hardening: remove default-org fallback, complete + enforce RLS, real-Postgres cross-tenant test **[HUMAN GATE]** *(added 2026-12-10)*
+- [ ] P1-T5 Permissions map, server-side enforcement, export RBAC, `Role` enum (COLLECTOR row scoping → P2-T4)
+- [ ] P1-T6 Audit log (+ payment cascades → `Restrict`)
 - [-] P1-T7 Auth hardening (do only: login rate-limit + invite users now; MFA/password-reset later at P6) **[HUMAN GATE]**
 - [-] P1-T8 Onboarding shell (minimal empty states only)
 
@@ -26,12 +27,12 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; schedule in `docs/ANTIGRAVITY_P
 - [ ] P2-T1 Domain layer extraction (`lib/domain/*`)
 - [ ] P2-T2 Ledger upgrade: receipts, allocations, adjustments, credit notes **[HUMAN GATE]**
 - [ ] P2-T3 Computed status (remove stored OVERDUE)
-- [ ] P2-T4 Party fields: GSTIN, credit limit, Udyam/MSE data
+- [ ] P2-T4 Party fields: GSTIN, credit limit, Udyam/MSE data, COLLECTOR row scoping
 - [ ] P2-T5 Customer-level promise-to-pay
 - [ ] P2-T6 Fix metrics: ITC clock, GST drag, rename Net Cash, remove GST rate-mix
 - [-] P2-T7 Separate UI task (folded into each task's own PR)
 
-## Pilot script (week 4, throwaway)
+## Pilot script (throwaway; brought forward 2026-12-10: start right after P1-T5 or in parallel)
 - [ ] PX-T1 `tools/pilot/` script: Tally export → one-page Weekly Cash Plan PDF (3 days max)
 
 ## Phase 3 — Import pipeline (weeks 9–11)
@@ -71,6 +72,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; schedule in `docs/ANTIGRAVITY_P
 ---
 
 ## Human track (you do these; agents can't)
+- [ ] H0 Push `dev` to origin; from P1-T4b on, one PR per task with cross-review by a different model; merge `dev` → `main` at Phase 1 exit *(added 2026-12-10)*
 - [ ] H1 Book 15 conversations (CAs, Tally partners, owners) — week 1–2
 - [ ] H2 Collect 5 real Tally/Busy exports, anonymised — before P3-T2
 - [ ] H3 CA reviews `docs/domain/compliance-rules.md` — before P4-T4
