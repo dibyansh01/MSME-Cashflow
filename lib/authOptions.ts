@@ -7,6 +7,8 @@ import { logger } from '@/lib/logger'
 import type { JWT } from "next-auth/jwt"
 import type { Session, User } from "next-auth"
 
+const SIGN_IN_REASONS = new Set(['MISSING_CREDENTIALS', 'USER_NOT_FOUND', 'INVALID_PASSWORD', 'NO_MEMBERSHIP'])
+
 export const authOptions: NextAuthOptions = {
     providers: [
         CredentialsProvider({
@@ -59,9 +61,9 @@ export const authOptions: NextAuthOptions = {
                     }
                 } catch (err) {
                     // Log the reason code only; never the email or password.
-                    logger.warn('auth.sign_in_rejected', {
-                        reason: err instanceof Error ? err.message : 'UNKNOWN',
-                    })
+                    // Log only known reason codes, so no other error text (which could hold input) is logged.
+                    const reason = err instanceof Error && SIGN_IN_REASONS.has(err.message) ? err.message : 'UNEXPECTED'
+                    logger.warn('auth.sign_in_rejected', { reason })
                     throw err // IMPORTANT: rethrow so NextAuth can pass error
                 }
             }

@@ -68,6 +68,6 @@ We adopt a shared-database, shared-schema architecture where every tenant-scoped
 5. **No default organization.** A user must have a membership to sign in; with several, the oldest is used.
 6. **Supabase Data API.** `anon` and `authenticated` lose all access to `public` tables (the app doesn't use the Data API).
 
-**Accepted risk.** `User`, `Membership` and `Organization` have no RLS, because login must read them before a tenant is known. Only server code reaches them, through `lib/db/`.
+**Accepted risk.** `User`, `Membership` and `Organization` have no RLS, because login must read them before a tenant is known. `cashflow_app` can therefore read every user's password hash (bcrypt). Only server code reaches them, through `lib/db/`; revisit with the invite flow (P1-T7), e.g. a `SECURITY DEFINER` login function. A single tenant-model query costs four round trips (`BEGIN`, `set_config`, query, `COMMIT`); multi-query pages can share one `withTenantTransaction` if measurements (P6-T5) call for it.
 
 **Verification.** `tests/integration/tenancy-rls.test.ts` runs as `cashflow_app` against real PostgreSQL. It covers raw SQL and the tenant client for all 9 tables, plus guard checks (RLS on, one strict policy per table, role can't bypass). Dropping any policy makes it fail.
