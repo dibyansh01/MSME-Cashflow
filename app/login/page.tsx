@@ -37,7 +37,7 @@ export default function LoginPage() {
       redirect: false,
       email,
       password,
-      callbackUrl: '/dashboard',
+      callbackUrl: '/',
     })
 
     setLoading(false)

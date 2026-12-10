@@ -1,13 +1,10 @@
-import { getServerSession } from 'next-auth';
-import { redirect } from 'next/navigation';
-import { getSessionTenant } from '@/lib/db/tenant';
+import { requirePagePermission } from '@/lib/auth/guard';
 import VendorInvoiceForm from './VendorInvoiceForm';
 
 export default async function NewVendorInvoicePage() {
-  const session = await getServerSession();
-  if (!session) redirect('/login');
+  const auth = await requirePagePermission('payable:create')
 
-  const { db } = await getSessionTenant();
+  const { db } = auth;
   const vendors = await db.vendor.findMany({
     orderBy: { name: 'asc' },
   });

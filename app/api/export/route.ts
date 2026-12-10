@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/authOptions'
-import { getTenantClient } from '@/lib/db/tenant'
+import { authorize } from '@/lib/auth/guard'
+import type { Permission } from '@/lib/auth/permissions'
 import ExcelJS from 'exceljs'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
@@ -10,29 +9,37 @@ import { getNextNDays, getDateRangeFromPreset } from '@/lib/utils/date'
 // Hard limit for rows to prevent memory issues
 const MAX_ROWS = 5000
 
+/** Each export entity needs its own permission (P1-T5): e.g. SALES cannot export vendors. */
+const EXPORT_PERMISSIONS: Record<string, Permission> = {
+    customers: 'export:customers',
+    invoices: 'export:invoices',
+    collection: 'export:collection',
+    vendors: 'export:vendors',
+    expenses: 'export:expenses',
+    'vendor-invoices': 'export:vendor-invoices',
+    'supplier-invoices': 'export:vendor-invoices', // legacy alias
+}
+
 export async function GET(req: NextRequest) {
-    const session = await getServerSession(authOptions)
-    if (!session) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const orgId = session.user?.organizationId
-    if (!orgId) {
-        return NextResponse.json(
-            { error: 'Forbidden: No active organization context' },
-            { status: 403 }
-        )
-    }
-    const db = getTenantClient(orgId)
-
     const { searchParams } = new URL(req.url)
     const type = searchParams.get('type') // 'excel' | 'pdf'
-    const entity = searchParams.get('entity') // 'customers' | 'invoices' | 'collection'
+    const entity = searchParams.get('entity') // see EXPORT_PERMISSIONS
     const q = searchParams.get('q') || ''
 
     if (!type || !entity) {
         return NextResponse.json({ error: 'Missing type or entity' }, { status: 400 })
     }
+
+    const permission = Object.hasOwn(EXPORT_PERMISSIONS, entity) ? EXPORT_PERMISSIONS[entity] : undefined
+    if (!permission) {
+        return NextResponse.json({ error: 'Unknown export type' }, { status: 400 })
+    }
+
+    const auth = await authorize(permission)
+    if (!auth.ok) {
+        return NextResponse.json({ error: auth.error }, { status: auth.status })
+    }
+    const { db, session } = auth
 
     let data: any[] = []
     let columns: { header: string, key: string, width?: number }[] = []

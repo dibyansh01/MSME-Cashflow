@@ -240,6 +240,10 @@ export async function getSessionTenant() {
 /**
  * Runs a transactional operation setting PostgreSQL session variable
  * `app.current_org` for Row-Level Security (RLS) enforcement.
+ *
+ * Inside `fn`, use only the `tx` argument. Calling `getTenantClient()`, `getSessionTenant()`
+ * or `authorize()` there opens a second pooled connection outside this transaction (its
+ * writes won't roll back, and a small pool can deadlock).
  */
 export async function withTenantTransaction<T>(
   orgId: string,

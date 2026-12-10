@@ -1,6 +1,7 @@
 'use server'
 
-import { getSessionTenant, withTenantTransaction } from '@/lib/db/tenant'
+import { authorize } from '@/lib/auth/guard'
+import { withTenantTransaction } from '@/lib/db/tenant'
 import {
   d,
   zero,
@@ -20,6 +21,9 @@ export async function addVendorPayment(
   prevState: { error?: string } | null,
   formData: FormData
 ) {
+  const auth = await authorize('payable:pay')
+  if (!auth.ok) return { error: auth.error }
+
   const vendorInvoiceId = formData.get('invoiceId') as string
   const amountStr = formData.get('amount') as string
   const method = formData.get('method') as string
@@ -48,7 +52,7 @@ export async function addVendorPayment(
     return { error: 'Please select a valid payment date' }
   }
 
-  const { db, orgId } = await getSessionTenant()
+  const { db, orgId } = auth
 
   const invoice = await db.vendorInvoice.findUnique({
     where: { id: vendorInvoiceId },

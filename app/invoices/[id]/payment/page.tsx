@@ -1,5 +1,4 @@
-import { getServerSession } from 'next-auth'
-import { redirect } from 'next/navigation'
+import { requirePagePermission } from '@/lib/auth/guard'
 import PaymentForm from './PaymentForm'
 
 export default async function AddPaymentPage({
@@ -9,8 +8,7 @@ export default async function AddPaymentPage({
 }) {
   const { id } = await params
 
-  const session = await getServerSession()
-  if (!session) redirect('/login')
+  await requirePagePermission('receipt:record')
 
   return (
     <div className="p-6 max-w-xl">

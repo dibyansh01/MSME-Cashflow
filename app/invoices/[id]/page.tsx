@@ -1,6 +1,5 @@
-import { getSessionTenant } from '@/lib/db/tenant'
-import { getServerSession } from 'next-auth'
-import { redirect } from 'next/navigation'
+import { requirePagePermission } from '@/lib/auth/guard'
+import { can } from '@/lib/auth/permissions'
 import Link from 'next/link'
 import { formatINR, add, isPositive, zero } from '@/lib/money'
 
@@ -10,7 +9,7 @@ export default async function InvoiceDetailPage({
 }: {
   params: Promise<{ id: string }>
 }) {
-  const session = await getServerSession()
+  const { db, role } = await requirePagePermission('invoice:view')
 
   const { id } = await params
 
@@ -18,12 +17,6 @@ export default async function InvoiceDetailPage({
     return <div className="p-6">Invalid invoice ID </div>
   }
 
-
-  if (!session) {
-    redirect('/login')
-  }
-
-  const { db } = await getSessionTenant()
 
   const invoice = await db.invoice.findUnique({
     where: { id: id },
@@ -112,20 +105,23 @@ export default async function InvoiceDetailPage({
 
       {/* Actions */}
       <div className="flex gap-4">
-        <Link
-          href={`/invoices/${invoice.id}/followup`}
-          className="bg-black text-white px-4 py-2 rounded"
-        >
-          + Add Follow-up
-        </Link>
+        {can(role, 'followup:create') && (
+          <Link
+            href={`/invoices/${invoice.id}/followup`}
+            className="bg-black text-white px-4 py-2 rounded"
+          >
+            + Add Follow-up
+          </Link>
+        )}
 
-        {/* Placeholder for Day 6 */}
-        <Link
-          href={`/invoices/${invoice.id}/payment`}
-          className="px-4 py-2 border rounded"
-        >
-          + Add Payment
-        </Link>
+        {can(role, 'receipt:record') && (
+          <Link
+            href={`/invoices/${invoice.id}/payment`}
+            className="px-4 py-2 border rounded"
+          >
+            + Add Payment
+          </Link>
+        )}
 
       </div>
 

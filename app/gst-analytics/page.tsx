@@ -1,6 +1,5 @@
+import { requirePagePermission } from '@/lib/auth/guard';
 
-import { getServerSession } from 'next-auth';
-import { redirect } from 'next/navigation';
 import { Card } from '@/app/components/ui/Card';
 import { DashboardFilter } from '@/app/components/ui/DashboardFilter';
 import { GstTrendChart } from '@/components/analytics/GstTrendChart';
@@ -16,10 +15,7 @@ export default async function GstAnalyticsPage({
 }: {
     searchParams: Promise<{ from?: string; to?: string; period?: string }>
 }) {
-    const session = await getServerSession();
-    if (!session?.user?.organizationId) {
-        redirect('/login');
-    }
+    const auth = await requirePagePermission('gst:view')
 
     const resolvedSearchParams = await searchParams;
 
@@ -35,7 +31,7 @@ export default async function GstAnalyticsPage({
         };
     }
 
-    const orgId = session.user.organizationId;
+    const orgId = auth.session.user.organizationId;
     const data = await getGstAnalyticsData(range, period, orgId);
 
     return (

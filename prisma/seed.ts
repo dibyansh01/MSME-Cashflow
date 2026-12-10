@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client'
+import { PrismaClient, type Role } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { Pool } from 'pg'
 import dotenv from 'dotenv'
@@ -122,14 +122,19 @@ async function main() {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash('password123', salt);
 
-    const users = [
-        { name: 'Admin Owner', email: 'test@email.com', role: 'OWNER', password: hashedPassword },
-        { name: 'Accounts Manager', email: 'accounts@msme.com', role: 'ACCOUNTS', password: hashedPassword },
-        { name: 'Sales Executive', email: 'sales@msme.com', role: 'SALES', password: hashedPassword },
+    // Roles live on Membership (P1-T5); User.role is deprecated and left empty.
+    const users: { name: string; email: string; role: Role }[] = [
+        { name: 'Admin Owner', email: 'test@email.com', role: 'OWNER' },
+        { name: 'Accounts Manager', email: 'accounts@msme.com', role: 'ACCOUNTS' },
+        { name: 'Sales Executive', email: 'sales@msme.com', role: 'SALES' },
+        { name: 'Field Collector', email: 'collector@msme.com', role: 'COLLECTOR' },
+        { name: 'Company CA (read-only)', email: 'viewer@msme.com', role: 'VIEWER' },
     ];
 
     for (const u of users) {
-        const createdUser = await prisma.user.create({ data: u });
+        const createdUser = await prisma.user.create({
+            data: { name: u.name, email: u.email, password: hashedPassword },
+        });
         await prisma.membership.create({
             data: {
                 organizationId: orgId,

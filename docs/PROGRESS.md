@@ -18,7 +18,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [x] P1-T3 Tenancy foundation (Organization, Membership, tenant client, RLS) **[HUMAN GATE]** (merged 2026-10-22)
 - [x] P1-T4 Move all data access to tenant client + cross-tenant tests (merged 2026-10-25)
 - [x] P1-T4b Tenancy hardening: default-org fallback removed, RLS completed + enforced, real-Postgres cross-tenant tests **[HUMAN GATE]** (merged into dev 2026-12-10; cross-review skipped at your request; **Supabase production setup still pending**, see runbook)
-- [ ] P1-T5 Permissions map, server-side enforcement, export RBAC, `Role` enum (COLLECTOR row scoping → P2-T4)
+- [x] P1-T5 Permissions map, server-side enforcement, export RBAC, `Role` enum (COLLECTOR row scoping → P2-T4) (merged into dev 2026-12-10; cross-reviewed by Sonnet, no blockers)
 - [ ] P1-T6 Audit log (+ payment cascades → `Restrict`)
 - [-] P1-T7 Auth hardening (do only: login rate-limit + invite users now; MFA/password-reset later at P6) **[HUMAN GATE]**
 - [-] P1-T8 Onboarding shell (minimal empty states only)
@@ -86,6 +86,19 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-10: P1-T5 Permissions (merged into dev)
+**What you get:** each person only sees and does what their job needs. Before this, every signed-in user could open every page and export every report.
+- **Five roles:** Owner, Accounts, Sales, Collector (follow-ups only) and Viewer (read-only, e.g. your CA). See `docs/user-guide/roles.md`.
+- **Checked on the server** for every page (20), every save action (8) and every export type (6). A guard test fails the build if a new page or action forgets the check.
+- **Friendlier:** each role lands on its own home page, the menu shows only allowed sections, and a blocked user sees a plain "You don't have access to this page" screen.
+- **Database:** roles are now a fixed list (enum) instead of free text. The old duplicate role on the user is retired (dropped in a later release).
+- **Demo logins** for Collector and Viewer added to the seed.
+- **Checked end to end:** production build against the restricted database role, signing in as each role (e.g. Sales is blocked from vendors and vendor exports; Viewer can see but not add expenses).
+- **No dead-end buttons:** "+ New", "Add Payment", "Add Follow-up" and Export only appear for roles that can use them (checked on the real pages per role).
+- **Tests:** 270 unit tests and 44 database tests. Reviewed by a second model: no blocking issues.
+- **Your decision needed:** Sales can record payments received (as before). Say if only Accounts should.
+
 
 ### 2026-12-10: P1-T4b Tenancy hardening (merged into dev)
 **What you get:** one business can no longer see another business's data, even if a bug slips into a query. The database itself now enforces it.

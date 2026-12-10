@@ -1,6 +1,17 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-10 — P1-T5: Permissions (merged into dev)
+- Branch: `feat/P1-T5-permissions`. Owner asked to proceed autonomously.
+- Finding: no role was enforced anywhere. Every page, action and export was open to every signed-in user; README and API docs claimed otherwise.
+- `lib/auth/permissions.ts` (pure): 5 roles × 23 permissions, `can()`, `homePathFor()`. `lib/auth/guard.ts`: `authorize()` returns a typed result + tenant client; `requirePagePermission()` redirects to `/login` or `/no-access`. Replaced 20 ad-hoc `getServerSession()` + `getSessionTenant()` blocks in pages, 8 in actions, and the export route's own session code (removed code > added).
+- Decisions: SALES keeps receipt recording (matches the existing documented matrix); VIEWER is read-only with all exports (CA use case); COLLECTOR row scoping deferred to P2-T4 as planned; `User.role` made nullable rather than dropped (no drop in the same release as the replacement).
+- Migration `20261210150000_membership_role_enum`: pre-check aborts on unknown role values; tested with real text roles, with a bad role, rollback → re-apply.
+- Verified end to end on a production build against `cashflow_app` with curl sign-ins per role (OWNER/SALES/COLLECTOR/VIEWER/signed out); denials logged without PII.
+- Tests: 262 unit (permission matrix 115 cases, guard, static authz scan proven to fail when a check is removed), 44 integration.
+- Cross-review of P1-T4b (Sonnet): no blocking issues; follow-ups applied in a separate commit on this branch.
+- Cross-review of P1-T5 (Sonnet): no blocking issues. Applied: create/payment/export buttons hidden when the role can't use them (no dead-end clicks), roles guide corrected (Collector sees all customers until P2-T4; 30-day sessions), guard test now rejects non-`async function` exports in action files. Logged to BACKLOG: session length/role revocation (**high**, before customers), Collector read-all until P2-T4, regex guard limits. Open product question for the owner: should Sales record payments?
+
 ## 2026-12-10 — P1-T4b: Tenancy hardening (merged into dev) [HUMAN GATE]
 - Branch: `feat/P1-T4b-tenancy-hardening`. Plan approved in conversation; production DB confirmed as Supabase.
 - Migration `20261210120000_tenancy_hardening`: runtime role `cashflow_app` (no superuser/owner/BYPASSRLS, password set per environment), strict policies on all 9 tenant tables (unset tenant → zero rows), 4 missing policies added, Supabase `anon`/`authenticated` revoked from `public`.

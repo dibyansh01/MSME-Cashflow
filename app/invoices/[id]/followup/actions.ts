@@ -1,6 +1,6 @@
 'use server'
 
-import { getSessionTenant } from '@/lib/db/tenant'
+import { authorize } from '@/lib/auth/guard'
 import { revalidatePath } from 'next/cache'
 
 export type FollowupFormState = {
@@ -13,13 +13,16 @@ export async function createFollowUpAction(
   prevState: FollowupFormState,
   formData: FormData
 ): Promise<FollowupFormState> {
+  const auth = await authorize('followup:create')
+  if (!auth.ok) return { error: auth.error }
+
   try {
     const method = formData.get('method') as string
     const status = formData.get('status') as string
     const notes = formData.get('notes') as string | null
     const nextFollowUpOn = formData.get('nextFollowUpOn') as string | null
 
-    const { db } = await getSessionTenant()
+    const { db } = auth
 
     const invoice = await db.invoice.findUnique({
       where: { id: invoiceId },

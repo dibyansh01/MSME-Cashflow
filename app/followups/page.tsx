@@ -1,7 +1,6 @@
-import { getServerSession } from 'next-auth'
-import { redirect } from 'next/navigation'
+import { requirePagePermission } from '@/lib/auth/guard'
+import { can } from '@/lib/auth/permissions'
 import Link from 'next/link'
-import { getSessionTenant } from '@/lib/db/tenant'
 import { Prisma } from '@prisma/client'
 
 type FollowUpWithInvoice = Prisma.FollowUpGetPayload<{
@@ -42,10 +41,9 @@ export default async function FollowupsQueuePage({
     dueDateEnd?: string
   }>
 }) {
-  const session = await getServerSession()
-  if (!session) redirect('/login')
+  const auth = await requirePagePermission('followup:view')
 
-  const { db } = await getSessionTenant()
+  const { db } = auth
 
   const resolvedParams = await searchParams
   const { page, q, status } = resolvedParams
@@ -168,7 +166,7 @@ export default async function FollowupsQueuePage({
               <DateRangeFilter label="Next Follow-up" paramPrefix="nextFollowUp" />
               <DateRangeFilter label="Due Date" paramPrefix="dueDate" />
             </FilterPopover>
-            <ExportButton entity="collection" />
+            {can(auth.role, 'export:collection') && <ExportButton entity="collection" />}
           </div>
         </div>
       </div>

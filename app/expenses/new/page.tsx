@@ -1,17 +1,11 @@
-import { getServerSession } from 'next-auth'
-import { redirect } from 'next/navigation'
+import { requirePagePermission } from '@/lib/auth/guard'
 import { getExpenseCategories } from '@/lib/services/expenseCategoryService'
-import { getSessionTenant } from '@/lib/db/tenant'
 import ExpenseForm from './ExpenseForm'
 
 export default async function NewExpensePage() {
-  const session = await getServerSession()
+  const auth = await requirePagePermission('expense:create')
 
-  if (!session) {
-    redirect('/login')
-  }
-
-  const { db, orgId } = await getSessionTenant()
+  const { db, orgId } = auth
 
   const [categories, vendors] = await Promise.all([
     getExpenseCategories(orgId),

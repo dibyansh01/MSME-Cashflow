@@ -154,18 +154,21 @@ DELETE FROM "_prisma_migrations" WHERE "migration_name" IN ('20261022203000_tena
 ### Production setup: app role on Supabase (one time, before deploying P1-T4b)
 1. Back up: Supabase dashboard → Database → Backups (or `pg_dump` with the owner URL).
 2. Apply migrations with the **owner** (direct connection, port 5432): `MIGRATION_DATABASE_URL="<supabase direct URL as postgres>" npx prisma migrate deploy`.
-3. In the Supabase SQL editor, enable login with a strong generated password:
+3. In the Supabase SQL editor (not a terminal, so the password stays out of shell history), enable login with a strong generated password:
    ```sql
    ALTER ROLE cashflow_app LOGIN PASSWORD '<generate: openssl rand -base64 32>';
    ```
-4. Check the role can't bypass RLS (both must be `false`):
+4. Check the role can't bypass RLS (both must be `false`), and that the Data API roles have no table access (must return **zero rows**):
    ```sql
    SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'cashflow_app';
+   SELECT grantee, table_name FROM information_schema.role_table_grants
+    WHERE table_schema = 'public' AND grantee IN ('anon', 'authenticated');
    ```
+   The migration's default-privilege changes cover tables created by the role that runs migrations (`postgres`). Tables created another way (e.g. by `supabase_admin` from the dashboard) need the same check. `service_role` keeps access by design; never ship its key to a browser.
 5. In Vercel → Settings → Environment Variables:
    - `DATABASE_URL` = the Supabase **pooler** URL with user `cashflow_app.<project-ref>` and the new password. Copy the pooler URL format from Supabase → Connect, and replace the user and password. *Verify in the dashboard that the pooler accepts custom roles for your project.*
    - `MIGRATION_DATABASE_URL` = the owner (`postgres`) direct URL. Only needed where migrations run.
-6. Redeploy, sign in, and check that the dashboard shows the same totals as before.
+6. Redeploy, sign in, and check that the dashboard shows the same totals as before. If the logs show errors mentioning *prepared statement*, the transaction pooler (port 6543) is rejecting them: switch `DATABASE_URL` to the **session** pooler (port 5432, same `cashflow_app.<project-ref>` user) and redeploy.
 7. If anything fails, set `DATABASE_URL` back to the owner URL and redeploy. RLS doesn't apply to the owner, so the app works exactly as before P1-T4b. Then investigate.
 
 ### Rollback SQL
@@ -219,4 +222,38 @@ ALTER ROLE cashflow_app NOLOGIN;
 
 -- 5. Forget the migration
 DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261210120000_tenancy_hardening';
+```
+
+---
+
+## 2026-12-10: `20261210150000_membership_role_enum` (Task `P1-T5`)
+
+- **Objective:** `Membership.role` becomes the PostgreSQL enum `Role` (`OWNER`, `ACCOUNTS`, `SALES`, `COLLECTOR`, `VIEWER`). `User.role` becomes nullable and is no longer read or written by the app.
+- **Safety assessment:**
+  - Destructive statements: none. `User.role` is kept, made nullable, and dropped in a **later** release (never in the same release as its replacement).
+  - Pre-check: aborts with the offending values (e.g. `ADMIN`) if any membership has a role outside the enum. Nothing is changed in that case. Fix the rows, then re-run.
+  - Locks: `ALTER COLUMN ... TYPE` rewrites `Membership` (a small table) under a brief exclusive lock.
+  - Privileges: enum types are usable by `PUBLIC` by default, so `cashflow_app` needs no new grant.
+- **Verified:** on a database with real text roles (converted correctly), with a bad role (aborted, no change), on seeded data, plus rollback → re-apply.
+- **Deploy order:** run the migration, then deploy this app version straight away. Running the previous app version against the enum column was not tested.
+
+### Rollback SQL
+```sql
+-- Rollback 20261210150000_membership_role_enum
+-- Run atomically: psql -v ON_ERROR_STOP=1 --single-transaction -f rollback.sql
+-- Deploy the previous app version first (it expects text roles and User.role).
+
+-- 1. Membership.role back to text
+ALTER TABLE "Membership" ALTER COLUMN "role" TYPE TEXT USING ("role"::text);
+DROP TYPE "Role";
+
+-- 2. Refill User.role from the user's oldest membership, then restore NOT NULL
+UPDATE "User" u SET "role" = m."role"
+  FROM (SELECT DISTINCT ON ("userId") "userId", "role" FROM "Membership" ORDER BY "userId", "createdAt") m
+ WHERE u.id = m."userId" AND u."role" IS NULL;
+UPDATE "User" SET "role" = 'VIEWER' WHERE "role" IS NULL; -- users with no membership
+ALTER TABLE "User" ALTER COLUMN "role" SET NOT NULL;
+
+-- 3. Forget the migration
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261210150000_membership_role_enum';
 ```

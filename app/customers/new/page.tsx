@@ -1,15 +1,10 @@
-import { getServerSession } from 'next-auth'
-import { redirect } from 'next/navigation'
+import { requirePagePermission } from '@/lib/auth/guard'
 import { createCustomer } from '../actions'
 import Link from 'next/link'
 import CustomerForm from './CustomerForm'
 
 export default async function NewCustomerPage() {
-  const session = await getServerSession()
-
-  if (!session) {
-    redirect('/login')
-  }
+  await requirePagePermission('customer:create')
 
   return (
     <div className="p-6 max-w-xl">
