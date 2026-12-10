@@ -17,7 +17,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [x] P1-T2 Money columns → Decimal **[HUMAN GATE]** (merged 2026-10-18)
 - [x] P1-T3 Tenancy foundation (Organization, Membership, tenant client, RLS) **[HUMAN GATE]** (merged 2026-10-22)
 - [x] P1-T4 Move all data access to tenant client + cross-tenant tests (merged 2026-10-25)
-- [x] P1-T4b Tenancy hardening: default-org fallback removed, RLS completed + enforced, real-Postgres cross-tenant tests **[HUMAN GATE]** (merged into dev 2026-12-10; cross-review skipped at your request; **Supabase production setup still pending**, see runbook)
+- [x] P1-T4b Tenancy hardening: default-org fallback removed, RLS completed + enforced, real-Postgres cross-tenant tests **[HUMAN GATE]** (merged into dev 2026-12-10; cross-reviewed by Sonnet afterwards, no blockers, follow-ups merged with P1-T5; **Supabase production setup still pending**, see runbook)
 - [x] P1-T5 Permissions map, server-side enforcement, export RBAC, `Role` enum (COLLECTOR row scoping → P2-T4) (merged into dev 2026-12-10; cross-reviewed by Sonnet, no blockers)
 - [ ] P1-T6 Audit log (+ payment cascades → `Restrict`)
 - [-] P1-T7 Auth hardening (do only: login rate-limit + invite users now; MFA/password-reset later at P6) **[HUMAN GATE]**
