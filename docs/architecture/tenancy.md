@@ -12,11 +12,14 @@
   - Automatically intercepts all CRUD operations across `TENANT_MODELS` to enforce `organizationId`.
   - Blocks cross-tenant contamination if conflicting tenant IDs are passed.
 - **Defence-in-Depth Layer (Database RLS):**
-  - PostgreSQL Row-Level Security (RLS) policies enabled on all 9 domain tables.
-  - Transactions use `withTenantTransaction(orgId, fn)` to execute `SET LOCAL app.current_org = '<orgId>'`.
+  - The app connects as `cashflow_app` (`DATABASE_URL`): not a superuser, owns no tables, cannot bypass RLS. Migrations and the seed use the owner (`MIGRATION_DATABASE_URL`).
+  - All 9 tenant tables have RLS enabled and one strict policy: `"organizationId" = current_setting('app.current_org', true)` for both reads (`USING`) and writes (`WITH CHECK`).
+  - **No tenant set → zero rows and no writes.**
+  - The tenant client sets `app.current_org` on **every** tenant-model query (batch transaction `[set_config, query]`). `withTenantTransaction` sets it once for the whole transaction.
+  - Not covered by RLS (accepted, see ADR 0001 Amendment 1): `User`, `Membership`, `Organization`, which login needs before a tenant is known.
 - **Session Identification:**
-  - Tenant scope is derived exclusively from authenticated server session (`session.user.organizationId`), never accepted from client query params or request bodies.
-  - Zero default fallback: unassigned sessions without an active `organizationId` throw an unauthorized error in `getSessionTenant()` / `getSessionOrgId()` and return HTTP 403 Forbidden on API endpoints.
+  - Tenant scope is derived exclusively from the authenticated server session (`session.user.organizationId`), never accepted from client query params or request bodies.
+  - No default organization: a user with no `Membership` cannot sign in (`NO_MEMBERSHIP`). `getSessionTenant()` / `getSessionOrgId()` throw when the session has no `organizationId`; the export API returns 403.
 
 ## Code Conventions
 ```typescript
@@ -44,7 +47,7 @@ await withTenant(orgId, async () => {
 import { withTenantTransaction } from "@/lib/db/tenant";
 
 await withTenantTransaction(orgId, async (tx) => {
-  // SET LOCAL app.current_org is active in Postgres and tx is a tenant-scoped client
+  // app.current_org is set for the whole transaction and tx is a tenant-scoped client
   await tx.paymentEntry.create({ data: { ... } });
 });
 ```
@@ -54,5 +57,6 @@ await withTenantTransaction(orgId, async (tx) => {
 - Enforced at compile/lint time via ESLint `no-restricted-imports` rule in `eslint.config.mjs`.
 - Verified at test/CI time via `tests/unit/tenancy-import-guard.test.ts` scanning the entire repository.
 - User authentication lookups are encapsulated in `lib/db/users.ts`.
-- Isolation verified by unit test suite in `tests/unit/cross-tenant.test.ts`.
+- Extension logic verified by unit tests (`tests/unit/tenancy.test.ts`, `tests/unit/cross-tenant.test.ts`).
+- **Isolation proven against real PostgreSQL** as `cashflow_app` by `tests/integration/tenancy-rls.test.ts` (`npm run test:integration`; runs in CI). It fails if any table loses its policy.
 

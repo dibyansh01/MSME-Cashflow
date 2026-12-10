@@ -8,6 +8,7 @@ import {
   getSessionOrgId,
   getSessionTenant,
   TENANT_MODELS,
+  scopeArgs,
 } from "@/lib/db/tenant";
 
 vi.mock("next-auth", () => ({
@@ -195,6 +196,119 @@ describe("Tenancy Foundation (P1-T3)", () => {
       expect(capturedArgs).toBeDefined();
       expect(capturedArgs.where.id).toBe("cust-1");
       expect(capturedArgs.where.organizationId).toBe("org-1");
+    });
+  });
+
+  describe("P1-T4b: operations added to the tenant extension", () => {
+    it("scopes upsert: where, create and update", () => {
+      const args = scopeArgs(
+        "upsert",
+        { where: { id: "c1" }, create: { name: "X" }, update: { name: "Y" } },
+        "org-1"
+      );
+      expect(args.where).toEqual({ id: "c1", organizationId: "org-1" });
+      expect(args.create).toEqual({ name: "X", organizationId: "org-1" });
+      expect(args.update).toEqual({ name: "Y" });
+    });
+
+    it("rejects upsert whose update moves the row to another org", () => {
+      expect(() =>
+        scopeArgs(
+          "upsert",
+          { where: { id: "c1" }, create: {}, update: { organizationId: "org-2" } },
+          "org-1"
+        )
+      ).toThrowError(/TENANT_CROSS_CONTAMINATION_DETECTED/);
+    });
+
+    it("rejects upsert whose create targets another org", () => {
+      expect(() =>
+        scopeArgs("upsert", { where: { id: "c1" }, create: { organizationId: "org-2" } }, "org-1")
+      ).toThrowError(/TENANT_CROSS_CONTAMINATION_DETECTED/);
+    });
+
+    it("scopes every record of createManyAndReturn", () => {
+      const args = scopeArgs(
+        "createManyAndReturn",
+        { data: [{ name: "a" }, { name: "b" }] },
+        "org-1"
+      );
+      expect(args.data.map((r: any) => r.organizationId)).toEqual(["org-1", "org-1"]);
+    });
+
+    it("scopes updateManyAndReturn and rejects a foreign org in its data", () => {
+      const args = scopeArgs("updateManyAndReturn", { where: {}, data: { name: "z" } }, "org-1");
+      expect(args.where.organizationId).toBe("org-1");
+      expect(() =>
+        scopeArgs("updateManyAndReturn", { where: {}, data: { organizationId: "org-2" } }, "org-1")
+      ).toThrowError(/TENANT_CROSS_CONTAMINATION_DETECTED/);
+    });
+
+    it("rejects update that moves a row to another org", () => {
+      expect(() =>
+        scopeArgs("update", { where: { id: "c1" }, data: { organizationId: "org-2" } }, "org-1")
+      ).toThrowError(/TENANT_CROSS_CONTAMINATION_DETECTED/);
+    });
+
+    it("injects into missing args for where-style operations", () => {
+      expect(scopeArgs("findMany", undefined, "org-1")).toEqual({
+        where: { organizationId: "org-1" },
+      });
+    });
+  });
+
+  describe("P1-T4b: RLS context is set on every tenant-model query", () => {
+    function makeBase() {
+      const calls: { sql: string; values: unknown[] }[] = [];
+      let handlers: any = null;
+      const base: any = {
+        $executeRaw: (strings: TemplateStringsArray, ...values: unknown[]) => {
+          calls.push({ sql: strings.join("?"), values });
+          return Promise.resolve(1);
+        },
+        $transaction: vi.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
+        $extends: (ext: any) => {
+          handlers = ext.query.$allModels;
+          return {
+            run: (model: string, operation: string, args: any, result: unknown) =>
+              handlers[operation]({ model, operation, args, query: async () => result }),
+          };
+        },
+      };
+      return { base, calls };
+    }
+
+    it("wraps the query in a batch transaction that sets app.current_org as a bind value", async () => {
+      const { base, calls } = makeBase();
+      const db: any = createTenantClient("org' OR '1'='1", base, { setRlsContext: true });
+      const result = await db.run("Customer", "findMany", {}, ["row"]);
+      expect(result).toEqual(["row"]);
+      expect(base.$transaction).toHaveBeenCalledTimes(1);
+      expect(calls).toHaveLength(1);
+      expect(calls[0].sql).toContain("set_config('app.current_org', ?, true)");
+      expect(calls[0].values).toEqual(["org' OR '1'='1"]);
+    });
+
+    it("does not wrap non-tenant models such as User", async () => {
+      const { base, calls } = makeBase();
+      const db: any = createTenantClient("org-1", base, { setRlsContext: true });
+      await db.run("User", "findMany", {}, []);
+      expect(base.$transaction).not.toHaveBeenCalled();
+      expect(calls).toHaveLength(0);
+    });
+
+    it("does not wrap when the client is an already-scoped transaction", async () => {
+      const { base } = makeBase();
+      const db: any = createTenantClient("org-1", base, { setRlsContext: false });
+      await db.run("Customer", "findMany", {}, []);
+      expect(base.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("defaults to no wrapping when a client is passed in", async () => {
+      const { base } = makeBase();
+      const db: any = createTenantClient("org-1", base);
+      await db.run("Customer", "findMany", {}, []);
+      expect(base.$transaction).not.toHaveBeenCalled();
     });
   });
 

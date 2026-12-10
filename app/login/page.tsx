@@ -15,6 +15,7 @@ const ERROR_MESSAGE_MAP: Record<string, string> = {
   MISSING_CREDENTIALS: 'Please enter both email and password.',
   USER_NOT_FOUND: 'No account found with this email.',
   INVALID_PASSWORD: 'Incorrect password. Please try again.',
+  NO_MEMBERSHIP: "Your account isn't linked to a company yet. Ask your owner to invite you.",
   CredentialsSignin: 'Invalid email or password.',
   default: 'Something went wrong. Please try again.',
 }

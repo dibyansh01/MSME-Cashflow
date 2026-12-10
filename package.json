@@ -10,9 +10,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:integration": "vitest run --config vitest.integration.config.mts",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
-    "db:seed": "tsx prisma/seed.ts",
+    "db:seed": "npx --yes tsx prisma/seed.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

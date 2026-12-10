@@ -10,12 +10,21 @@
    ```bash
    docker compose up -d
    ```
+   On first start (empty volume) `docker/initdb/` creates the app role `cashflow_app` (password `cashflow_app_dev_only`) and the `cashflow_test` database.
+
+   **Already had a volume before P1-T4b?** The init script won't run again. Either recreate it (`docker compose down -v && docker compose up -d`, which erases local data), or run once, after step 4:
+   ```bash
+   docker compose exec db psql -U cashflow -d cashflow_dev \
+     -c "ALTER ROLE cashflow_app LOGIN PASSWORD 'cashflow_app_dev_only';" \
+     -c "CREATE DATABASE cashflow_test OWNER cashflow;"
+   ```
 
 2. **Configure Environment:**
    Copy the provided `.env.example` to `.env`:
    ```bash
    cp .env.example .env
    ```
+   `DATABASE_URL` connects as `cashflow_app` (Row-Level Security applies); `MIGRATION_DATABASE_URL` connects as the owner `cashflow` and is used only by migrations and the seed.
 
 3. **Install Dependencies & Generate Prisma Client:**
    ```bash
@@ -52,6 +61,12 @@ When seeded in a local development environment, the database creates the `Defaul
 ```bash
 # Run unit and calculation test suite
 npm test
+
+# Run integration tests against the local cashflow_test database (real PostgreSQL + RLS).
+# They apply migrations themselves and refuse any database whose name doesn't end in _test.
+INTEGRATION_OWNER_URL="postgresql://cashflow:cashflow_dev_only@localhost:5432/cashflow_test?schema=public" \
+INTEGRATION_APP_URL="postgresql://cashflow_app:cashflow_app_dev_only@localhost:5432/cashflow_test?schema=public" \
+npm run test:integration
 
 # Run TypeScript compilation check
 npm run typecheck

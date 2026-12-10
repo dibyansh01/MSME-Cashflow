@@ -1,6 +1,21 @@
 # Changelog
 ## [Unreleased]
+### Security
+- **P1-T4b Tenancy hardening** (migration `20261210120000_tenancy_hardening`):
+  - PostgreSQL Row-Level Security now actually isolates organizations. The app connects as the restricted role `cashflow_app`; all 9 tenant tables have a strict policy (no tenant set → zero rows); the tenant client sets `app.current_org` on every query, not only in transactions.
+  - Login no longer puts users with no organization into `org_default_001`; they see "Your account isn't linked to a company yet. Ask your owner to invite you."
+  - Tenant client now also scopes `upsert`, `createManyAndReturn` and `updateManyAndReturn`, and rejects updates that move a row to another organization.
+  - `set_config` uses bind parameters (no SQL string building).
+  - Supabase: Data API roles (`anon`, `authenticated`) lose access to application tables (`User` password hashes were exposed by default grants).
+### Fixed
+- **Recording a customer or vendor payment failed** with `base.$extends is not a function`: `withTenantTransaction` was broken since P1-T3. Fixed, with regression tests against a real database.
+- `npm run db:seed` failed on a clean machine (`tsx` not installed); it now runs through `npx --yes tsx`, like `prisma.config.ts`.
+- Sign-in errors are logged through `lib/logger.ts` with the reason code only (no email).
 ### Added
+- `npm run test:integration`: real-PostgreSQL integration suite (41 tests) proving tenant isolation as the app role, including a guard that fails if any table loses its policy. Runs in CI against a Postgres 16 service.
+- `MIGRATION_DATABASE_URL` env var (owner connection for migrations and seed); `docker/initdb/` creates the local app role and `cashflow_test` database.
+- Docs: ADR 0001 Amendment 1, migration runbook entry with tested rollback and Supabase production setup, updated tenancy architecture, README, dev setup.
+
 - **P1-T4 Tenant Migration of All Data Access**:
   - Replaced all raw `prisma` imports across 24 feature files (`app/**`, `lib/services/**`, `app/api/**`) with tenant-scoped client via `getSessionTenant()` / `getTenantClient(orgId)`.
   - Added ergonomic helper `getSessionTenant()` in `lib/db/tenant.ts` that resolves session `organizationId` and returns a typed, scoped client.

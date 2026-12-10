@@ -10,5 +10,7 @@ services:
       - "5432:5432"
     volumes:
       - cashflow_pgdata:/var/lib/postgresql/data
+      # Creates the cashflow_app role and the cashflow_test database on first start.
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
 volumes:
   cashflow_pgdata:

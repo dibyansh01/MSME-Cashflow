@@ -72,160 +72,145 @@ export async function withTenant<T>(
   return tenantStorage.run({ organizationId: orgId }, fn);
 }
 
-function checkAndInjectWhere(args: any, orgId: string) {
-  if (!args) {
-    args = {};
-  }
-  if (!args.where) {
-    args.where = {};
-  }
-  if (args.where.organizationId && args.where.organizationId !== orgId) {
-    throw new Error(
-      `TENANT_CROSS_CONTAMINATION_DETECTED: Query attempted to query organizationId '${args.where.organizationId}' using tenant client for '${orgId}'`
-    );
-  }
-  args.where.organizationId = orgId;
-  return args;
+/**
+ * How the tenant extension treats each Prisma operation:
+ * - `where`: inject/verify `where.organizationId`
+ * - `data`: inject/verify `data.organizationId` (single record)
+ * - `dataMany`: inject/verify `organizationId` on every record in `data`
+ * - `upsert`: scope `where`, inject into `create`, verify `update`
+ * Operations not listed are passed through unchanged (none exist for tenant models today).
+ */
+const OPERATION_MODES = {
+  findUnique: "where",
+  findUniqueOrThrow: "where",
+  findMany: "where",
+  findFirst: "where",
+  findFirstOrThrow: "where",
+  count: "where",
+  aggregate: "where",
+  groupBy: "where",
+  update: "where",
+  updateMany: "where",
+  updateManyAndReturn: "where",
+  delete: "where",
+  deleteMany: "where",
+  create: "data",
+  createMany: "dataMany",
+  createManyAndReturn: "dataMany",
+  upsert: "upsert",
+} as const;
+
+type OperationName = keyof typeof OPERATION_MODES;
+
+function contamination(kind: string, found: unknown, orgId: string): Error {
+  return new Error(
+    `TENANT_CROSS_CONTAMINATION_DETECTED: ${kind} specified organizationId '${String(found)}' using tenant client for '${orgId}'`
+  );
 }
 
-function checkAndInjectData(args: any, orgId: string) {
-  if (!args) {
-    args = {};
+// reason: Prisma extension args are polymorphic across models and operations
+function scopeRecord(record: any, orgId: string, kind: string) {
+  if (record.organizationId && record.organizationId !== orgId) {
+    throw contamination(kind, record.organizationId, orgId);
   }
-  if (!args.data) {
-    args.data = {};
-  }
-  if (args.data.organizationId && args.data.organizationId !== orgId) {
-    throw new Error(
-      `TENANT_CROSS_CONTAMINATION_DETECTED: Create attempted to specify organizationId '${args.data.organizationId}' using tenant client for '${orgId}'`
-    );
-  }
-  args.data.organizationId = orgId;
-  return args;
+  record.organizationId = orgId;
 }
 
-function checkAndInjectDataMany(args: any, orgId: string) {
-  if (!args || !args.data) return args;
-  if (Array.isArray(args.data)) {
-    for (const item of args.data) {
-      if (item.organizationId && item.organizationId !== orgId) {
-        throw new Error(
-          `TENANT_CROSS_CONTAMINATION_DETECTED: CreateMany attempted to specify organizationId '${item.organizationId}' using tenant client for '${orgId}'`
-        );
+// reason: Prisma extension args are polymorphic across models and operations
+function rejectForeignOrgInUpdate(data: any, orgId: string) {
+  if (data && data.organizationId !== undefined && data.organizationId !== orgId) {
+    throw contamination("Update", data.organizationId, orgId);
+  }
+}
+
+/**
+ * Injects/verifies organizationId on the args of one operation. Mutates and returns args.
+ * Exported for unit tests.
+ */
+// reason: Prisma extension args are polymorphic across models and operations
+export function scopeArgs(operation: OperationName, args: any, orgId: string) {
+  const a = args ?? {};
+  switch (OPERATION_MODES[operation]) {
+    case "where":
+      a.where = a.where ?? {};
+      scopeRecord(a.where, orgId, "Query");
+      if (operation.startsWith("update")) rejectForeignOrgInUpdate(a.data, orgId);
+      break;
+    case "data":
+      a.data = a.data ?? {};
+      scopeRecord(a.data, orgId, "Create");
+      break;
+    case "dataMany":
+      if (Array.isArray(a.data)) {
+        for (const item of a.data) scopeRecord(item, orgId, "CreateMany");
+      } else if (a.data) {
+        scopeRecord(a.data, orgId, "CreateMany");
       }
-      item.organizationId = orgId;
-    }
-  } else {
-    checkAndInjectData(args, orgId);
+      break;
+    case "upsert":
+      a.where = a.where ?? {};
+      scopeRecord(a.where, orgId, "Upsert");
+      a.create = a.create ?? {};
+      scopeRecord(a.create, orgId, "Upsert");
+      rejectForeignOrgInUpdate(a.update, orgId);
+      break;
   }
-  return args;
+  return a;
+}
+
+function isTenantModel(model: string | undefined): boolean {
+  return !!model && (TENANT_MODELS as readonly string[]).includes(model);
+}
+
+export interface TenantClientOptions {
+  /**
+   * When true, every tenant-model operation runs in a short batch transaction that first
+   * sets `app.current_org`, so PostgreSQL RLS applies to reads as well as writes.
+   * Defaults to true for the shared client and false when a client is passed in
+   * (an interactive transaction that already set it, or a test double).
+   */
+  setRlsContext?: boolean;
 }
 
 /**
  * Creates a tenant-scoped Prisma client extension that intercepts
- * all query operations on tenant models to inject organizationId.
+ * all query operations on tenant models to inject organizationId and,
+ * by default, sets `app.current_org` for PostgreSQL RLS on each query.
  */
+// reason: works over the base client, an interactive-transaction client, or a test double
 export function createTenantClient<TClient extends { $extends: any }>(
   orgId: string,
-  client?: TClient
+  client?: TClient,
+  options: TenantClientOptions = {}
 ) {
   if (!orgId) {
     throw new Error("INVALID_TENANT_ID: organizationId must be a non-empty string");
   }
+  // reason: base may be the shared client, a transaction client, or a test double
+  const base: any = client ?? prisma;
+  const setRlsContext = options.setRlsContext ?? client === undefined;
 
-  const extension = {
-    name: "tenant-extension",
-    query: {
-      $allModels: {
-        async findUnique({ model, args, query }: any) {
-          if (TENANT_MODELS.includes(model as any)) {
-            checkAndInjectWhere(args, orgId);
-          }
-          return query(args);
-        },
-        async findUniqueOrThrow({ model, args, query }: any) {
-          if (TENANT_MODELS.includes(model as any)) {
-            checkAndInjectWhere(args, orgId);
-          }
-          return query(args);
-        },
-        async findMany({ model, args, query }: any) {
-          if (TENANT_MODELS.includes(model as any)) {
-            checkAndInjectWhere(args, orgId);
-          }
-          return query(args);
-        },
-        async findFirst({ model, args, query }: any) {
-          if (TENANT_MODELS.includes(model as any)) {
-            checkAndInjectWhere(args, orgId);
-          }
-          return query(args);
-        },
-        async findFirstOrThrow({ model, args, query }: any) {
-          if (TENANT_MODELS.includes(model as any)) {
-            checkAndInjectWhere(args, orgId);
-          }
-          return query(args);
-        },
-        async count({ model, args, query }: any) {
-          if (TENANT_MODELS.includes(model as any)) {
-            checkAndInjectWhere(args, orgId);
-          }
-          return query(args);
-        },
-        async aggregate({ model, args, query }: any) {
-          if (TENANT_MODELS.includes(model as any)) {
-            checkAndInjectWhere(args, orgId);
-          }
-          return query(args);
-        },
-        async groupBy({ model, args, query }: any) {
-          if (TENANT_MODELS.includes(model as any)) {
-            checkAndInjectWhere(args, orgId);
-          }
-          return query(args);
-        },
-        async create({ model, args, query }: any) {
-          if (TENANT_MODELS.includes(model as any)) {
-            checkAndInjectData(args, orgId);
-          }
-          return query(args);
-        },
-        async createMany({ model, args, query }: any) {
-          if (TENANT_MODELS.includes(model as any)) {
-            checkAndInjectDataMany(args, orgId);
-          }
-          return query(args);
-        },
-        async update({ model, args, query }: any) {
-          if (TENANT_MODELS.includes(model as any)) {
-            checkAndInjectWhere(args, orgId);
-          }
-          return query(args);
-        },
-        async updateMany({ model, args, query }: any) {
-          if (TENANT_MODELS.includes(model as any)) {
-            checkAndInjectWhere(args, orgId);
-          }
-          return query(args);
-        },
-        async delete({ model, args, query }: any) {
-          if (TENANT_MODELS.includes(model as any)) {
-            checkAndInjectWhere(args, orgId);
-          }
-          return query(args);
-        },
-        async deleteMany({ model, args, query }: any) {
-          if (TENANT_MODELS.includes(model as any)) {
-            checkAndInjectWhere(args, orgId);
-          }
-          return query(args);
-        },
-      },
-    },
+  // reason: Prisma's extension callback params are untyped at the $allModels level
+  const handler = (operation: OperationName) => async ({ model, args, query }: any) => {
+    if (!isTenantModel(model)) {
+      return query(args);
+    }
+    const scoped = scopeArgs(operation, args, orgId);
+    if (!setRlsContext) {
+      return query(scoped);
+    }
+    const [, result] = await base.$transaction([
+      base.$executeRaw`SELECT set_config('app.current_org', ${orgId}, true)`,
+      query(scoped),
+    ]);
+    return result;
   };
 
-  return client ? (client as any).$extends(extension) : prisma.$extends(extension);
+  const $allModels = Object.fromEntries(
+    (Object.keys(OPERATION_MODES) as OperationName[]).map((op) => [op, handler(op)])
+  );
+
+  return base.$extends({ name: "tenant-extension", query: { $allModels } });
 }
 
 /**
@@ -261,11 +246,17 @@ export async function withTenantTransaction<T>(
   // reason: Prisma interactive transaction client with extensions requires polymorphic client inference
   fn: (tx: any) => Promise<T>
 ): Promise<T> {
-  const sanitizedOrgId = orgId.replace(/[^a-zA-Z0-9_-]/g, "");
-  return prisma.$transaction(async (baseTx: any) => {
-    await baseTx.$executeRawUnsafe(`SET LOCAL app.current_org = '${sanitizedOrgId}'`);
-    const tenantTx = createTenantClient(orgId, baseTx);
-    return withTenant(orgId, () => fn(tenantTx));
+  if (!orgId) {
+    throw new Error("INVALID_TENANT_ID: organizationId must be a non-empty string");
+  }
+  // Extend first, then open the transaction: an interactive-transaction client has no
+  // $extends, but transactions opened on an extended client keep its query extension.
+  // setRlsContext is false because the SET below covers the whole transaction.
+  const scoped = createTenantClient(orgId, prisma, { setRlsContext: false });
+  // reason: interactive transaction client type is not exported by Prisma
+  return scoped.$transaction(async (tx: any) => {
+    // Parameterised: orgId is sent as a bind value, never spliced into SQL.
+    await tx.$executeRaw`SELECT set_config('app.current_org', ${orgId}, true)`;
+    return withTenant(orgId, () => fn(tx));
   });
 }
-

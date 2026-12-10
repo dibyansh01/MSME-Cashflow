@@ -29,6 +29,7 @@ Beyond standard bookkeeping, **MSME CashFlow** bridges the gap between daily ope
    - [8. Direct Expenses & Cost Accounting](#8-direct-expenses--cost-accounting)
    - [9. Universal Export Engine (Excel & PDF)](#9-universal-export-engine-excel--pdf)
    - [10. Authentication & Role-Based Access Control](#10-authentication--role-based-access-control)
+   - [11. Multi-Tenant Data Isolation](#11-multi-tenant-data-isolation)
 4. [Mathematical Formulations & Business Logic](#-mathematical-formulations--business-logic)
    - [GST Calculation Model (Inclusive vs Exclusive)](#gst-calculation-model-inclusive-vs-exclusive)
    - [Cash Flow & Net Position Calculation](#cash-flow--net-position-calculation)
@@ -224,6 +225,14 @@ flowchart TD
   - `ACCOUNTS`: Operational control over billing, vendor bills, payments, and reconciliations.
   - `SALES`: Customer onboarding, sales invoice generation, and follow-up logging.
 - **Branded Login Screen:** Trust-signaling layout with product features, validation error handling, and session persistence.
+- **Organization required to sign in:** every user signs in to an organization they belong to (a `Membership`). An account with no membership is refused with a plain message ("Your account isn't linked to a company yet. Ask your owner to invite you."); there is no default organization. With several memberships, the oldest is used until an organization switcher exists.
+
+### 11. Multi-Tenant Data Isolation
+Each business (organization) only ever sees its own data, enforced in two independent layers:
+1. **Application layer:** every query goes through the tenant-scoped Prisma client (`lib/db/tenant.ts`), which adds `organizationId` to every read and write and rejects any attempt to touch another organization's id.
+2. **Database layer (PostgreSQL Row-Level Security):** the app connects as a restricted role (`cashflow_app`) that cannot bypass RLS. Every tenant table has a policy; each query sets `app.current_org`, and with no organization set the database returns **zero rows**.
+
+Both layers are verified against a real PostgreSQL database by `npm run test:integration`. Details: [docs/architecture/tenancy.md](docs/architecture/tenancy.md).
 
 ---
 
@@ -643,7 +652,8 @@ export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
     adapter,
-    log: ['query'],
+    // Query logging is opt-in for local debugging only (LOG_QUERIES=true); never in production.
+    log: shouldLogQueries ? ['query', 'warn', 'error'] : ['error'],
   })
 
 if (process.env.NODE_ENV !== 'production') {
@@ -651,37 +661,30 @@ if (process.env.NODE_ENV !== 'production') {
 }
 ```
 
+> The raw client above may only be imported inside `lib/db/` (enforced by ESLint and a guard test). Feature code uses the tenant-scoped client from `lib/db/tenant.ts`.
+
 ---
 
 ### Server Actions & Concurrency Transactions
 
-Mutations use Next.js Server Actions with atomic PostgreSQL transactions (`prisma.$transaction`) to prevent race conditions during payment settlements.
+Mutations use Next.js Server Actions. Multi-step money writes run inside `withTenantTransaction(orgId, fn)`, which opens one PostgreSQL transaction, sets the tenant for Row-Level Security, and hands `fn` a tenant-scoped client.
 
 **Example: Payment Settlement Action (`app/invoices/[id]/payment/actions.ts`):**
 ```typescript
-await prisma.$transaction([
-  // 1. Record immutable payment ledger entry
-  prisma.paymentEntry.create({
-    data: {
-      invoiceId,
-      amount,
-      method,
-      reference,
-      notes,
-      paymentDate,
-    },
-  }),
+const { orgId } = await getSessionTenant()
 
-  // 2. Synchronize invoice balance and status
-  prisma.invoice.update({
+await withTenantTransaction(orgId, async (tx) => {
+  // 1. Record the payment (organizationId is added automatically)
+  await tx.paymentEntry.create({
+    data: { invoiceId, amount, method, reference, notes, paymentDate },
+  })
+
+  // 2. Update invoice balance and status in the same transaction
+  await tx.invoice.update({
     where: { id: invoiceId },
-    data: {
-      paidAmount: newTotalPaid,
-      outstandingAmount: newOutstanding,
-      status: newStatus,
-    },
-  }),
-])
+    data: { paidAmount: newTotalPaid, outstandingAmount: newOutstanding, status: newStatus },
+  })
+})
 
 // 3. Purge cache on dependent routes
 revalidatePath(`/invoices/${invoiceId}`)
@@ -716,9 +719,19 @@ revalidatePath('/dashboard')
 
 Create a `.env` file in the root directory:
 
+For local development, copy `.env.example` (it matches `docker-compose.yml`). The app uses **two** database connections:
+
+| Variable | Connects as | Used by |
+|---|---|---|
+| `DATABASE_URL` | `cashflow_app`: restricted role, subject to Row-Level Security | The running app |
+| `MIGRATION_DATABASE_URL` | Table owner (`cashflow` locally, `postgres` on Supabase) | `prisma migrate` and `npm run db:seed` only |
+
 ```env
-# PostgreSQL Connection String (Transaction Pooler or Direct)
-DATABASE_URL="postgresql://username:password@localhost:5432/msme_cashflow?schema=public"
+# App runtime: restricted role (RLS applies)
+DATABASE_URL="postgresql://cashflow_app:<password>@localhost:5432/cashflow_dev?schema=public"
+
+# Migrations and seed only: table owner
+MIGRATION_DATABASE_URL="postgresql://cashflow:<password>@localhost:5432/cashflow_dev?schema=public"
 
 # NextAuth Secret (Generate via `openssl rand -base64 32`)
 NEXTAUTH_SECRET="your-super-secret-random-key"
@@ -741,7 +754,7 @@ NEXTAUTH_URL="http://localhost:3000"
    npx prisma generate
    ```
 
-3. **Apply Database Migrations:**
+3. **Apply Database Migrations** (runs as the owner from `MIGRATION_DATABASE_URL`):
    ```bash
    npx prisma migrate dev
    ```
@@ -765,6 +778,12 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ---
 
+### Production Deployment (Supabase + Vercel)
+
+The database role setup for production is a one-time manual step: create the login password for `cashflow_app`, then set `DATABASE_URL` (app role, Supabase pooler) and `MIGRATION_DATABASE_URL` (owner, direct connection) in Vercel. Follow **[docs/runbooks/migrations.md](docs/runbooks/migrations.md) → "Production setup: app role on Supabase"** before deploying P1-T4b or later.
+
+---
+
 ### Local Developer Credentials & Testing
 
 For local seeded accounts, testing credentials, and developer workflow details, please see **[docs/dev-setup.md](docs/dev-setup.md)**.
@@ -773,11 +792,16 @@ For local seeded accounts, testing credentials, and developer workflow details, 
 
 ### Running Automated Tests & Quality Checks
 
-The repository uses **Vitest** for fast, deterministic unit and calculation tests:
+The repository uses **Vitest**. Unit tests need no database; integration tests run against a real PostgreSQL test database (its name must end in `_test`) and prove tenant isolation and Row-Level Security:
 
 ```bash
 # Run unit test suite
 npm test
+
+# Run integration tests (real PostgreSQL; see docs/dev-setup.md for the two URLs)
+INTEGRATION_OWNER_URL="postgresql://cashflow:cashflow_dev_only@localhost:5432/cashflow_test" \
+INTEGRATION_APP_URL="postgresql://cashflow_app:cashflow_app_dev_only@localhost:5432/cashflow_test" \
+npm run test:integration
 
 # Run TypeScript compilation check
 npm run typecheck

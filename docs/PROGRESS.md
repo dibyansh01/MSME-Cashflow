@@ -1,7 +1,7 @@
 # PROGRESS.md — master checklist
 
 Legend: `[ ]` not started · `[~]` in progress / in review · `[x]` done (merged + verified, with date) · `[-]` deliberately deferred
-Task details live in `docs/DEVELOPMENT_PLAN.md`; schedule in `docs/ANTIGRAVITY_PLAYBOOK.md` §6. Update via `/implement` and `/end-of-day`.
+Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is in the Change log at the bottom**; schedule in `docs/ANTIGRAVITY_PLAYBOOK.md` §6. Update via `/implement` and `/end-of-day`.
 
 **Current phase:** Phase 1
 
@@ -17,7 +17,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; schedule in `docs/ANTIGRAVITY_P
 - [x] P1-T2 Money columns → Decimal **[HUMAN GATE]** (merged 2026-10-18)
 - [x] P1-T3 Tenancy foundation (Organization, Membership, tenant client, RLS) **[HUMAN GATE]** (merged 2026-10-22)
 - [x] P1-T4 Move all data access to tenant client + cross-tenant tests (merged 2026-10-25)
-- [ ] P1-T4b Tenancy hardening: remove default-org fallback, complete + enforce RLS, real-Postgres cross-tenant test **[HUMAN GATE]** *(added 2026-12-10)*
+- [~] P1-T4b Tenancy hardening: remove default-org fallback, complete + enforce RLS, real-Postgres cross-tenant test **[HUMAN GATE]** *(added 2026-12-10)*: **in review** on `feat/P1-T4b-tenancy-hardening`; needs your PR review, cross-review, and the Supabase setup steps before production deploy
 - [ ] P1-T5 Permissions map, server-side enforcement, export RBAC, `Role` enum (COLLECTOR row scoping → P2-T4)
 - [ ] P1-T6 Audit log (+ payment cascades → `Restrict`)
 - [-] P1-T7 Auth hardening (do only: login rate-limit + invite users now; MFA/password-reset later at P6) **[HUMAN GATE]**
@@ -82,3 +82,23 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; schedule in `docs/ANTIGRAVITY_P
 - [ ] H7 Create WhatsApp Business account and templates — before P5-T2
 - [ ] H8 Payment gateway/billing account, domain, hosting — before P6-T1
 - [ ] H9 Week-12 go/no-go decision — week 12
+
+---
+
+## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-10: P1-T4b Tenancy hardening (in review, branch `feat/P1-T4b-tenancy-hardening`)
+**What you get:** one business can no longer see another business's data, even if a bug slips into a query. The database itself now enforces it.
+- **Database:** new migration makes the app connect as a restricted role (`cashflow_app`) and adds strict isolation rules to all 9 business tables. Previously the rules were switched off in practice.
+- **Login:** a user who isn't part of any company is refused with a clear message, instead of being dropped into the default company.
+- **Bug fixed:** recording a customer payment or a vendor payment was failing since P1-T3. It works again.
+- **Supabase:** closes the default REST-API access that exposed the `User` table (password hashes).
+- **Tests:** 90 unit tests plus 41 new tests against a real database (in CI from now on). Removing any isolation rule makes them fail.
+- **You must do before production:** the 7 steps in `docs/runbooks/migrations.md` → "Production setup: app role on Supabase".
+- Files: `lib/db/tenant.ts`, `lib/authOptions.ts`, `lib/auth/membership.ts` (new), `app/login/page.tsx`, migration, `prisma.config.ts`, `prisma/seed.ts`, `lib/env.ts`, `.env.example`, `docker-compose.yml`, `docker/initdb/`, CI, tests, docs.
+
+### 2026-12-10: Plan review (docs only, commit `fdf7deb`)
+- Inserted P1-T4b; narrowed P1-T5; P1-T6 adds payment `Restrict`; PX-T1 brought forward; PR + cross-review per task restored. See DEVELOPMENT_PLAN Part H1.
+
+### 2026-10-25 and earlier
+- P1-T4 tenant client everywhere · P1-T3 organizations and memberships · P1-T2 money as Decimal · P1-T1 money helpers · Phase 0 tooling, CI, logger, docs. Details in `docs/DEVLOG.md` and `CHANGELOG.md`.

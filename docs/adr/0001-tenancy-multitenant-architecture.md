@@ -55,3 +55,19 @@ We adopt a shared-database, shared-schema architecture where every tenant-scoped
 - Every database query in feature code must use `getTenantClient()` or `withTenant()`.
 - Raw Prisma client usage (`prisma.<model>`) is prohibited outside `lib/db/` (enforced via tests in P1-T3 and lint/grep in P1-T4).
 - Tests must explicitly test cross-tenant isolation (Org A cannot read/write Org B data).
+
+## Amendment 1 (2026-12-10, P1-T4b): making the RLS layer effective
+
+**Context.** A review found the RLS layer did not protect anything: (a) the app connected as the table owner, and locally as a superuser, and both bypass RLS; (b) policies allowed every row when `app.current_org` was unset; (c) 4 of 9 tenant tables had no policy; (d) `app.current_org` was set only inside `withTenantTransaction`, never on reads; (e) login fell back to `org_default_001` for users with no membership. A real-database test also showed `withTenantTransaction` threw on every call (an interactive-transaction client has no `$extends`).
+
+**Decisions.**
+1. **Two database roles.** The app runs as `cashflow_app` (not superuser, owns no tables, no `BYPASSRLS`), from `DATABASE_URL`. Migrations and the seed run as the owner from `MIGRATION_DATABASE_URL`. No password is stored in a migration; each environment enables login by hand. *Rejected:* `FORCE ROW LEVEL SECURITY` with one role. Superusers ignore it, and every future data-backfill migration would have to set a tenant.
+2. **Strict policies.** `USING` and `WITH CHECK` are `"organizationId" = current_setting('app.current_org', true)` on all 9 tenant tables. Unset tenant → zero rows, no writes.
+3. **Tenant set on every query.** The tenant client runs each tenant-model operation as a batch transaction `[set_config('app.current_org', $orgId, true), query]` (Prisma's documented RLS-extension pattern). Inside `withTenantTransaction` it is set once for the whole transaction. The org id is always a bind parameter. *Cost:* two extra statements per query; revisit in P6-T5.
+4. **Extension coverage.** It handles `upsert`, `createManyAndReturn` and `updateManyAndReturn`, and rejects updates that move a row to another org. Nested relation writes are not rewritten by the extension; RLS `WITH CHECK` covers them.
+5. **No default organization.** A user must have a membership to sign in; with several, the oldest is used.
+6. **Supabase Data API.** `anon` and `authenticated` lose all access to `public` tables (the app doesn't use the Data API).
+
+**Accepted risk.** `User`, `Membership` and `Organization` have no RLS, because login must read them before a tenant is known. Only server code reaches them, through `lib/db/`.
+
+**Verification.** `tests/integration/tenancy-rls.test.ts` runs as `cashflow_app` against real PostgreSQL. It covers raw SQL and the tenant client for all 9 tables, plus guard checks (RLS on, one strict policy per table, role can't bypass). Dropping any policy makes it fail.
