@@ -1,6 +1,4 @@
-import { getServerSession } from 'next-auth'
-import { redirect } from 'next/navigation'
-import { getSessionTenant } from '@/lib/db/tenant'
+import { requirePagePermission } from '@/lib/auth/guard'
 import Link from 'next/link'
 import { Pagination } from '@/app/components/ui/Pagination'
 import { Search } from '@/app/components/ui/Search'
@@ -32,13 +30,9 @@ export default async function CustomersPage({
     status?: string;
   }>
 }) {
-  const session = await getServerSession()
+  const auth = await requirePagePermission('customer:view')
 
-  if (!session) {
-    redirect('/login')
-  }
-
-  const { db } = await getSessionTenant()
+  const { db } = auth
 
   const { page, q, location, creditTerms, status } = await searchParams
   const currentPage = Number(page || '1')

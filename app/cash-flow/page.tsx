@@ -1,5 +1,4 @@
-import { getServerSession } from 'next-auth'
-import { redirect } from 'next/navigation'
+import { requirePagePermission } from '@/lib/auth/guard'
 import { Card } from '../components/ui/Card'
 import { DashboardFilter } from '../components/ui/DashboardFilter'
 import { getDashboardData } from '@/lib/services/dashboardService'
@@ -9,11 +8,7 @@ export default async function CashFlowPage({
 }: {
     searchParams: Promise<{ from?: string; to?: string; preset?: string }>
 }) {
-    const session = await getServerSession()
-
-    if (!session) {
-        redirect('/login')
-    }
+    await requirePagePermission('cashflow:view')
 
     const resolvedSearchParams = await searchParams
 

@@ -1,16 +1,10 @@
-import { getServerSession } from 'next-auth'
-import { redirect } from 'next/navigation'
-import { getSessionTenant } from '@/lib/db/tenant'
+import { requirePagePermission } from '@/lib/auth/guard'
 import InvoiceForm from './InvoiceForm'
 
 export default async function NewInvoicePage() {
-  const session = await getServerSession()
+  const auth = await requirePagePermission('invoice:create')
 
-  if (!session) {
-    redirect('/login')
-  }
-
-  const { db } = await getSessionTenant()
+  const { db } = auth
   const customers = await db.customer.findMany({
     orderBy: { name: 'asc' },
   })

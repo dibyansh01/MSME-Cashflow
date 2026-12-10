@@ -220,10 +220,8 @@ flowchart TD
 ### 10. Authentication & Role-Based Access Control
 - **Route:** `/login`, `/api/auth/[...nextauth]`
 - **Secure Authentication:** NextAuth credentials provider backed by `bcrypt` salted password hashing.
-- **Role Hierarchy:**
-  - `OWNER`: Unrestricted access across high-level dashboard, financial KPIs, leakage audits, and management queues.
-  - `ACCOUNTS`: Operational control over billing, vendor bills, payments, and reconciliations.
-  - `SALES`: Customer onboarding, sales invoice generation, and follow-up logging.
+- **Five roles, enforced on the server:** `OWNER`, `ACCOUNTS`, `SALES`, `COLLECTOR`, `VIEWER` (read-only, e.g. your CA). Every page, server action and export checks a permission from `lib/auth/permissions.ts` before touching data (`lib/auth/guard.ts`); the sidebar only shows what the role may open. A user without access sees a plain "You don't have access to this page" screen. Full table: [docs/user-guide/roles.md](docs/user-guide/roles.md).
+- **Role-based home page:** Owner, Accounts and Viewer land on the Dashboard; Sales and Collector land on Follow-ups.
 - **Branded Login Screen:** Trust-signaling layout with product features, validation error handling, and session persistence.
 - **Organization required to sign in:** every user signs in to an organization they belong to (a `Membership`). An account with no membership is refused with a plain message ("Your account isn't linked to a company yet. Ask your owner to invite you."); there is no default organization. With several memberships, the oldest is used until an organization switcher exists.
 
@@ -334,18 +332,20 @@ flowchart TD
 
 ### User Personas & Role Matrix
 
-| Capability / Action | OWNER | ACCOUNTS | SALES |
-| :--- | :---: | :---: | :---: |
-| View Financial Dashboard & Net Cash Position | ✅ | ✅ | ❌ |
-| View Cash Flow Forecasting (`/cash-flow`) | ✅ | ✅ | ❌ |
-| Access GST Trends & Leakage Audit (`/gst-analytics`) | ✅ | ✅ | ❌ |
-| Create Customers & View Customer Profiles | ✅ | ✅ | ✅ |
-| Generate Sales Invoices & Record Payments | ✅ | ✅ | ✅ |
-| Work Collections Queue & Log Follow-ups | ✅ | ✅ | ✅ |
-| Create Vendors & Log Vendor Bills | ✅ | ✅ | ❌ |
-| Access Payables Prioritization Queue | ✅ | ✅ | ❌ |
-| Record Direct Expenses & Audit Non-Claimable GST | ✅ | ✅ | ❌ |
-| Export Data to Excel and PDF | ✅ | ✅ | ✅ |
+| Capability / Action | OWNER | ACCOUNTS | SALES | COLLECTOR | VIEWER |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Dashboard, Cash Flow (`/cash-flow`), GST Insights (`/gst-analytics`) | ✅ | ✅ | ❌ | ❌ | 👁 |
+| View customers and invoices | ✅ | ✅ | ✅ | ✅ | 👁 |
+| Create customers and sales invoices | ✅ | ✅ | ✅ | ❌ | ❌ |
+| Record payments received | ✅ | ✅ | ✅ | ❌ | ❌ |
+| Work the collections queue and log follow-ups | ✅ | ✅ | ✅ | ✅ | 👁 |
+| Vendors, vendor bills, payables queue, expenses (view) | ✅ | ✅ | ❌ | ❌ | 👁 |
+| Create vendors, vendor bills, expenses; pay vendors | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Export customers / invoices | ✅ | ✅ | ✅ | ❌ | ✅ |
+| Export collection list | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Export vendors / vendor bills / expenses | ✅ | ✅ | ❌ | ❌ | ✅ |
+
+👁 = view only. Enforced on the server (`lib/auth/guard.ts`); tested in `tests/unit/permissions.test.ts`. Collector row scoping (assigned customers only) arrives in P2-T4.
 
 ---
 
@@ -492,13 +492,26 @@ The data architecture is defined in `prisma/schema.prisma` and standardized on P
 
 ```mermaid
 erDiagram
+    User ||--o{ Membership : "belongs to"
+    Organization ||--o{ Membership : "has"
     User {
         String id PK
         String name
         String email UK
         String password
-        String role
         DateTime createdAt
+    }
+    Membership {
+        String id PK
+        String organizationId FK
+        String userId FK
+        Role role "OWNER | ACCOUNTS | SALES | COLLECTOR | VIEWER"
+    }
+    Organization {
+        String id PK
+        String name
+        String gstin
+        String timezone
     }
 
     Customer ||--o{ Invoice : "issues"

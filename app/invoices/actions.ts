@@ -1,6 +1,6 @@
 'use server'
 
-import { getSessionTenant } from '@/lib/db/tenant'
+import { authorize } from '@/lib/auth/guard'
 import { calculateGstAmounts } from '@/lib/utils/invoice'
 import { d, roundHalfUp2, sub, gt, isZero, isPositive, MoneyError, Decimal } from '@/lib/money'
 import { revalidatePath } from 'next/cache'
@@ -11,6 +11,9 @@ export type InvoiceFormState = {
 }
 
 export async function createInvoice(prevState: InvoiceFormState, formData: FormData): Promise<InvoiceFormState> {
+  const auth = await authorize('invoice:create')
+  if (!auth.ok) return { error: auth.error }
+
   const customerId = formData.get('customerId') as string
   const invoiceNo = formData.get('invoiceNo') as string
   const invoiceDateStr = formData.get('invoiceDate') as string
@@ -65,7 +68,7 @@ export async function createInvoice(prevState: InvoiceFormState, formData: FormD
   const invoiceDate = new Date(invoiceDateStr)
 
   try {
-    const { db } = await getSessionTenant()
+    const { db } = auth
     const customer = await db.customer.findUnique({
       where: { id: customerId },
       select: { creditTerms: true },

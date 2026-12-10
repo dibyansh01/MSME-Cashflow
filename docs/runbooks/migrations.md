@@ -220,3 +220,37 @@ ALTER ROLE cashflow_app NOLOGIN;
 -- 5. Forget the migration
 DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261210120000_tenancy_hardening';
 ```
+
+---
+
+## 2026-12-10: `20261210150000_membership_role_enum` (Task `P1-T5`)
+
+- **Objective:** `Membership.role` becomes the PostgreSQL enum `Role` (`OWNER`, `ACCOUNTS`, `SALES`, `COLLECTOR`, `VIEWER`). `User.role` becomes nullable and is no longer read or written by the app.
+- **Safety assessment:**
+  - Destructive statements: none. `User.role` is kept, made nullable, and dropped in a **later** release (never in the same release as its replacement).
+  - Pre-check: aborts with the offending values (e.g. `ADMIN`) if any membership has a role outside the enum. Nothing is changed in that case. Fix the rows, then re-run.
+  - Locks: `ALTER COLUMN ... TYPE` rewrites `Membership` (a small table) under a brief exclusive lock.
+  - Privileges: enum types are usable by `PUBLIC` by default, so `cashflow_app` needs no new grant.
+- **Verified:** on a database with real text roles (converted correctly), with a bad role (aborted, no change), on seeded data, plus rollback → re-apply.
+- **Deploy order:** run the migration, then deploy this app version straight away. Running the previous app version against the enum column was not tested.
+
+### Rollback SQL
+```sql
+-- Rollback 20261210150000_membership_role_enum
+-- Run atomically: psql -v ON_ERROR_STOP=1 --single-transaction -f rollback.sql
+-- Deploy the previous app version first (it expects text roles and User.role).
+
+-- 1. Membership.role back to text
+ALTER TABLE "Membership" ALTER COLUMN "role" TYPE TEXT USING ("role"::text);
+DROP TYPE "Role";
+
+-- 2. Refill User.role from the user's oldest membership, then restore NOT NULL
+UPDATE "User" u SET "role" = m."role"
+  FROM (SELECT DISTINCT ON ("userId") "userId", "role" FROM "Membership" ORDER BY "userId", "createdAt") m
+ WHERE u.id = m."userId" AND u."role" IS NULL;
+UPDATE "User" SET "role" = 'VIEWER' WHERE "role" IS NULL; -- users with no membership
+ALTER TABLE "User" ALTER COLUMN "role" SET NOT NULL;
+
+-- 3. Forget the migration
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261210150000_membership_role_enum';
+```

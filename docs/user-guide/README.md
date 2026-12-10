@@ -2,6 +2,9 @@
 
 Documentation and workflows for MSME business owners, accounts teams, and collections managers.
 
+## Guides
+- **[Roles and access](roles.md)**: who can see and do what (Owner, Accounts, Sales, Collector, Viewer).
+
 ## Planned Guides
 - **Weekly Cash Planning:** How to interpret Monday's Cash Plan PDF and prioritize debtor follow-ups.
 - **Promise Tracking:** Recording verbal/WhatsApp promises and automated reliability scoring.

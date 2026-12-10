@@ -1,6 +1,6 @@
 'use server'
 
-import { getSessionTenant } from '@/lib/db/tenant'
+import { authorize } from '@/lib/auth/guard'
 import { revalidatePath } from 'next/cache'
 
 export type VendorFormState = {
@@ -12,6 +12,9 @@ export async function createVendor(
   prevState: VendorFormState,
   formData: FormData
 ): Promise<VendorFormState> {
+  const auth = await authorize('vendor:create')
+  if (!auth.ok) return { error: auth.error }
+
   const name = formData.get('name') as string
   const phone = formData.get('phone') as string
   const email = formData.get('email') as string
@@ -25,7 +28,7 @@ export async function createVendor(
   }
 
   try {
-    const { db } = await getSessionTenant()
+    const { db } = auth
     await db.vendor.create({
       data: {
         name,

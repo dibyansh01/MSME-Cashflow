@@ -19,6 +19,7 @@ import {
     ClipboardList
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { can, type Permission } from '@/lib/auth/permissions'
 
 interface SidebarProps {
     isOpen: boolean
@@ -31,39 +32,38 @@ const navGroups = [
     {
         title: 'Overview',
         items: [
-            { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-            { name: 'Cash Flow', href: '/cash-flow', icon: PieChart },
-            { name: 'GST Insights', href: '/gst-analytics', icon: FileText },
+            { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, permission: 'dashboard:view' as Permission },
+            { name: 'Cash Flow', href: '/cash-flow', icon: PieChart, permission: 'cashflow:view' as Permission },
+            { name: 'GST Insights', href: '/gst-analytics', icon: FileText, permission: 'gst:view' as Permission },
         ]
     },
     {
         title: 'Cash In',
         items: [
-            { name: 'Invoices', href: '/invoices', icon: FileText },
-            { name: 'Customers', href: '/customers', icon: Users },
-            { name: 'Follow-ups', href: '/followups', icon: ListTodo },
+            { name: 'Invoices', href: '/invoices', icon: FileText, permission: 'invoice:view' as Permission },
+            { name: 'Customers', href: '/customers', icon: Users, permission: 'customer:view' as Permission },
+            { name: 'Follow-ups', href: '/followups', icon: ListTodo, permission: 'followup:view' as Permission },
         ]
     },
     {
         title: 'Cash Out',
         items: [
-            { name: 'Vendor Invoices', href: '/vendor-invoices', icon: FileText },
-            { name: 'Payables Queue', href: '/payables-queue', icon: ClipboardList },
-            { name: 'Expenses', href: '/expenses', icon: CreditCard },
-            { name: 'Vendors', href: '/vendors', icon: Store },
+            { name: 'Vendor Invoices', href: '/vendor-invoices', icon: FileText, permission: 'payable:view' as Permission },
+            { name: 'Payables Queue', href: '/payables-queue', icon: ClipboardList, permission: 'payable:view' as Permission },
+            { name: 'Expenses', href: '/expenses', icon: CreditCard, permission: 'expense:view' as Permission },
+            { name: 'Vendors', href: '/vendors', icon: Store, permission: 'vendor:view' as Permission },
         ]
     },
-    {
-        title: 'System',
-        items: [
-            { name: 'Reports', href: '/reports', icon: PieChart },
-        ]
-    }
 ]
 
 export function Sidebar({ isOpen, isCollapsed, toggleSidebar, setIsCollapsed }: SidebarProps) {
     const pathname = usePathname()
     const { data: session } = useSession()
+    // Convenience only: the server enforces every permission (lib/auth/guard.ts).
+    const role = session?.user?.role
+    const visibleGroups = navGroups
+        .map((group) => ({ ...group, items: group.items.filter((item) => can(role, item.permission)) }))
+        .filter((group) => group.items.length > 0)
 
     return (
         <>
@@ -95,7 +95,7 @@ export function Sidebar({ isOpen, isCollapsed, toggleSidebar, setIsCollapsed }: 
             >
                 {/* Header */}
                 <div className={cn("sidebar-header flex h-14 items-center transition-all duration-300 border-b border-[#1e293b]", isCollapsed ? "justify-center px-2" : "justify-between px-6")}>
-                    <Link href="/dashboard" className={cn("flex items-center font-bold text-white transition-all duration-300", isCollapsed ? "justify-center" : "gap-3")}>
+                    <Link href="/" className={cn("flex items-center font-bold text-white transition-all duration-300", isCollapsed ? "justify-center" : "gap-3")}>
                         <div className="relative flex items-center h-10 px-2">
                             {/* Full logo */}
                             <span
@@ -127,7 +127,7 @@ export function Sidebar({ isOpen, isCollapsed, toggleSidebar, setIsCollapsed }: 
 
                 {/* Navigation - NO flex-1, takes only natural height */}
                 <nav className="space-y-2 p-3">
-                    {navGroups.map((group, groupIndex) => (
+                    {visibleGroups.map((group, groupIndex) => (
                         <div key={group.title} className="sidebar-nav-group">
                             {!isCollapsed && (
                                 <h3

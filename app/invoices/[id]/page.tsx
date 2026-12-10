@@ -1,6 +1,4 @@
-import { getSessionTenant } from '@/lib/db/tenant'
-import { getServerSession } from 'next-auth'
-import { redirect } from 'next/navigation'
+import { requirePagePermission } from '@/lib/auth/guard'
 import Link from 'next/link'
 import { formatINR, add, isPositive, zero } from '@/lib/money'
 
@@ -10,7 +8,7 @@ export default async function InvoiceDetailPage({
 }: {
   params: Promise<{ id: string }>
 }) {
-  const session = await getServerSession()
+  const { db } = await requirePagePermission('invoice:view')
 
   const { id } = await params
 
@@ -18,12 +16,6 @@ export default async function InvoiceDetailPage({
     return <div className="p-6">Invalid invoice ID </div>
   }
 
-
-  if (!session) {
-    redirect('/login')
-  }
-
-  const { db } = await getSessionTenant()
 
   const invoice = await db.invoice.findUnique({
     where: { id: id },

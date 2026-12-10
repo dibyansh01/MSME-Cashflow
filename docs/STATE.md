@@ -3,7 +3,7 @@
 
 - **Current phase / task:** Phase 1 / P1-T5
 - **Done:** Phase 0 complete (P0-T1..P0-T5); P1-T1 canonical money helpers & ADR 0002 (merged); P1-T2 Decimal migration (merged into dev); P1-T3 Tenancy foundation & ADR 0001 (merged 2026-10-22); P1-T4 Tenant data access & cross-tenant tests (merged 2026-10-25); P1-T4b Tenancy hardening (merged into dev 2026-12-10)
-- **In progress (branch):** —
+- **In progress (branch):** `feat/P1-T5-permissions`: implemented, in review
 - **Blocked / waiting on me:** Supabase production setup for P1-T4b (runbook) before next production deploy; switch local `.env` to two URLs; collect 5 real Tally/Busy exports; CA review of compliance-rules.md; book customer conversations (H1)
 - **Decisions made:** ADR 0000 (Vitest, Zod, Prettier); ADR 0001 (Two-tier tenancy: Prisma Client Extension + PostgreSQL RLS); ADR 0002 (Prisma.Decimal money representation, banking rounding, zero-loss allocation, P1-T2 migration roadmap); 2026-12-10 plan revisions A–F (DEVELOPMENT_PLAN Part H1)
 - **Open questions:** —

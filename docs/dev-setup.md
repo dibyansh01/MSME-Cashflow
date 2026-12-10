@@ -53,6 +53,10 @@ When seeded in a local development environment, the database creates the `Defaul
 | **OWNER (Admin)** | `test@email.com` | `password123` | Default Org (`org_default_001`) | Full access to Executive Dashboard, Cash Flow Forecasting, and GST Leakage Audit |
 | **ACCOUNTS** | `accounts@msme.com` | `password123` | Default Org (`org_default_001`) | Operational access to Billing, Payables Queue, and Vendor settlements |
 | **SALES** | `sales@msme.com` | `password123` | Default Org (`org_default_001`) | Customer onboarding, invoice creation, and Collections Queue follow-ups |
+| **COLLECTOR** | `collector@msme.com` | `password123` | Default Org (`org_default_001`) | Follow-up queue only (lands on `/followups`) |
+| **VIEWER** | `viewer@msme.com` | `password123` | Default Org (`org_default_001`) | Read-only, e.g. the company's CA: sees and exports everything, changes nothing |
+
+What each role can do: [docs/user-guide/roles.md](user-guide/roles.md).
 
 ---
 

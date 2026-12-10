@@ -1,5 +1,4 @@
-import { getServerSession } from 'next-auth'
-import { redirect } from 'next/navigation'
+import { requirePagePermission } from '@/lib/auth/guard'
 import Link from 'next/link'
 import { Card } from '../components/ui/Card'
 import { StatCard } from '../components/ui/StatCard'
@@ -13,11 +12,7 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<{ from?: string; to?: string; preset?: string }>
 }) {
-  const session = await getServerSession()
-
-  if (!session?.user?.organizationId) {
-    redirect('/login')
-  }
+  const auth = await requirePagePermission('dashboard:view')
 
   const resolvedSearchParams = await searchParams
 
@@ -30,7 +25,7 @@ export default async function DashboardPage({
     }
   }
 
-  const orgId = session.user.organizationId
+  const orgId = auth.session.user.organizationId
   const data = await getDashboardData(range, orgId)
 
   // Determine period label

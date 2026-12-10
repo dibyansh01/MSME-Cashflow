@@ -7,3 +7,7 @@
 - [medium] Organization switcher for users with several memberships (today the oldest membership is used) — found during P1-T4b
 - [low] Every tenant-model query now runs as a short batch transaction (`set_config` + query); measure dashboard latency on 50k invoices in P6-T5 — found during P1-T4b
 - [low] `User`, `Membership`, `Organization` have no RLS (needed by login before a tenant is known); revisit with P1-T7 invite flow — found during P1-T4b
+- [medium] Drop the deprecated `User.role` column in a release after P1-T5 ships (migration + remove from schema) — found during P1-T5
+- [medium] Validate server-action input with Zod (AGENTS.md §2a); actions still cast `formData.get(...) as string` — found during P1-T5
+- [low] A role change applies only at next sign-in (role lives in the JWT). Re-read the membership on each request or shorten the session when the invite/role UI arrives in P1-T7 — found during P1-T5
+- [low] Pages that load data for a single record (`/invoices/[id]`, `/vendor-invoices/[id]`) show a generic error for unknown ids; add a not-found state — found during P1-T5

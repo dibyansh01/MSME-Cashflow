@@ -1,4 +1,4 @@
-import { getSessionTenant } from '@/lib/db/tenant'
+import { requirePagePermission } from '@/lib/auth/guard'
 import Link from 'next/link'
 import { formatINR, add, isPositive, zero } from '@/lib/money'
 
@@ -8,7 +8,7 @@ export default async function VendorInvoiceDetail({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  const { db } = await getSessionTenant()
+  const { db } = await requirePagePermission('payable:view')
   const invoice = await db.vendorInvoice.findUnique({
     where: { id: id },
     include: {

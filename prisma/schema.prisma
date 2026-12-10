@@ -26,12 +26,21 @@ model Organization {
   vendorPayments    VendorPayment[]
 }
 
+/// Organization-level role; permissions per role are defined in lib/auth/permissions.ts
+enum Role {
+  OWNER
+  ACCOUNTS
+  SALES
+  COLLECTOR
+  VIEWER
+}
+
 /// User membership in an organization with specific role
 model Membership {
   id             String       @id @default(uuid())
   organizationId String
   userId         String
-  role           String       // OWNER, ACCOUNTS, SALES, COLLECTOR, VIEWER
+  role           Role
   createdAt      DateTime     @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -48,7 +57,8 @@ model User {
   name        String
   email       String       @unique
   password    String
-  role        String       // OWNER, ACCOUNTS, SALES
+  /// DEPRECATED (P1-T5): roles live on Membership.role. Unused by the app; column dropped in a later release.
+  role        String?
   createdAt   DateTime     @default(now())
 
   memberships Membership[]

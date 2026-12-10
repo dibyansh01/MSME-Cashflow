@@ -1,6 +1,6 @@
 'use server'
 
-import { getSessionTenant } from '@/lib/db/tenant'
+import { authorize } from '@/lib/auth/guard'
 import { calculateGstAmounts } from '@/lib/utils/invoice'
 import {
   d,
@@ -21,6 +21,9 @@ export type VendorInvoiceFormState = {
 }
 
 export async function createVendorInvoice(prevState: VendorInvoiceFormState, formData: FormData): Promise<VendorInvoiceFormState> {
+  const auth = await authorize('payable:create')
+  if (!auth.ok) return { error: auth.error }
+
   const vendorId = formData.get('vendorId') as string
   const invoiceNo = formData.get('invoiceNo') as string
   const invoiceDateStr = formData.get('invoiceDate') as string
@@ -88,7 +91,7 @@ export async function createVendorInvoice(prevState: VendorInvoiceFormState, for
   const dueDate = new Date(dueDateStr)
 
   try {
-    const { db } = await getSessionTenant()
+    const { db } = auth
     await db.vendorInvoice.create({
       data: {
         vendorId,

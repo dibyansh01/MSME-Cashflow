@@ -1,6 +1,6 @@
 'use server'
 
-import { getSessionTenant } from '@/lib/db/tenant'
+import { authorize } from '@/lib/auth/guard'
 import { calculateGstAmounts } from '@/lib/utils/invoice'
 import {
   d,
@@ -20,6 +20,9 @@ export async function createExpense(
   prevState: ExpenseFormState,
   formData: FormData
 ): Promise<ExpenseFormState> {
+  const auth = await authorize('expense:create')
+  if (!auth.ok) return { error: auth.error }
+
   const expenseDateStr = formData.get('expenseDate') as string
   const categoryId = formData.get('categoryId') as string
   const vendorIdRaw = formData.get('vendorId') as string
@@ -65,7 +68,7 @@ export async function createExpense(
       isGstInclusive
     })
 
-    const { db } = await getSessionTenant()
+    const { db } = auth
     await db.expense.create({
       data: {
         expenseDate,

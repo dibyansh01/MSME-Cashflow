@@ -1,6 +1,15 @@
 # Changelog
 ## [Unreleased]
 ### Security
+- **P1-T5 Permissions** (migration `20261210150000_membership_role_enum`):
+  - Roles are now enforced on the server. Before this, any signed-in user could open any page, run any action and export any data, whatever their role.
+  - `lib/auth/permissions.ts`: five roles (`OWNER`, `ACCOUNTS`, `SALES`, `COLLECTOR`, `VIEWER`) mapped to 23 permissions.
+  - `lib/auth/guard.ts`: `authorize()` in all 8 server actions and the export route (one permission per export entity; SALES can't export vendors, expenses or vendor bills); `requirePagePermission()` on all 20 pages.
+  - New `/no-access` page; role-based home page; the sidebar shows only what the role may open; dead "Reports" link removed.
+  - `Membership.role` is now a database enum; `User.role` is deprecated (nullable, unused).
+  - Demo logins for `COLLECTOR` and `VIEWER` in the seed.
+  - Docs: `docs/user-guide/roles.md` (Hindi/English labels), API contracts corrected (they described checks that didn't exist), README role matrix.
+### Security
 - **P1-T4b Tenancy hardening** (migration `20261210120000_tenancy_hardening`):
   - PostgreSQL Row-Level Security now actually isolates organizations. The app connects as the restricted role `cashflow_app`; all 9 tenant tables have a strict policy (no tenant set → zero rows); the tenant client sets `app.current_org` on every query, not only in transactions.
   - Login no longer puts users with no organization into `org_default_001`; they see "Your account isn't linked to a company yet. Ask your owner to invite you."

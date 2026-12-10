@@ -1,6 +1,4 @@
-import { getServerSession } from 'next-auth'
-import { redirect } from 'next/navigation'
-import { getSessionTenant } from '@/lib/db/tenant'
+import { requirePagePermission } from '@/lib/auth/guard'
 import FollowupForm from './FollowupForm'
 
 export default async function AddFollowupPage({
@@ -8,11 +6,8 @@ export default async function AddFollowupPage({
 }: {
   params: Promise<{ id: string }>
 }) {
-  const session = await getServerSession()
+  const { db } = await requirePagePermission('followup:create')
   const { id } = await params
-  if (!session) redirect('/login')
-  
-  const { db } = await getSessionTenant()
 
   const invoice = await db.invoice.findUnique({
     where: { id: id },
