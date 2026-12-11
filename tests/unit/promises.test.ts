@@ -95,6 +95,41 @@ describe("evaluatePromises", () => {
     expect(outcome(m, "second")).toEqual(["BROKEN", "500.00", "500.00"]);
   });
 
+  it("docs worked example: ₹50,000 by 5 Dec and ₹30,000 by 9 Dec, ₹60,000 paid on 4 Dec", () => {
+    const promises = [
+      promise("p30", "30000", "2026-12-01", "2026-12-09"),
+      promise("p50", "50000", "2026-12-01", "2026-12-05"),
+    ];
+    const paid = [receipt("60000", "2026-12-04")];
+    const on10 = evaluatePromises(promises, paid, day("2026-12-10"));
+    expect(outcome(on10, "p50")).toEqual(["KEPT", "50000.00", "0.00"]);
+    expect(outcome(on10, "p30")).toEqual(["BROKEN", "10000.00", "20000.00"]);
+    expect(outcome(evaluatePromises(promises, paid, day("2026-12-09")), "p30")[0]).toBe("OPEN");
+    // Late money (10 Dec) doesn't change the broken promise.
+    const late = evaluatePromises(
+      promises,
+      [...paid, receipt("20000", "2026-12-10")],
+      day("2026-12-11")
+    );
+    expect(outcome(late, "p30")).toEqual(["BROKEN", "10000.00", "20000.00"]);
+  });
+
+  it("three overlapping promises: a later-due promise only gets what the earlier ones left", () => {
+    const m = evaluatePromises(
+      [
+        promise("c", "500", "2026-12-03", "2026-12-10"),
+        promise("a", "500", "2026-12-01", "2026-12-04"),
+        promise("b", "500", "2026-12-02", "2026-12-07"),
+      ],
+      [receipt("400", "2026-12-03"), receipt("700", "2026-12-06")],
+      today
+    );
+    // a (1–4 Dec): 400 from 3 Dec. b (2–7 Dec): 3 Dec is used up, 500 of 6 Dec. c (3–10 Dec): 200 left.
+    expect(outcome(m, "a")).toEqual(["BROKEN", "400.00", "100.00"]);
+    expect(outcome(m, "b")).toEqual(["KEPT", "500.00", "0.00"]);
+    expect(outcome(m, "c")).toEqual(["BROKEN", "200.00", "300.00"]);
+  });
+
   it("several receipts add up; other customers' receipts don't count; paise exact", () => {
     const m = evaluatePromises(
       [promise("p", "0.30", "2026-12-01", "2026-12-05")],

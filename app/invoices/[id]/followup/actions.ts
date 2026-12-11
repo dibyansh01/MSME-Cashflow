@@ -15,6 +15,9 @@ export type FollowupFormState = {
   success?: boolean
 }
 
+/** Date inputs always send YYYY-MM-DD; refuse anything else (DD-MM-YYYY would be ambiguous). */
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+
 const FollowUpInput = z.object({
   method: z.enum(['CALL', 'WHATSAPP', 'EMAIL', 'VISIT'], { message: 'Choose how you followed up' }),
   status: z.enum(['PROMISED', 'NO_RESPONSE', 'DISPUTED', 'PAID'], { message: 'Choose the outcome' }),
@@ -24,9 +27,9 @@ const FollowUpInput = z.object({
     .max(1000)
     .optional()
     .transform((v) => (v ? v : null)),
-  nextFollowUpOn: z.string().optional(),
+  nextFollowUpOn: z.union([z.literal(''), z.string().regex(ISO_DATE, 'Choose a valid next follow-up date')]).optional(),
   promiseAmount: z.string().optional(),
-  promisedFor: z.string().optional(),
+  promisedFor: z.union([z.literal(''), z.string().regex(ISO_DATE, 'Choose the date they promised to pay by')]).optional(),
 })
 
 class Refused extends Error {}

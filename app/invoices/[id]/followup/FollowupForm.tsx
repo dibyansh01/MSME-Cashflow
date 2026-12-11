@@ -7,33 +7,28 @@ import {
 } from './actions'
 import { useState } from 'react'
 
-function getSuggestedNextDate(status: string) {
-  const base = new Date()
-  base.setHours(0, 0, 0, 0)
+const SUGGESTED_DAYS: Record<string, number> = { PROMISED: 2, NO_RESPONSE: 1, DISPUTED: 5 }
 
-  switch (status) {
-    case 'PROMISED':
-      base.setDate(base.getDate() + 2)
-      break
-    case 'NO_RESPONSE':
-      base.setDate(base.getDate() + 1)
-      break
-    case 'DISPUTED':
-      base.setDate(base.getDate() + 5)
-      break
-    default:
-      return ''
-  }
-
-  // Local calendar date (toISOString would give UTC: the previous day in India before 05:30).
-  return base.toLocaleDateString('en-CA')
+/**
+ * `today` is the India date from the server (YYYY-MM-DD), so the suggestion doesn't depend on
+ * the browser's timezone and server and client render the same value.
+ */
+function getSuggestedNextDate(status: string, today: string) {
+  const days = SUGGESTED_DAYS[status]
+  if (days === undefined) return ''
+  const base = new Date(`${today}T00:00:00Z`)
+  base.setUTCDate(base.getUTCDate() + days)
+  return base.toISOString().slice(0, 10)
 }
 
 export default function FollowupForm({
   invoiceId,
   outstanding,
+  today,
 }: {
   invoiceId: string
+  /** India date (YYYY-MM-DD) from the server. */
+  today: string
   /** Invoice outstanding as plain text (e.g. "11800.00"), suggested as the promised amount. */
   outstanding?: string
 }) {
@@ -57,12 +52,12 @@ export default function FollowupForm({
 
   const [status, setStatus] = useState('PROMISED')
   const [nextDate, setNextDate] = useState(
-    getSuggestedNextDate('PROMISED')
+    getSuggestedNextDate('PROMISED', today)
   )
 
   function handleStatusChange(val: string) {
     setStatus(val)
-    setNextDate(getSuggestedNextDate(val))
+    setNextDate(getSuggestedNextDate(val, today))
   }
 
   return (
@@ -132,7 +127,7 @@ export default function FollowupForm({
               type="date"
               name="promisedFor"
               required
-              defaultValue={getSuggestedNextDate('PROMISED')}
+              defaultValue={getSuggestedNextDate('PROMISED', today)}
               className="border p-2 w-full rounded"
             />
           </div>

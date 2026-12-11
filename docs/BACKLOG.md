@@ -35,3 +35,4 @@
 - [low] `/receipts` shows the latest 100 (the "with money on account" view shows all). Add pagination/date filter when a company has more receipts — found in P2-T2b
 - [medium] A write-off makes an invoice PAID with `paidAmount` below the total. Any report or filter that treats PAID as "collected" (e.g. exports filtered by status) should use receipts instead. Review when P2-T6 fixes the metrics — found in P2-T2c review
 - [low] Double-clicking Save on an adjustment after a success could save it twice (no idempotency key). Add a per-form token if it happens in practice — found in P2-T2c review
+- [low] `listPromises` and the customer dropdowns on Log a promise and Record a receipt load every matching row. Add search plus a `take` cap, and paginate the Broken and Kept tabs (90 days), before companies reach thousands of customers — found in P2-T5a review

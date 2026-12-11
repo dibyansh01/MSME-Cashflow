@@ -99,7 +99,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - You never mark a promise kept: it's worked out from receipts. One payment can't count for two promises.
 - Fixed: the follow-up form suggested a date one day early in India.
 - **Database:** new table via migration `20261211230000_payment_promises`, with company isolation (RLS) and rollback tested. Run it on Supabase after `party_fields`.
-- **Tests:** 10 unit and 6 against a real database, covering kept, broken, open, refusals, another company, the Viewer refused, and a follow-up with a promise saved together or not at all. Pages checked on a production build.
+- **Tests:** 12 unit and 6 against a real database, covering kept, broken, open, refusals, another company, the Viewer refused, and a follow-up with a promise saved together or not at all. Pages checked on a production build.
 - **Next:** P2-T5b, where customer risk uses these promises (broken-promise ratio).
 
 ### 2026-12-11: P2-T4a Customer and vendor details
