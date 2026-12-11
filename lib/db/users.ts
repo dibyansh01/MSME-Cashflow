@@ -10,3 +10,16 @@ export async function findUserWithMembershipsByEmail(email: string) {
     include: { memberships: true },
   });
 }
+
+/**
+ * Display names of an organization's members, keyed by user id (audit page).
+ * Only members of `organizationId` are returned.
+ */
+export async function findMemberNames(organizationId: string): Promise<Map<string, string>> {
+  if (!organizationId) throw new Error("INVALID_TENANT_ID: organizationId is required");
+  const members = await prisma.membership.findMany({
+    where: { organizationId },
+    select: { userId: true, user: { select: { name: true } } },
+  });
+  return new Map(members.map((m) => [m.userId, m.user.name]));
+}

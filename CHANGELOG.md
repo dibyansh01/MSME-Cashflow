@@ -1,5 +1,15 @@
 # Changelog
 ## [Unreleased]
+### Added
+- **P1-T6 Audit log** (migration `20261211080000_audit_log`):
+  - Every new invoice, vendor bill, expense, customer payment and vendor payment now writes an audit row (who, what, before/after, when) in the same database transaction. If the audit write fails, the change is not saved.
+  - Audit rows can't be edited or deleted by the app: the database role only has add/read rights on `AuditLog`.
+  - New **Audit Log** page (`/audit`, Owner only, permission `audit:view`): filter by record type, India time, money shown in ₹, "Former member" for removed users.
+  - `lib/audit.ts` (`writeAudit`, exact decimal strings for money), `lib/domain/settlement.ts` (payment rule, see `docs/domain/settlement.md`), ADR 0003.
+### Fixed
+- **Two people paying the same bill at the same moment could overpay it.** Payments now lock the bill and check the balance inside the transaction.
+### Changed
+- Deleting an invoice or vendor bill no longer silently deletes its payments: the database refuses while payments exist (`ON DELETE RESTRICT`).
 ### Security
 - **P1-T5 Permissions** (migration `20261210150000_membership_role_enum`):
   - Roles are now enforced on the server. Before this, any signed-in user could open any page, run any action and export any data, whatever their role.

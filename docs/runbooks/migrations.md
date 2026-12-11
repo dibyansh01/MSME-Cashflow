@@ -257,3 +257,42 @@ ALTER TABLE "User" ALTER COLUMN "role" SET NOT NULL;
 -- 3. Forget the migration
 DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261210150000_membership_role_enum';
 ```
+
+## 2026-12-11: `20261211080000_audit_log` (Task `P1-T6`) [HUMAN GATE]
+
+- **Objective:** new `AuditLog` table (append-only, tenant RLS) and enum `AuditAction`; `PaymentEntry → Invoice` and `VendorPayment → VendorInvoice` change from `ON DELETE CASCADE` to `ON DELETE RESTRICT`.
+- **Safety assessment:**
+  - Destructive statements: none. No existing row changes. The two foreign keys are dropped and re-added in the same migration (brief lock on `PaymentEntry` and `VendorPayment`, both small; the re-add validates existing rows, which already satisfy it).
+  - Privileges: `cashflow_app` gets `SELECT, INSERT` on `AuditLog`; `UPDATE, DELETE, TRUNCATE` are revoked (the P1-T4b default privileges would otherwise grant them). The grant block is skipped if the role doesn't exist yet.
+  - Behaviour change: deleting an invoice or vendor bill that has payments now fails. The app has no delete UI for these today.
+- **Verified:** applied on a seeded database; app role confirmed `INSERT,SELECT` only; integration tests prove the app role can't `UPDATE`/`DELETE`/`TRUNCATE` audit rows and can't see another organization's rows; rollback → re-apply tested.
+- **Deploy order:** run the migration, then deploy this app version (it writes audit rows; the previous version simply doesn't).
+- **Production check after deploy (Supabase SQL editor):**
+  ```sql
+  SELECT privilege_type FROM information_schema.role_table_grants
+   WHERE table_name = 'AuditLog' AND grantee = 'cashflow_app' ORDER BY 1;  -- expect INSERT, SELECT
+  ```
+
+### Rollback SQL
+```sql
+-- Rollback 20261211080000_audit_log
+-- Run atomically: psql -v ON_ERROR_STOP=1 --single-transaction -f rollback.sql
+-- Deploy the previous app version first (it does not write audit rows).
+-- WARNING: this deletes the audit history. Export it first if you need it:
+--   \copy (SELECT * FROM "AuditLog") TO 'auditlog-backup.csv' CSV HEADER
+
+-- 1. Audit table, its policy and enum
+DROP TABLE "AuditLog";
+DROP TYPE "AuditAction";
+
+-- 2. Payments go back to ON DELETE CASCADE
+ALTER TABLE "PaymentEntry" DROP CONSTRAINT "PaymentEntry_invoiceId_fkey";
+ALTER TABLE "PaymentEntry" ADD CONSTRAINT "PaymentEntry_invoiceId_fkey"
+  FOREIGN KEY ("invoiceId") REFERENCES "Invoice"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "VendorPayment" DROP CONSTRAINT "VendorPayment_vendorInvoiceId_fkey";
+ALTER TABLE "VendorPayment" ADD CONSTRAINT "VendorPayment_vendorInvoiceId_fkey"
+  FOREIGN KEY ("vendorInvoiceId") REFERENCES "VendorInvoice"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- 3. Forget the migration
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211080000_audit_log';
+```

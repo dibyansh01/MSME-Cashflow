@@ -21,6 +21,13 @@ Specifications for server actions, route handlers, and export APIs.
 | `addVendorPayment` | `app/vendor-invoices/[id]/payment/actions.ts` | `payable:pay` |
 | `createExpense` | `app/expenses/actions.ts` | `expense:create` |
 
+Every action above that creates an invoice, vendor bill, expense or payment writes `AuditLog` rows in the same transaction (`lib/audit.ts`); if the audit write fails, the change is rolled back. `addPayment` / `addVendorPayment` lock the bill (`SELECT … FOR UPDATE`) and validate the amount inside that transaction via `settlePayment` (`lib/domain/settlement.ts`); an amount above the outstanding balance returns `{ error }` and nothing is written. A static test (`tests/unit/audit-guard.test.ts`) fails if a money write in `app/` or `lib/` has no matching `writeAudit`.
+
+## Pages
+| Page | Permission |
+|---|---|
+| `/audit` | `audit:view` (Owner only) |
+
 ## Route Handlers
 
 ### `GET /api/export`

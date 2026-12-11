@@ -60,3 +60,18 @@ export function getDateRangeFromPreset(preset: string): { startDate: Date; endDa
 
   return { startDate, endDate }
 }
+
+const IST_DATE_TIME = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: true,
+})
+
+/** Formats a UTC timestamp for display in India time, e.g. "05 Dec 2026, 02:30 pm". */
+export function formatDateTimeIST(date: Date): string {
+  return IST_DATE_TIME.format(date)
+}

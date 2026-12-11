@@ -1,6 +1,8 @@
 'use server'
 
 import { authorize } from '@/lib/auth/guard'
+import { withTenantTransaction } from '@/lib/db/tenant'
+import { writeAudit } from '@/lib/audit'
 import { calculateGstAmounts } from '@/lib/utils/invoice'
 import {
   d,
@@ -67,21 +69,28 @@ export async function createExpense(
       gstRate,
       isGstInclusive
     })
-
-    const { db } = auth
-    await db.expense.create({
-      data: {
-        expenseDate,
-        categoryId,
-        vendorId,
-        amount,
-        gstAmount,
-        gstRate,
-        isGstInclusive,
-        isGstEligible,
-        paymentMode,
-        notes: notes || null,
-      },
+    await withTenantTransaction(auth.orgId, async (tx) => {
+      const created = await tx.expense.create({
+        data: {
+          expenseDate,
+          categoryId,
+          vendorId,
+          amount,
+          gstAmount,
+          gstRate,
+          isGstInclusive,
+          isGstEligible,
+          paymentMode,
+          notes: notes || null,
+        },
+      })
+      await writeAudit(tx, {
+        actorId: auth.session.user.id,
+        entity: 'Expense',
+        entityId: created.id,
+        action: 'CREATE',
+        after: created,
+      })
     })
 
     revalidatePath('/expenses')

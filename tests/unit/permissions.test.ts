@@ -39,6 +39,7 @@ const MATRIX: Record<Permission, [boolean, boolean, boolean, boolean, boolean]> 
   "export:vendors": [true, true, false, false, true],
   "export:expenses": [true, true, false, false, true],
   "export:vendor-invoices": [true, true, false, false, true],
+  "audit:view": [true, false, false, false, false],
 };
 
 const ORDER: Role[] = ["OWNER", "ACCOUNTS", "SALES", "COLLECTOR", "VIEWER"];

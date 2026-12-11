@@ -36,6 +36,8 @@ export const PERMISSIONS = [
   "export:vendors",
   "export:expenses",
   "export:vendor-invoices",
+  // Administration
+  "audit:view",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -67,8 +69,8 @@ const ALL_EXPORTS: Permission[] = [
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   // Business owner: everything.
   OWNER: PERMISSIONS,
-  // Accountant / accounts staff: everything operational.
-  ACCOUNTS: PERMISSIONS,
+  // Accountant / accounts staff: everything operational (not the audit log).
+  ACCOUNTS: PERMISSIONS.filter((p) => p !== "audit:view"),
   // Sales: customers, invoices, receipts, follow-ups. No payables, expenses or company-wide finance.
   SALES: [
     "customer:view",

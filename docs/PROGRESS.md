@@ -19,7 +19,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [x] P1-T4 Move all data access to tenant client + cross-tenant tests (merged 2026-10-25)
 - [x] P1-T4b Tenancy hardening: default-org fallback removed, RLS completed + enforced, real-Postgres cross-tenant tests **[HUMAN GATE]** (merged into dev 2026-12-10; cross-reviewed by Sonnet afterwards, no blockers, follow-ups merged with P1-T5; **Supabase production setup still pending**, see runbook)
 - [x] P1-T5 Permissions map, server-side enforcement, export RBAC, `Role` enum (COLLECTOR row scoping → P2-T4) (merged into dev 2026-12-10; cross-reviewed by Sonnet, no blockers)
-- [ ] P1-T6 Audit log (+ payment cascades → `Restrict`)
+- [x] P1-T6 Audit log (+ payment cascades → `Restrict`) (branch `feat/P1-T6-audit-log`, 2026-12-11)
 - [-] P1-T7 Auth hardening (do only: login rate-limit + invite users now; MFA/password-reset later at P6) **[HUMAN GATE]**
 - [-] P1-T8 Onboarding shell (minimal empty states only)
 
@@ -86,6 +86,17 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-11: P1-T6 Audit log
+**What you get:** a tamper-proof record of every money change, and payments that can't overpay a bill.
+- **Audit log:** creating an invoice, vendor bill or expense, and recording a customer or vendor payment, each writes a record of who did what and when, with the balance before and after for payments. Saved in the same step as the change, so there is never a change without its record.
+- **Can't be edited:** the app's database login can only add and read audit records. Not even the Owner can change history from the app.
+- **New page:** sidebar → System → **Audit Log** (Owner only). Accounts, Sales, Collector and Viewer are sent to "no access".
+- **Bug fixed:** two people recording a payment on the same bill at once could take it below zero. The bill is now locked while a payment is saved; the second one is refused with the correct balance.
+- **Safer deletes:** a bill that has payments can no longer be deleted (its payments used to disappear with it).
+- **Database:** migration `20261211080000_audit_log`; rollback tested; runbook updated. Run it on Supabase with the rest when you do the production setup.
+- **Tests:** 305 unit, 56 integration (incl. two simultaneous payments, app role can't edit/delete audit rows, other company can't see them). Verified on a production build: Owner opens `/audit`, Accounts is refused, signed-out goes to login.
+- Files: `prisma/schema.prisma`, migration, `lib/audit.ts`, `lib/domain/settlement.ts`, 5 money actions, `app/audit/page.tsx`, `components/Sidebar.tsx`, `lib/auth/permissions.ts`, `lib/db/tenant.ts`, `lib/db/users.ts`, `lib/utils/date.ts`, tests, docs (ADR 0003, `docs/domain/settlement.md`, runbook, data model, roles, API, README).
 
 ### 2026-12-10: P1-T5 Permissions (merged into dev)
 **What you get:** each person only sees and does what their job needs. Before this, every signed-in user could open every page and export every report.

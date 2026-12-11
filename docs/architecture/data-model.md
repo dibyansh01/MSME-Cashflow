@@ -21,6 +21,15 @@ All financial columns in PostgreSQL are typed as `DECIMAL(14,2)` to guarantee ze
 7. **Promise:** Customer commitment to pay by a specified date.
 8. **Commitment:** Fixed outflows for salary, rent, EMI, and tax.
 9. **WeeklyPlan:** Persisted weekly cash outlook snapshots.
+10. **AuditLog (P1-T6):** Append-only record of money-affecting changes: `organizationId`, `actorId` (user id, no FK so history survives user removal), `entity` (`Invoice`, `PaymentEntry`, `VendorInvoice`, `VendorPayment`, `Expense`), `entityId`, `action` (enum `AuditAction`: `CREATE`/`UPDATE`/`DELETE`), `before`/`after` (JSONB; money stored as exact decimal strings), `at`. Indexed on `(organizationId, at)` and `(organizationId, entity, entityId)`. RLS-scoped like every tenant table; the app role has only `INSERT` and `SELECT`. Written by `writeAudit(tx, …)` in `lib/audit.ts`, always inside the transaction that makes the change.
+   - **Payments are protected (P1-T6):** `PaymentEntry → Invoice` and `VendorPayment → VendorInvoice` are `ON DELETE RESTRICT` (were `CASCADE`). A bill with payments can't be deleted; reverse the payments first.
+
+```mermaid
+erDiagram
+  Organization ||--o{ AuditLog : has
+  Invoice ||--o{ PaymentEntry : "RESTRICT"
+  VendorInvoice ||--o{ VendorPayment : "RESTRICT"
+```
 
 ## Multi-Tenant Indexing Standard (P1-T3)
 Every tenant-scoped table has an index starting with `organizationId` to ensure optimal query plans and zero cross-tenant index scans:

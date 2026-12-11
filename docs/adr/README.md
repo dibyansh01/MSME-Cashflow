@@ -7,4 +7,4 @@ This directory documents all significant architectural and technical choices for
 - **[0000-tooling-dependencies.md](0000-tooling-dependencies.md)**: Adoption of Vitest, Zod, and Prettier.
 - **[0001-tenancy-multitenant-architecture.md](0001-tenancy-multitenant-architecture.md)**: Multi-tenancy architecture, isolation strategy, and enforcement layers.
 - **[0002-money-decimal-representation.md](0002-money-decimal-representation.md)**: Money Decimal representation, banking rounding standards, and P1-T2 migration roadmap.
-
+- **[0003-append-only-audit-log.md](0003-append-only-audit-log.md)**: Append-only audit log written in the same transaction; payment FKs `RESTRICT`.
