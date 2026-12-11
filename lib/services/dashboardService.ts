@@ -88,10 +88,12 @@ export async function getDashboardData(range: DateRange | undefined, orgId: stri
         }
     }
 
-    const actualCollections = await db.paymentEntry.aggregate({
+    // Collections = real receipts (ADR 0012); amounts paid before an invoice was entered are not collections.
+    const actualCollections = await db.receipt.aggregate({
         _sum: { amount: true },
         where: {
-            paymentDate: {
+            isOpening: false,
+            receivedOn: {
                 gte: fromStartOfDay,
                 lte: toEndOfDay
             }
@@ -180,10 +182,11 @@ export async function getDashboardData(range: DateRange | undefined, orgId: stri
     if (past) {
         const pastEnd = past.to;
 
-        const collections = await db.paymentEntry.aggregate({
+        const collections = await db.receipt.aggregate({
             _sum: { amount: true },
             where: {
-                paymentDate: {
+                isOpening: false,
+                receivedOn: {
                     gte: fromStartOfDay,
                     lte: pastEnd
                 }

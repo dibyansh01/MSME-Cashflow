@@ -1,7 +1,7 @@
 /**
- * Settling a payment against a bill (P1-T6). Pure: shared by customer receipts
- * (`addPayment`) and vendor payments (`addVendorPayment`). Replaced by the
- * receipt/allocation ledger in P2-T2.
+ * Settling a vendor payment against a bill (P1-T6). Pure; used by `addVendorPayment`.
+ * Customer receipts use the receivables ledger instead (`lib/domain/receivables/ledger.ts`,
+ * P2-T2a); vendor payments move to the same design later (BACKLOG).
  *
  *   total        = invoiceAmount + gstAmount
  *   newPaid      = paidSoFar + amount    (paidSoFar = the bill's stored paidAmount,

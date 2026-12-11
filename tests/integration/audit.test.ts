@@ -74,6 +74,8 @@ afterAll(async () => {
     "VendorPayment",
     "VendorInvoice",
     "Vendor",
+    "ReceiptAllocation",
+    "Receipt",
     "PaymentEntry",
     "Invoice",
     "Customer",
@@ -154,14 +156,24 @@ describe("addPayment", () => {
     });
     expect(invoiceAudit[0].before).not.toHaveProperty("payments");
 
-    const { rows } = await owner.query(`SELECT id FROM "PaymentEntry" WHERE "invoiceId" = $1`, [
-      invoiceId,
+    const { rows } = await owner.query(
+      `SELECT a.id AS "allocationId", a."receiptId" FROM "ReceiptAllocation" a WHERE a."invoiceId" = $1`,
+      [invoiceId]
+    );
+    expect(rows).toHaveLength(1);
+    const receiptAudit = await auditRows(rows[0].receiptId);
+    expect(receiptAudit).toEqual([
+      expect.objectContaining({ entity: "Receipt", action: "CREATE", before: null }),
     ]);
-    const paymentAudit = await auditRows(rows[0].id);
-    expect(paymentAudit).toEqual([
-      expect.objectContaining({ entity: "PaymentEntry", action: "CREATE", before: null }),
-    ]);
-    expect(paymentAudit[0].after).toMatchObject({ invoiceId, amount: "500.5", method: "UPI" });
+    expect(receiptAudit[0].after).toMatchObject({
+      customerId: customerA,
+      amount: "500.5",
+      method: "UPI",
+      isOpening: false,
+    });
+    const allocationAudit = await auditRows(rows[0].allocationId);
+    expect(allocationAudit[0]).toMatchObject({ entity: "ReceiptAllocation", action: "CREATE" });
+    expect(allocationAudit[0].after).toMatchObject({ invoiceId, amount: "500.5" });
   });
 
   it("refuses an overpayment and writes nothing", async () => {
@@ -172,8 +184,9 @@ describe("addPayment", () => {
     );
     expect(res).toEqual({ error: expect.stringContaining("exceeds outstanding") });
     const { rows } = await owner.query(
-      `SELECT count(*)::int AS n FROM "PaymentEntry" WHERE "invoiceId" = $1`,
-      [invoiceId]
+      `SELECT (SELECT count(*)::int FROM "ReceiptAllocation" WHERE "invoiceId" = $1)
+            + (SELECT count(*)::int FROM "Receipt" WHERE "customerId" = $2 AND amount = 100.01) AS n`,
+      [invoiceId, customerA]
     );
     expect(rows[0].n).toBe(0);
     expect(await auditRows(invoiceId)).toHaveLength(0);
@@ -194,7 +207,7 @@ describe("addPayment", () => {
     expect(refused).toHaveLength(1);
 
     const { rows } = await owner.query(
-      `SELECT "paidAmount"::text AS paid, (SELECT count(*)::int FROM "PaymentEntry" WHERE "invoiceId" = $1) AS n
+      `SELECT "paidAmount"::text AS paid, (SELECT count(*)::int FROM "ReceiptAllocation" WHERE "invoiceId" = $1) AS n
          FROM "Invoice" WHERE id = $1`,
       [invoiceId]
     );

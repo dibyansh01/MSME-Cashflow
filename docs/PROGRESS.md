@@ -27,7 +27,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 
 ## Phase 2 — Domain correctness (weeks 6–8)
 - [x] P2-T1 Domain layer extraction (`lib/domain/*`) (2026-12-11: gst, receivables, cashflow period, dashboard GST figures, lint guard; `gstAnalyticsService` rate-mix/trend left for P2-T6, which removes/reworks it)
-- [ ] P2-T2 Ledger upgrade: receipts, allocations, adjustments, credit notes **[HUMAN GATE]**
+- [~] P2-T2 Ledger upgrade: receipts, allocations, adjustments, credit notes **[HUMAN GATE]** — part a 2026-12-11 (ledger tables, history moved, payments write receipts; migration `20261211170000_receipt_ledger`, ADR 0012); part b: multi-invoice receipts, advances, adjustments/credit-note screens, payment reversal
 - [x] P2-T3 Computed status (remove stored OVERDUE) — part 1 2026-12-11 (one overdue rule, India date, everywhere); part 2 2026-12-11 (status enum `PaymentStatus` without OVERDUE, migration `20261211150000_payment_status_enum`)
 - [ ] P2-T4 Party fields: GSTIN, credit limit, Udyam/MSE data, COLLECTOR row scoping
 - [ ] P2-T5 Customer-level promise-to-pay

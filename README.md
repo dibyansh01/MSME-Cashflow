@@ -149,7 +149,7 @@ flowchart TD
 ### 2. Cash Flow Forecasting & Analytics
 - **Route:** `/cash-flow`
 - **Inflow vs Outflow Dual-Axis Intelligence:**
-  - **Actual Past Inflows:** Confirmed cash collections recorded through payment entries prior to today.
+  - **Actual Past Inflows:** Confirmed cash collections (receipts) recorded before today; amounts already paid when an invoice was entered are not counted.
   - **Projected Future Inflows:** Value of customer invoices scheduled to mature based on due dates.
   - **Actual Past Outflows:** Confirmed expenses and vendor bill payments disbursed prior to today.
   - **Projected Future Outflows:** Outstanding vendor bills scheduled for settlement based on due dates.
@@ -172,12 +172,12 @@ flowchart TD
   - Automatically calculates maturity `dueDate` based on customer `creditTerms`.
   - Supports both **GST Exclusive** (`Base + GST`) and **GST Inclusive** (`Base / (1 + Rate)`) calculations.
   - Instant live tax calculation preview on invoice forms.
-  - Granular lifecycle statuses: `UNPAID`, `PARTIAL`, `PAID`, `OVERDUE`.
+  - Stored payment state `UNPAID`, `PARTIAL`, `PAID`; **Overdue** is always worked out from the due date (India time), never stored.
 - **Payment Settlement Sub-System:**
   - Dedicated `/payment` screen per invoice.
   - Multi-mode support: `UPI`, `BANK`, `CHEQUE`, `CASH`, `OTHER`.
   - Transaction reference ID and audit notes logging.
-  - Automatic balance recalculation wrapped in atomic database transactions.
+  - Every payment is a **receipt** in the receivables ledger (receipts, allocations, adjustments, credit notes — ADR 0012). The invoice balance is recomputed from the ledger inside one locked, audited transaction; overpayment is refused.
 
 ### 5. Collections & Follow-ups Queue
 - **Routes:** `/followups`, `/invoices/[id]/followup`

@@ -1,7 +1,8 @@
 import { requirePagePermission } from '@/lib/auth/guard'
 import { can } from '@/lib/auth/permissions'
 import Link from 'next/link'
-import { formatINR, add, isPositive, zero } from '@/lib/money'
+import { formatDateOnly } from '@/lib/utils/date'
+import { formatINR, add, isPositive, zero, type Decimal } from '@/lib/money'
 
 
 export default async function InvoiceDetailPage({
@@ -25,9 +26,10 @@ export default async function InvoiceDetailPage({
       followUps: {
         orderBy: { createdAt: 'desc' },
       },
-      payments: {
+      allocations: {
         orderBy: { createdAt: 'desc' },
-      }
+        include: { receipt: true },
+      },
     },
   })
 
@@ -170,25 +172,25 @@ export default async function InvoiceDetailPage({
       <div className="border rounded p-4">
         <h2 className="font-bold mb-3">Payment History</h2>
 
-        {invoice.payments.length === 0 && (
+        {invoice.allocations.length === 0 && (
           <div className="text-gray-500">
             No payments yet
           </div>
         )}
 
         <ul className="space-y-2">
-          {invoice.payments.map((p: any) => (
-            <li key={p.id} className="border-b pb-2">
+          {invoice.allocations.map((a: { id: string; amount: Decimal; receipt: { isOpening: boolean; method: string; receivedOn: Date; reference: string | null; notes: string | null } }) => (
+            <li key={a.id} className="border-b pb-2">
               <div className="text-sm font-medium">
-                {formatINR(p.amount)} — {p.method}
+                {formatINR(a.amount)} — {a.receipt.isOpening ? 'Paid before entry' : a.receipt.method}
               </div>
               <div className="text-xs text-gray-600">
-                {new Date(p.paymentDate).toLocaleDateString()}
-                {p.reference && ` | Ref: ${p.reference}`}
+                {formatDateOnly(a.receipt.receivedOn)}
+                {a.receipt.reference && ` | Ref: ${a.receipt.reference}`}
               </div>
-              {p.notes && (
+              {a.receipt.notes && !a.receipt.isOpening && (
                 <div className="text-xs text-gray-500">
-                  {p.notes}
+                  {a.receipt.notes}
                 </div>
               )}
             </li>

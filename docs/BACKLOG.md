@@ -16,7 +16,7 @@
 - [low] Authz guard test is regex-based (presence, not ordering); consider an AST check if more actions/routes are added — found during P1-T5 cross-review
 - [low] Sidebar is empty for a moment while the session loads — found during P1-T5 cross-review
 - [low] Audit log retention/archival policy (rows grow ~1–3 per money action); decide before a customer passes ~1M rows — found during P1-T6
-- [medium] No way to reverse a payment; with payment FKs now `RESTRICT`, deleting a paid bill needs a reversal flow (audited `DELETE`/reversal entry) — fold into P2-T2 — found during P1-T6
+- [medium] No way to reverse a payment; with payment FKs now `RESTRICT`, deleting a paid bill needs a reversal flow (audited `DELETE`/reversal entry) — planned for P2-T2b (reverse an allocation/receipt through `receiptService`, audited) — found during P1-T6
 - [low] Payment actions don't zod-validate `method`/`reference`/`notes` (free text, length unbounded) — found during P1-T6 cross-review
 - [low] Bills whose opening paid amount was overwritten by a payment before P1-T6 have wrong `paidAmount`; check pilot/production data once (`paidAmount` ≠ Σ payments and no opening amount expected) — found during P1-T6 cross-review
 - ~~[medium] Overdue is decided with server time (`new Date()`), not the India date, in 5 places (dashboard fixed in P2-T1; list pages and export remain); between 00:00 and 05:30 IST bills turn overdue late. Fix with ADR 0003 in P2-T3 (`todayIST()` exists now) — found during Phase 1 exit check~~ **Done in P2-T3 part 1** (all 9 places use `todayIST()` + `isOverdue`; guard test)
@@ -28,3 +28,6 @@
 - [high] Account squatting: an Owner can create a login for any email with a password they choose; if another company later adds that email, the person keeps that Owner-chosen password. Fix before self-serve sign-up or inviting outside users (e.g. CAs): `mustChangePassword` column (migration) and, later, an emailed set-password link. Until then, Owners should only add their own staff — found in P1-T7b cross-review
 - [medium] Changing your password does not sign out your other devices; their sessions stay valid up to 7 days. Fix: `passwordChangedAt` column checked in the 5-minute re-check (migration) — found in P1-T7b cross-review
 - [low] Sign-in looks up the email exactly as typed (case-sensitive), while Team checks duplicates case-insensitively; make sign-in case-insensitive (or store emails lowercased) — found during P1-T7b
+- [medium] Vendor payments still use `VendorPayment` + `settlePayment`; move them to the ledger design of ADR 0012 (payments, allocations, vendor credit notes) — decided 2026-12-11 (customer side first)
+- [low] `addPayment` / `createInvoice` read FormData without zod (pre-existing); validate at the boundary when P2-T2b reworks the receipt form — found during P2-T2a
+- [low] Drop deprecated `PaymentEntry` (and `settlePayment` once vendors move) one release after P2-T2a — planned

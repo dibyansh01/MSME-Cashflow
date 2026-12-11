@@ -3,10 +3,26 @@
 import { authorize } from '@/lib/auth/guard'
 import { withTenantTransaction } from '@/lib/db/tenant'
 import { d, roundHalfUp2, isPositive, formatINR, MoneyError, Decimal } from '@/lib/money'
-import { settlePayment } from '@/lib/domain/settlement'
-import { writeAudit } from '@/lib/audit'
+import { recordReceiptForInvoice } from '@/lib/services/receiptService'
 import { revalidatePath } from 'next/cache'
 import { logger, errorMeta } from '@/lib/logger'
+import { z } from 'zod'
+
+const optionalText = z
+  .string()
+  .trim()
+  .max(500)
+  .optional()
+  .transform((v) => (v ? v : null))
+
+const PaymentInput = z.object({
+  invoiceId: z.string().min(1, 'Invoice ID is required'),
+  amount: z.string().trim().min(1, 'Please enter a valid payment amount'),
+  method: z.enum(['CASH', 'UPI', 'BANK', 'CHEQUE', 'OTHER'], { message: 'Choose a payment mode' }),
+  reference: optionalText,
+  notes: optionalText,
+  paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Please select a valid payment date'),
+})
 
 export async function addPayment(
   prevState: { error?: string } | null,
@@ -15,12 +31,12 @@ export async function addPayment(
   const auth = await authorize('receipt:record')
   if (!auth.ok) return { error: auth.error }
 
-  const invoiceId = formData.get('invoiceId') as string
-  const amountStr = formData.get('amount') as string
-  const method = formData.get('method') as string
-  const reference = formData.get('reference') as string
-  const notes = formData.get('notes') as string
-  const paymentDateStr = formData.get('paymentDate') as string
+  const parsed = PaymentInput.safeParse(Object.fromEntries(formData))
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? 'Please check the payment details' }
+  }
+  const { invoiceId, amount: amountStr, method, reference, notes, paymentDate: paymentDateStr } =
+    parsed.data
 
   let amount: Decimal
   try {
@@ -36,9 +52,6 @@ export async function addPayment(
   }
 
   const paymentDate = new Date(paymentDateStr)
-  if (!invoiceId) {
-    return { error: 'Invoice ID is required' }
-  }
   if (isNaN(paymentDate.getTime())) {
     return { error: 'Please select a valid payment date' }
   }
@@ -46,80 +59,34 @@ export async function addPayment(
   const { orgId, session } = auth
   const actorId = session.user.id
 
-  // Everything below runs in one transaction: the bill row is locked first, so two
-  // payments recorded at the same moment are applied one after the other and can never
-  // overpay. The payment, the bill update and both audit rows commit or roll back together.
-  let result: { error: string } | null
+  // One transaction (lib/services/receiptService.ts): invoice locked, balance recomputed from
+  // the ledger, receipt + allocation + invoice update + audit rows commit or roll back together.
+  let result: Awaited<ReturnType<typeof recordReceiptForInvoice>>
   try {
-    result = await withTenantTransaction(orgId, async (tx) => {
-    await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${invoiceId} FOR UPDATE`
-
-    const bill = await tx.invoice.findUnique({
-      where: { id: invoiceId },
-    })
-    if (!bill) {
-      return { error: 'Invoice not found' }
-    }
-
-    const settlement = settlePayment({
-      invoiceAmount: bill.invoiceAmount,
-      gstAmount: bill.gstAmount,
-      // reason: paidAmount, not Σ payments: it includes any amount marked paid when the
-      // bill was created, which has no payment row
-      paidSoFar: bill.paidAmount,
-      amount,
-    })
-    if (!settlement.ok) {
-      return {
-        error: `Payment exceeds outstanding balance. Outstanding is ${formatINR(settlement.outstanding)}`,
-      }
-    }
-
-    const payment = await tx.paymentEntry.create({
-      data: {
+    result = await withTenantTransaction(orgId, (tx) =>
+      recordReceiptForInvoice(tx, {
         invoiceId,
         amount,
+        receivedOn: paymentDate,
         method,
         reference,
         notes,
-        paymentDate,
-      },
-    })
-    await writeAudit(tx, {
-      actorId,
-      entity: 'PaymentEntry',
-      entityId: payment.id,
-      action: 'CREATE',
-      after: payment,
-    })
-
-    const before = bill
-    const updated = await tx.invoice.update({
-      where: { id: invoiceId },
-      data: {
-        paidAmount: settlement.newTotalPaid,
-        outstandingAmount: settlement.newOutstanding,
-        status: settlement.newStatus,
-      },
-    })
-    await writeAudit(tx, {
-      actorId,
-      entity: 'Invoice',
-      entityId: invoiceId,
-      action: 'UPDATE',
-      before,
-      after: updated,
-    })
-
-    return null
-  })
+        actorId,
+      })
+    )
   } catch (e) {
     logger.error('addPayment failed', errorMeta(e))
     return { error: 'Could not record the payment. Please try again.' }
   }
 
-  if (result) {
-    return result
+  if (!result.ok) {
+    if (result.error === 'INVOICE_NOT_FOUND') return { error: 'Invoice not found' }
+    if (result.error !== 'EXCEEDS_OUTSTANDING') {
+      return { error: 'Please enter a valid payment amount greater than zero' }
+    }
+    return {
+      error: `Payment exceeds outstanding balance. Outstanding is ${formatINR(result.outstanding)}`,
+    }
   }
 
   revalidatePath(`/invoices/${invoiceId}`)
