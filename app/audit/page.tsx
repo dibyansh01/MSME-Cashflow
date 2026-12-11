@@ -14,6 +14,8 @@ const ENTITY_LABELS: Record<AuditedEntity, string> = {
   ReceiptAllocation: 'Receipt applied to invoice',
   Adjustment: 'Invoice adjustment',
   CreditNote: 'Credit note',
+  Customer: 'Customer',
+  Vendor: 'Vendor',
   VendorInvoice: 'Vendor bill',
   VendorPayment: 'Vendor payment',
   Expense: 'Expense',
@@ -38,6 +40,7 @@ const MONEY_FIELDS = new Set([
   'paidAmount',
   'outstandingAmount',
   'amount',
+  'creditLimit',
 ])
 
 const FIELD_LABELS: Record<string, string> = {
@@ -57,6 +60,15 @@ const FIELD_LABELS: Record<string, string> = {
   adjustedOn: 'Date',
   creditNoteNo: 'Credit note no.',
   issuedOn: 'Issued on',
+  name: 'Name',
+  gstin: 'GSTIN',
+  creditLimit: 'Credit limit',
+  creditTerms: 'Credit days',
+  segment: 'Segment',
+  udyamNumber: 'Udyam no.',
+  msmeCategory: 'MSME category',
+  hasWrittenAgreement: 'Written agreement',
+  agreedCreditDays: 'Agreed days',
 }
 
 function show(field: string, value: AuditJson | undefined): string {

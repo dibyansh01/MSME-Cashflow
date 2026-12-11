@@ -4,6 +4,7 @@ Documentation and workflows for MSME business owners, accounts teams, and collec
 
 ## Guides
 - **[Roles and access](roles.md)**: who can see and do what (Owner, Accounts, Sales, Collector, Viewer).
+- **[Customers and vendors](parties.md)**: GSTIN, credit limit, segment, MSME details; adding and editing.
 - **[Receipts](receipts.md)**: one payment for several invoices, advances (money on account), TDS/discount/write-off and credit notes.
 
 ## Planned Guides

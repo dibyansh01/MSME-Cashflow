@@ -16,6 +16,9 @@ import {
 import { todayIST } from '@/lib/utils/date'
 import { isOverdue as isBillOverdue } from '@/lib/domain/receivables/aging'
 
+/** P2-T4a: category as on the vendor's Udyam certificate. */
+const MSME_LABEL: Record<string, string> = { MICRO: 'Micro', SMALL: 'Small', MEDIUM: 'Medium', NONE: 'Not MSME' }
+
 /**
  * Vendors List Page.
  * Displays a list of all vendors with contact details and status.
@@ -205,6 +208,16 @@ export default async function VendorsPage({
                   >
                     {v.name}
                   </Link>
+                  {(v.gstin || v.msmeCategory !== 'UNKNOWN') && (
+                    <div className="text-xs font-normal text-muted-foreground">
+                      {[v.gstin, MSME_LABEL[v.msmeCategory]].filter(Boolean).join(' · ')}
+                    </div>
+                  )}
+                  {can(auth.role, 'vendor:create') && (
+                    <Link href={`/vendors/${v.id}/edit`} className="text-xs font-normal text-muted-foreground hover:underline">
+                      Edit
+                    </Link>
+                  )}
                 </td>
                 <td className="p-3">
                   {(() => {

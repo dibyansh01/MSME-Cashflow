@@ -431,3 +431,20 @@ DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211170000_receip
 ALTER TABLE "User" DROP COLUMN "mustChangePassword", DROP COLUMN "passwordChangedAt";
 DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211190000_password_change_flags';
 ```
+
+## 2026-12-11: `20261211210000_party_fields` (Task `P2-T4a`) [HUMAN GATE]
+
+- **Objective:** party details: Customer `gstin`, `creditLimit`, `segment`; Vendor `gstin`, `udyamNumber`, `msmeCategory` (new enum), `hasWrittenAgreement`, `agreedCreditDays`. CHECK constraints: credit limit ≥ 0, agreed days 0–365.
+- **Safety assessment:** adds columns and one enum; existing rows get NULL / `UNKNOWN`. No data moved. Existing table grants cover the new columns.
+- **Verified:** applied on a seeded database; rollback → re-apply tested; no drift; integration tests as the app role.
+- **Deploy order:** migration first, then this app version. The previous app version works with the columns present.
+
+### Rollback SQL
+```sql
+-- Rollback 20261211210000_party_fields (deploy the previous app version first)
+ALTER TABLE "Customer" DROP COLUMN "creditLimit", DROP COLUMN "gstin", DROP COLUMN "segment";
+ALTER TABLE "Vendor" DROP COLUMN "agreedCreditDays", DROP COLUMN "gstin", DROP COLUMN "hasWrittenAgreement",
+  DROP COLUMN "msmeCategory", DROP COLUMN "udyamNumber";
+DROP TYPE "MsmeCategory";
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211210000_party_fields';
+```

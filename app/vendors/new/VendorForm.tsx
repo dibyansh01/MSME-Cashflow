@@ -1,114 +1,105 @@
 'use client'
 
-import { useFormState } from 'react-dom'
-import { createVendor, type VendorFormState } from '../actions'
 import Link from 'next/link'
-import { useEffect, useRef } from 'react'
-// If you have a Button/Input component in ui/ run replace with those if possible, but matching CustomerForm strictly first.
+import { useActionState, useEffect, useRef } from 'react'
+import { createVendor, updateVendor, type VendorFormState } from '../actions'
+import { Field, fieldInput as input } from '@/app/components/forms/Field'
 
-export default function VendorForm() {
-    const initialState: VendorFormState = {
-        error: undefined,
-        success: false,
-    }
+export type VendorValues = {
+  id: string
+  name: string
+  phone: string | null
+  email: string | null
+  creditTerms: number | null
+  notes: string | null
+  gstin: string | null
+  udyamNumber: string | null
+  msmeCategory: string
+  hasWrittenAgreement: boolean | null
+  agreedCreditDays: number | null
+}
 
-    const [state, formAction] = useFormState(createVendor, initialState)
-    const formRef = useRef<HTMLFormElement>(null)
+/** Add or edit a vendor (P2-T4a). Records facts only; no payment-deadline rule is applied yet. */
+export default function VendorForm({ vendor }: { vendor?: VendorValues }) {
+  const [state, formAction, pending] = useActionState<VendorFormState, FormData>(vendor ? updateVendor : createVendor, {})
+  const formRef = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    if (state.success && !vendor) formRef.current?.reset()
+  }, [state.success, vendor])
+  const agreement = vendor?.hasWrittenAgreement == null ? '' : vendor.hasWrittenAgreement ? 'yes' : 'no'
 
-    useEffect(() => {
-        if (state.success) {
-            formRef.current?.reset()
-        }
-    }, [state.success])
+  return (
+    <form ref={formRef} action={formAction} className="space-y-4">
+      {vendor && <input type="hidden" name="id" value={vendor.id} />}
+      {state.error && (
+        <p role="alert" className="rounded border border-yellow-300 bg-yellow-50 p-2 text-sm text-yellow-800">
+          ⚠ {state.error}
+        </p>
+      )}
+      {state.success && (
+        <p role="status" className="rounded border border-green-300 bg-green-50 p-2 text-sm text-green-800">
+          ✅ Vendor saved
+        </p>
+      )}
 
-    return (
-        <form ref={formRef} action={formAction} className="space-y-4">
-            {state.error && (
-                <div className="bg-yellow-50 border border-yellow-300 p-2 text-sm text-yellow-800 rounded">
-                    ⚠ {state.error}
-                </div>
-            )}
+      <Field label="Vendor name / विक्रेता का नाम *">
+        <input name="name" required maxLength={200} defaultValue={vendor?.name} className={input} placeholder="Shree Packaging Works" />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Phone">
+          <input name="phone" defaultValue={vendor?.phone ?? ''} className={input} />
+        </Field>
+        <Field label="Email">
+          <input name="email" type="email" defaultValue={vendor?.email ?? ''} className={input} />
+        </Field>
+        <Field label="Credit days" hint="Days you usually get to pay their bills">
+          <input name="creditTerms" type="number" min={0} max={365} defaultValue={vendor?.creditTerms ?? ''} className={input} placeholder="30" />
+        </Field>
+        <Field label="GSTIN" hint="15 characters, from their bill or GST certificate">
+          <input name="gstin" defaultValue={vendor?.gstin ?? ''} maxLength={20} className={`${input} uppercase`} placeholder="27AAPFU0939F1ZV" />
+        </Field>
+      </div>
 
-            {state.success && (
-                <div className="bg-green-50 border border-green-300 p-2 text-sm text-green-800 rounded">
-                    ✅ Vendor saved successfully
-                </div>
-            )}
+      <fieldset className="space-y-4 rounded-lg border border-gray-200 p-4 dark:border-gray-800">
+        <legend className="px-1 text-sm font-medium">MSME details / एमएसएमई जानकारी</legend>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Udyam number" hint="From the vendor's Udyam certificate, e.g. UDYAM-MH-26-0012345">
+            <input name="udyamNumber" defaultValue={vendor?.udyamNumber ?? ''} className={`${input} uppercase`} />
+          </Field>
+          <Field label="Category on the Udyam certificate">
+            <select name="msmeCategory" defaultValue={vendor?.msmeCategory ?? 'UNKNOWN'} className={input}>
+              <option value="UNKNOWN">Don&apos;t know yet</option>
+              <option value="MICRO">Micro</option>
+              <option value="SMALL">Small</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="NONE">Not registered as MSME</option>
+            </select>
+          </Field>
+          <Field label="Written agreement on payment terms?">
+            <select name="hasWrittenAgreement" defaultValue={agreement} className={input}>
+              <option value="">Not recorded</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          </Field>
+          <Field label="Payment days in that agreement" hint="Only if there is a written agreement">
+            <input name="agreedCreditDays" type="number" min={0} max={365} defaultValue={vendor?.agreedCreditDays ?? ''} className={input} />
+          </Field>
+        </div>
+      </fieldset>
 
-            <div>
-                <label className="block text-sm font-medium mb-1">
-                    Vendor Name *
-                </label>
-                <input
-                    name="name"
-                    required
-                    className="border p-2 w-full rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
-                    placeholder="e.g. Acme Supplies"
-                />
-            </div>
+      <Field label="Notes">
+        <textarea name="notes" rows={3} defaultValue={vendor?.notes ?? ''} className={input} />
+      </Field>
 
-            <div>
-                <label className="block text-sm font-medium mb-1">
-                    Phone
-                </label>
-                <input
-                    name="phone"
-                    className="border p-2 w-full rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
-                    placeholder="e.g. 9876543210"
-                />
-            </div>
-
-            <div>
-                <label className="block text-sm font-medium mb-1">
-                    Email
-                </label>
-                <input
-                    name="email"
-                    type="email"
-                    className="border p-2 w-full rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
-                    placeholder="e.g. accounts@acme.com"
-                />
-            </div>
-
-            <div>
-                <label className="block text-sm font-medium mb-1">
-                    Credit Terms (days)
-                </label>
-                <input
-                    name="creditTerms"
-                    type="number"
-                    className="border p-2 w-full rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
-                    placeholder="30"
-                />
-            </div>
-
-            <div>
-                <label className="block text-sm font-medium mb-1">
-                    Notes
-                </label>
-                <textarea
-                    name="notes"
-                    rows={3}
-                    className="border p-2 w-full rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
-                    placeholder="Additional details..."
-                />
-            </div>
-
-            <div className="flex gap-3 pt-2">
-                <button
-                    type="submit"
-                    className="bg-black text-white px-4 py-2 rounded hover:bg-gray-800 transition-colors"
-                >
-                    Save Vendor
-                </button>
-
-                <Link
-                    href="/vendors"
-                    className="px-4 py-2 border rounded hover:bg-gray-50 transition-colors text-center"
-                >
-                    Back to List
-                </Link>
-            </div>
-        </form>
-    )
+      <div className="flex gap-3">
+        <button type="submit" disabled={pending} className="rounded-lg bg-black px-4 py-2 text-white disabled:opacity-60 dark:bg-white dark:text-black">
+          {pending ? 'Saving…' : 'Save vendor'}
+        </button>
+        <Link href="/vendors" className="rounded-lg border px-4 py-2">
+          Back to list
+        </Link>
+      </div>
+    </form>
+  )
 }

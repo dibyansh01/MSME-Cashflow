@@ -29,7 +29,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [x] P2-T1 Domain layer extraction (`lib/domain/*`) (2026-12-11: gst, receivables, cashflow period, dashboard GST figures, lint guard; `gstAnalyticsService` rate-mix/trend left for P2-T6, which removes/reworks it)
 - [~] P2-T2 Ledger upgrade: receipts, allocations, adjustments, credit notes **[HUMAN GATE]** — part a 2026-12-11 (ledger tables, history moved, payments write receipts; migration `20261211170000_receipt_ledger`, ADR 0012); **part b done** 2026-12-11 (one receipt across several invoices, advances on account, `/receipts`; no migration); **part c done** 2026-12-11 (TDS/discount/short-pay/write-off adjustments and credit notes, Owner/Accounts); reversal: waiting for your decision
 - [x] P2-T3 Computed status (remove stored OVERDUE) — part 1 2026-12-11 (one overdue rule, India date, everywhere); part 2 2026-12-11 (status enum `PaymentStatus` without OVERDUE, migration `20261211150000_payment_status_enum`)
-- [ ] P2-T4 Party fields: GSTIN, credit limit, Udyam/MSE data, COLLECTOR row scoping
+- [~] P2-T4 Party fields: GSTIN, credit limit, Udyam/MSE data, COLLECTOR row scoping — **part a done** 2026-12-11 (fields, edit pages; migration `20261211210000_party_fields`); part b (assign customers to a Collector, who then sees only those) waits for your OK: it changes who can see what
 - [ ] P2-T5 Customer-level promise-to-pay
 - [ ] P2-T6 Fix metrics: ITC clock, GST drag, rename Net Cash, remove GST rate-mix
 - [-] P2-T7 Separate UI task (folded into each task's own PR)
@@ -88,6 +88,16 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-11: P2-T4a Customer and vendor details
+**What you get:** GSTIN, credit limit and segment on customers; GSTIN and MSME details on vendors. You can finally **edit** a customer or vendor.
+- **GSTIN** is checked as you save: a wrong length or a one-character typo is caught.
+- **Vendor MSME details:** Udyam number, category from the certificate, written agreement yes/no and agreed payment days. These are recorded only for now; no legal payment deadline is worked out until your CA approves the rules.
+  - I did **not** add the plan's "covered by 43B(h)" flag, because that rule is still awaiting CA review.
+- Every add or edit is in the Audit Log.
+- **Database:** new columns via migration `20261211210000_party_fields`. Existing data is untouched. Rollback tested. Run it on Supabase after `password_change_flags`.
+- **Tests:** 7 unit (GSTIN/Udyam) and 7 against a real database (normalising, Indian number format, refusals, edit audit, another company's record, roles). Pages checked on a production build.
+- **Next, needs your OK:** P2-T4b assigns customers to a Collector, so a Collector sees only their customers. It changes who can see what.
 
 ### 2026-12-11: P2-T2c TDS, discounts, write-offs and credit notes
 **What you get:** when a customer deducts TDS, takes a discount, short-pays, or you give a credit note or write off the rest, the invoice shows the right balance instead of staying "partly paid" forever.

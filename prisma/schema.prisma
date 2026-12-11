@@ -99,6 +99,12 @@ model Customer {
 
   creditTerms Int? // Number of days for credit
   notes       String? // Additional notes
+  /// P2-T4: GSTIN, stored normalised (upper case, no spaces), format + check character validated.
+  gstin       String?
+  /// P2-T4: the most the customer may owe at once (₹). Not enforced, shown for follow-up.
+  creditLimit Decimal? @db.Decimal(14, 2)
+  /// P2-T4: free-text grouping chosen by the owner (e.g. "Distributor", "Retail").
+  segment     String?
   createdAt   DateTime @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -200,14 +206,25 @@ model PaymentEntry {
 /// VENDORS
 /// =====================
 model Vendor {
-  id             String   @id @default(uuid())
-  organizationId String
-  name           String
-  phone          String?
-  email          String?
-  creditTerms    Int? // days
-  notes          String?
-  createdAt      DateTime @default(now())
+  id                  String       @id @default(uuid())
+  organizationId      String
+  name                String
+  phone               String?
+  email               String?
+  creditTerms         Int? // days
+  notes               String?
+  /// P2-T4: GSTIN, stored normalised, format + check character validated.
+  gstin               String?
+  /// P2-T4: Udyam registration number from the vendor's certificate (UDYAM-XX-00-0000000).
+  udyamNumber         String?
+  /// P2-T4: enterprise category as on the Udyam certificate. Data only: no rule is applied yet
+  /// (compliance-rules.md R1–R3 await CA review).
+  msmeCategory        MsmeCategory @default(UNKNOWN)
+  /// P2-T4: is there a written agreement on payment terms with this vendor? null = not recorded.
+  hasWrittenAgreement Boolean?
+  /// P2-T4: payment period agreed in writing, in days.
+  agreedCreditDays    Int?
+  createdAt           DateTime     @default(now())
 
   organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   expenses     Expense[]
@@ -416,6 +433,15 @@ model Adjustment {
   invoice      Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
 
   @@index([organizationId, invoiceId])
+}
+
+/// P2-T4: enterprise category from a vendor's Udyam certificate.
+enum MsmeCategory {
+  MICRO
+  SMALL
+  MEDIUM
+  NONE
+  UNKNOWN
 }
 
 enum AdjustmentType {

@@ -1,50 +1,72 @@
 'use server'
 
-import { authorize } from '@/lib/auth/guard'
 import { revalidatePath } from 'next/cache'
+import { authorize } from '@/lib/auth/guard'
+import { withTenantTransaction } from '@/lib/db/tenant'
+import { writeAudit } from '@/lib/audit'
+import { errorMeta, logger } from '@/lib/logger'
+import { CustomerInput, firstIssue } from '@/lib/validation/parties'
 
-/**
- * Server action to create a new customer.
- * Validates input data and creates a new customer record in the database.
- * @param {FormData} formData - Form data containing customer details
- */
 export type CustomerFormState = {
   error?: string
   success?: boolean
 }
 
-export async function createCustomer(prevState: CustomerFormState, formData: FormData): Promise<CustomerFormState> {
+/** Adds a customer (P2-T4a: GSTIN, credit limit, segment). Audited. */
+export async function createCustomer(_prev: CustomerFormState, formData: FormData): Promise<CustomerFormState> {
   const auth = await authorize('customer:create')
   if (!auth.ok) return { error: auth.error }
-
-  const name = formData.get('name') as string
-  const phone = formData.get('phone') as string
-  const email = formData.get('email') as string
-  const location = formData.get('location') as string
-  const creditTerms = formData.get('creditTerms') as string
-  const notes = formData.get('notes') as string
-
-  if (!name) {
-    return { error: 'Customer name is required' }
-  }
+  const parsed = CustomerInput.safeParse(Object.fromEntries(formData))
+  if (!parsed.success) return { error: firstIssue(parsed.error) }
 
   try {
-    const { db } = auth
-    await db.customer.create({
-      data: {
-        name,
-        phone: phone || null,
-        email: email || null,
-        location: location || null,
-        creditTerms: creditTerms ? Number(creditTerms) : null,
-        notes: notes || null,
-      },
+    await withTenantTransaction(auth.orgId, async (tx) => {
+      const row = await tx.customer.create({ data: parsed.data })
+      await writeAudit(tx, {
+        actorId: auth.session.user.id,
+        entity: 'Customer',
+        entityId: row.id,
+        action: 'CREATE',
+        after: row,
+      })
     })
-
     revalidatePath('/customers')
     return { success: true }
   } catch (e) {
-    console.error(e)
-    return { error: 'Failed to create customer' }
+    logger.error('createCustomer failed', errorMeta(e))
+    return { error: 'Could not save the customer. Please try again.' }
+  }
+}
+
+/** Edits a customer's details. Same permission as adding one. Audited with before/after. */
+export async function updateCustomer(_prev: CustomerFormState, formData: FormData): Promise<CustomerFormState> {
+  const auth = await authorize('customer:create')
+  if (!auth.ok) return { error: auth.error }
+  const id = formData.get('id')
+  if (typeof id !== 'string' || !id) return { error: 'Customer not found.' }
+  const parsed = CustomerInput.safeParse(Object.fromEntries(formData))
+  if (!parsed.success) return { error: firstIssue(parsed.error) }
+
+  try {
+    const found = await withTenantTransaction(auth.orgId, async (tx) => {
+      const before = await tx.customer.findUnique({ where: { id } })
+      if (!before) return false
+      const after = await tx.customer.update({ where: { id }, data: parsed.data })
+      await writeAudit(tx, {
+        actorId: auth.session.user.id,
+        entity: 'Customer',
+        entityId: id,
+        action: 'UPDATE',
+        before,
+        after,
+      })
+      return true
+    })
+    if (!found) return { error: 'Customer not found.' }
+    revalidatePath('/customers')
+    return { success: true }
+  } catch (e) {
+    logger.error('updateCustomer failed', errorMeta(e))
+    return { error: 'Could not save the customer. Please try again.' }
   }
 }

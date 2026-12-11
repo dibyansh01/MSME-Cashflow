@@ -15,8 +15,8 @@ All financial columns in PostgreSQL are typed as `DECIMAL(14,2)` to guarantee ze
 2. **Membership (P1-T3):** User-to-organization join table with role assignment. Unique compound key on `[organizationId, userId]`. Since P1-T5 `role` is the PostgreSQL enum `Role` (`OWNER`, `ACCOUNTS`, `SALES`, `COLLECTOR`, `VIEWER`); permissions per role live in `lib/auth/permissions.ts`.
    - `User.mustChangePassword` (P1-T7c): set when an Owner creates the account with a temporary password; only Change password works until it is cleared. `User.passwordChangedAt` (P1-T7c): sessions signed in before it are ended at the next 5-minute re-check.
    - `User.role` is **deprecated** (nullable since P1-T5, unused by the app) and will be dropped in a later release.
-3. **Customer:** B2B buyers with credit limit, GSTIN, segment, and assigned collector. Scoped by `organizationId`.
-4. **Vendor:** Suppliers with GSTIN, Udyam number, MSME category, and agreement flags. Scoped by `organizationId`.
+3. **Customer:** B2B buyers. Since P2-T4a: `gstin` (normalised, format + check character validated), `creditLimit` Decimal(14,2) ≥ 0 (shown only, not enforced), `segment` (free text). Assigned collector arrives with P2-T4b. Scoped by `organizationId`.
+4. **Vendor:** Suppliers. Since P2-T4a: `gstin`, `udyamNumber` (UDYAM-XX-00-0000000), `msmeCategory` enum `MsmeCategory` (MICRO/SMALL/MEDIUM/NONE/UNKNOWN, default UNKNOWN), `hasWrittenAgreement` (nullable = not recorded), `agreedCreditDays` (0–365). Data only: no payment-deadline rule uses them until compliance rules R1–R3 are CA-approved. `coveredBy43Bh` (plan C12) deliberately not added yet. Scoped by `organizationId`.
 5. **Invoice:** Sales invoices with `Decimal(14,2)` money amounts. `status` is the enum `PaymentStatus` (`UNPAID`/`PARTIAL`/`PAID`, same on `VendorInvoice`); overdue is computed from `dueDate`, never stored (ADR 0003). Scoped by `organizationId`.
 6. **Receivables ledger (P2-T2a, ADR 0012):**
    - **Receipt:** money received from a customer (`customerId`, `amount`, `receivedOn`, `method`, `reference`, `notes`, `isOpening`). `isOpening` = amount already paid when the invoice was entered; not a collection.
