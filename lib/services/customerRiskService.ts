@@ -4,7 +4,7 @@ import { assessCustomerRisk, type RiskInvoice } from '@/lib/domain/receivables/r
 import { todayIST } from '@/lib/utils/date'
 
 /** Loads customers with their invoices and follow-ups, then rates each one (pure rule in lib/domain). */
-export async function getCustomerRiskSummary(orgId?: string) {
+export async function getCustomerRiskSummary(orgId: string) {
   const db = getTenantClient(orgId)
   const customers: { id: string; name: string; invoices: RiskInvoice[] }[] =
     await db.customer.findMany({

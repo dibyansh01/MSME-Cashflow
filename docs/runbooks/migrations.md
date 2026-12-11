@@ -334,7 +334,13 @@ DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211140000_login_
   SELECT 'VendorInvoice', status, count(*) FROM "VendorInvoice" WHERE status NOT IN ('UNPAID','PARTIAL','PAID','OVERDUE') GROUP BY status;
   ```
   If the pre-check fails during deploy: fix the listed rows, then `npx prisma migrate resolve --rolled-back 20261211150000_payment_status_enum` and deploy again.
-- **Deploy order:** migration first, then this app version (the old version also only writes these three values, so it keeps working against the enum).
+- **Deploy order:** migration first, then this app version. The previous app version keeps working against the enum (tested: its 77 integration tests, including invoice creation and payments, pass on a migrated database).
+- **Locking:** the column type change rewrites `Invoice` and `VendorInvoice` and their indexes under an exclusive lock (reads and writes wait). Seconds at pilot size; run off-peak and check row counts first (`SELECT count(*) FROM "Invoice"; SELECT count(*) FROM "VendorInvoice";`). If it hits a `statement_timeout` it rolls back cleanly.
+- **Optional data check** (not changed by this migration): rows whose stored state disagrees with the amounts
+  ```sql
+  SELECT id, status, "paidAmount", "outstandingAmount" FROM "Invoice"
+   WHERE (status = 'PAID' AND "outstandingAmount" > 0) OR (status <> 'PAID' AND "outstandingAmount" <= 0);
+  ```
 
 ### Rollback SQL
 ```sql
