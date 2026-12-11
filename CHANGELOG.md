@@ -3,6 +3,7 @@
 ### Changed
 - **P2-T1 Domain layer (part 1):** GST maths, overdue/aging and customer-risk rules moved to `lib/domain/gst` and `lib/domain/receivables` as pure, tested functions (old `lib/utils/invoice.ts`, `lib/utils/aging.ts`, `lib/analytics/` removed). Lint now blocks database/framework imports in `lib/domain`.
 ### Fixed
+- **P2-T3 part 1:** invoices, vendor bills, customers, vendors, payables queue, follow-ups and exports decide "overdue" with one rule (`isOverdue`) and the India date; the follow-up form no longer rejects today's date as "in the past" before 05:30 IST. Guard test added.
 - Dashboard: "overdue" (receivables, vendor bills, aging, risk) now uses the India date, not server time. Between 00:00 and 05:30 IST bills due the previous day were shown as not overdue; vendor bills due *today* were shown as overdue. A payment promise dated today no longer counts as broken until the day has passed.
 - Dashboard aging buckets and top overdue customers were summed as floating-point numbers; now summed as `Decimal`.
 ### Docs

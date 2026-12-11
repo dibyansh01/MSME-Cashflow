@@ -1,6 +1,11 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-11 — P2-T3 part 1: one overdue rule
+- Branch: `feat/P2-T3-overdue-rule`. No schema change (the enum migration is part 2, gated).
+- Replaced 9 server-time copies (`today.setHours(0,0,0,0)`, `new Date(dueDate) < today`, `Number(outstanding) > 0`) in 8 files with `todayIST()` + `isOverdue` (imported as `isBillOverdue` where pages had a local `isOverdue`). Prisma filters use `dueDate < todayIST()`; works because due dates are stored at 00:00 UTC.
+- The guard test first found 4 more files than the BACKLOG listed (follow-ups, follow-up action, payables queue, vendors).
+
 ## 2026-12-11 — P2-T1: Domain layer, part 1
 - Branch: `feat/P2-T1-domain-layer`. Not gated (refactor); started while P1-T7 waits for the owner's OK (auth change).
 - Moved: `lib/utils/invoice.ts` → `lib/domain/gst/calculate.ts` (dropped the `@prisma/client` type import); `lib/utils/aging.ts` → `lib/domain/receivables/aging.ts` (explicit `today`, calendar days, `isOverdue`); risk rule out of `lib/analytics/customerRisk.ts` into `lib/domain/receivables/risk.ts`, loader now `lib/services/customerRiskService.ts`.

@@ -10,7 +10,7 @@ type FollowUpWithInvoice = Prisma.FollowUpGetPayload<{
     }
   }
 }>
-import { getNextNDays } from '@/lib/utils/date'
+import { getNextNDays, todayIST } from '@/lib/utils/date'
 import { getReminderMessage } from '@/lib/collections/messageTemplates'
 import WhatsAppActions from '@/components/WhatsAppActions'
 import { Pagination } from '@/app/components/ui/Pagination'
@@ -55,8 +55,7 @@ export default async function FollowupsQueuePage({
   const filterStatus = status || ''
 
   // --- PURE DATES ---
-  const today = getNextNDays(7).now
-  today.setHours(0, 0, 0, 0)
+  const today = todayIST()
   const next7Days = getNextNDays(7).future
 
   // --- PAGINATED QUERY ---

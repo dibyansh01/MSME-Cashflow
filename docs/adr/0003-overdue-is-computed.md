@@ -1,7 +1,7 @@
 # 0003. Overdue is computed, never stored
 
 - **Date:** 2026-12-11
-- **Status:** Accepted (decision from DEVELOPMENT_PLAN Part B2; implementation in P2-T3)
+- **Status:** Accepted (decision from DEVELOPMENT_PLAN Part B2). Implemented 2026-12-11 for every read path (P2-T1/P2-T3 part 1); status enum without `OVERDUE` pending (P2-T3 part 2, migration)
 - **Task:** Phase 1 exit (record); P2-T3 (implement)
 
 ## Context
@@ -21,3 +21,4 @@
 ## Consequences
 - P2-T3: replace the copies with the domain function; migration (or data check) that no row has `status = 'OVERDUE'`; make `status` an enum without `OVERDUE`; regression test around midnight IST (18:30 UTC).
 - Filters "Overdue" in lists become a date condition, not a status match (already true today).
+- Guard: `tests/unit/overdue-guard.test.ts` fails if `today.setHours(0,0,0,0)` or a raw `dueDate` Date comparison reappears in `app/`, `lib/` or `components/`.

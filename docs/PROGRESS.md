@@ -28,7 +28,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ## Phase 2 — Domain correctness (weeks 6–8)
 - [~] P2-T1 Domain layer extraction (`lib/domain/*`) — part 1 done 2026-12-11 (gst, receivables aging/risk, lint guard); part 2: payables, cashflow, dashboard/GST service formulas
 - [ ] P2-T2 Ledger upgrade: receipts, allocations, adjustments, credit notes **[HUMAN GATE]**
-- [ ] P2-T3 Computed status (remove stored OVERDUE)
+- [~] P2-T3 Computed status (remove stored OVERDUE) — part 1 done 2026-12-11 (one overdue rule, India date, everywhere); part 2: status enum migration **[needs OK]**
 - [ ] P2-T4 Party fields: GSTIN, credit limit, Udyam/MSE data, COLLECTOR row scoping
 - [ ] P2-T5 Customer-level promise-to-pay
 - [ ] P2-T6 Fix metrics: ITC clock, GST drag, rename Net Cash, remove GST rate-mix
@@ -88,6 +88,14 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-11: P2-T3 part 1 — one "overdue" rule, India date, everywhere
+**What you get:** every screen and every download agree on what is overdue, using the date in India.
+- Invoices, vendor bills, customers, vendors, payables queue, follow-ups and the Excel/PDF exports all use the same rule (`isOverdue` in `lib/domain/receivables/aging.ts`) with today's India date. Before, each screen had its own copy using the server's clock (UTC): from midnight to 5:30 am India time, yesterday's bills weren't overdue yet, and a follow-up dated today could be refused as "in the past".
+- Exports compared amounts as floating-point numbers for the overdue check; now exact.
+- Vendors list no longer reads a stored "OVERDUE" status (none is ever written; ADR 0003).
+- Guard test fails if anyone brings back the old server-time pattern. 349 unit tests.
+- Left for part 2 (needs your OK, database migration): turn `status` into a fixed list without `OVERDUE`.
 
 ### 2026-12-11: P2-T1 Domain layer, part 1
 **What you get:** the business rules are now in one place with tests, and the dashboard uses India time.
