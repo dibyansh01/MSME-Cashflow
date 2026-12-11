@@ -10,10 +10,11 @@ import { Filter } from '@/app/components/ui/Filter'
 import { ActiveFilters } from '@/app/components/ui/ActiveFilters'
 import {
   add,
-  gt,
   isPositive,
   zero,
 } from '@/lib/money'
+import { isOverdue as isBillOverdue } from '@/lib/domain/receivables/aging'
+import { todayIST } from '@/lib/utils/date'
 
 /**
  * Customers List Page.
@@ -71,8 +72,7 @@ export default async function CustomersPage({
   // Status Filter Logic
   // Status is derived, so we filter based on invoice conditions
   if (status) {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
+    const today = todayIST()
 
     if (status === 'OVERDUE') {
       // Has at least one overdue invoice
@@ -253,11 +253,10 @@ export default async function CustomersPage({
                       return <Badge variant="secondary">New</Badge>
                     }
 
-                    const today = new Date()
-                    today.setHours(0, 0, 0, 0)
+                    const today = todayIST()
 
                     const hasOverdue = invoices.some(
-                      (inv: any) => gt(inv.outstandingAmount, 0) && new Date(inv.dueDate) < today
+                      (inv: any) => isBillOverdue({ outstanding: inv.outstandingAmount, dueDate: inv.dueDate }, today)
                     )
 
                     if (hasOverdue) {

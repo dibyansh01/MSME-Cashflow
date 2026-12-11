@@ -1,7 +1,7 @@
 # 0003. Overdue is computed, never stored
 
 - **Date:** 2026-12-11
-- **Status:** Accepted (decision from DEVELOPMENT_PLAN Part B2; implementation in P2-T3)
+- **Status:** Accepted (decision from DEVELOPMENT_PLAN Part B2). Implemented 2026-12-11 for every read path (P2-T1/P2-T3 part 1); status enum without `OVERDUE` pending (P2-T3 part 2, migration)
 - **Task:** Phase 1 exit (record); P2-T3 (implement)
 
 ## Context
@@ -11,7 +11,7 @@
 
 ## Decision
 - **Stored:** payment state only — `UNPAID`, `PARTIAL`, `PAID` (later `WRITTEN_OFF`). Never `OVERDUE`.
-- **Computed:** `isOverdue(bill, today) = outstanding > 0 and dueDate < today`, where `today` is the **India calendar date** (`todayIST()` in `lib/utils/date.ts`). Days overdue = `diffDays(dueDate, today)`. One pure function in `lib/domain/receivables` (P2-T1/P2-T3); pages, exports and queries call it or its query-builder twin (`{ outstandingAmount: { gt: 0 }, dueDate: { lt: startOfTodayIST } }`).
+- **Computed:** `isOverdue(bill, today) = outstanding > 0 and dueDate < today`, where `today` is the **India calendar date** (`todayIST()` in `lib/utils/date.ts`). Days overdue = `diffDays(dueDate, today)`. One pure function in `lib/domain/receivables` (P2-T1/P2-T3); pages and exports call it; Prisma queries use `{ outstandingAmount: { gt: 0 }, dueDate: { lt: todayIST() } }`, which matches only because due dates are stored at 00:00 UTC of the chosen date.
 - Display status = `OVERDUE` when overdue, else the stored payment state.
 
 ### Alternatives considered
@@ -21,3 +21,4 @@
 ## Consequences
 - P2-T3: replace the copies with the domain function; migration (or data check) that no row has `status = 'OVERDUE'`; make `status` an enum without `OVERDUE`; regression test around midnight IST (18:30 UTC).
 - Filters "Overdue" in lists become a date condition, not a status match (already true today).
+- Guard: `tests/unit/overdue-guard.test.ts` fails on `today.setHours(0,0,0,0)`, `new Date(…dueDate) <`, `dueDate < …today`, `new Date() > x.dueDate` and `new Date().getTime() - new Date(…dueDate)` in `app/`, `lib/` or `components/`. It is regex-based; other spellings can slip through, so reviews still check.

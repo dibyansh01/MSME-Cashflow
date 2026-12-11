@@ -3,6 +3,7 @@
 import { authorize } from '@/lib/auth/guard'
 import { revalidatePath } from 'next/cache'
 import { logger, errorMeta } from '@/lib/logger'
+import { todayIST } from '@/lib/utils/date'
 
 export type FollowupFormState = {
   error?: string
@@ -40,8 +41,7 @@ export async function createFollowUpAction(
     let nextDate: Date | null = null
     if (nextFollowUpOn) {
       nextDate = new Date(nextFollowUpOn)
-      const today = new Date()
-      today.setHours(0, 0, 0, 0)
+      const today = todayIST()
 
       if (nextDate < today) {
         return { error: 'Next follow-up date cannot be in the past.' }

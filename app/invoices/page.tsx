@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { Pagination } from '@/app/components/ui/Pagination'
 import { Badge } from '@/app/components/ui/Badge'
 import { Search } from '@/app/components/ui/Search'
-import { getDateRangeFromPreset } from '@/lib/utils/date'
+import { getDateRangeFromPreset, todayIST } from '@/lib/utils/date'
 import { Filter } from '@/app/components/ui/Filter'
 import { ExportButton } from '@/app/components/ui/ExportButton'
 import { FilterPopover } from '@/app/components/ui/FilterPopover'
@@ -12,11 +12,11 @@ import { ActiveFilters } from '@/app/components/ui/ActiveFilters'
 import {
   add,
   formatINR,
-  gt,
   isPositive,
   isZero,
   zero,
 } from '@/lib/money'
+import { isOverdue as isBillOverdue } from '@/lib/domain/receivables/aging'
 
 /**
  * Invoices List Page.
@@ -77,8 +77,7 @@ export default async function InvoicesPage({
   }
 
   // Define today for date comparisons (used in Status Logic)
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
+  const today = todayIST()
 
   if (query) {
     whereClause.AND.push({
@@ -91,9 +90,6 @@ export default async function InvoicesPage({
   }
   // ... (rest of logic)
 
-  // Define today for date comparisons
-
-  today.setHours(0, 0, 0, 0) // Normalize to start of day for consistent comparison
 
   if (filterStatus) {
     const statusUpper = filterStatus.toUpperCase()
@@ -220,7 +216,7 @@ export default async function InvoicesPage({
           <tbody className="divide-y divide-border">
             {invoices.map((inv: any) => {
               const isOverdue =
-                gt(inv.outstandingAmount, 0) && new Date(inv.dueDate) < today
+                isBillOverdue({ outstanding: inv.outstandingAmount, dueDate: inv.dueDate }, today)
 
               let displayStatus: 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE' =
                 'UNPAID'

@@ -193,7 +193,7 @@ async function main() {
                 paidAmount = totalAmount; // User pays full including GST
             }
             else if (scenario < 0.6) {
-                status = isOverdue ? 'OVERDUE' : 'UNPAID';
+                status = 'UNPAID'; // overdue is computed, never stored (ADR 0003)
                 paidAmount = zero();
             }
             else if (scenario < 0.7) {
@@ -202,12 +202,11 @@ async function main() {
                 paidAmount = d(getRandomInt(100, maxPartial));
             }
             else {
-                status = isOverdue ? 'OVERDUE' : 'UNPAID';
+                status = 'UNPAID'; // overdue is computed, never stored (ADR 0003)
             }
 
             if (paidAmount.greaterThanOrEqualTo(totalAmount)) status = 'PAID';
             else if (paidAmount.greaterThan(0)) status = 'PARTIAL';
-            else if (isOverdue) status = 'OVERDUE';
 
             const invoice = await prisma.invoice.create({
                 data: {
@@ -243,7 +242,7 @@ async function main() {
                 });
             }
 
-            if (status === 'OVERDUE' || status === 'PARTIAL') {
+            if ((status === 'UNPAID' && isOverdue) || status === 'PARTIAL') {
                 await prisma.followUp.create({
                     data: {
                         organizationId: orgId,
@@ -357,7 +356,7 @@ async function main() {
                 status = 'PAID';
                 paidAmount = totalAmount;
             } else if (scenario < 0.7) {
-                status = isOverdue ? 'OVERDUE' : 'UNPAID';
+                status = 'UNPAID'; // overdue is computed, never stored (ADR 0003)
                 paidAmount = zero();
             } else {
                 status = 'PARTIAL';
@@ -367,7 +366,6 @@ async function main() {
 
             if (paidAmount.greaterThanOrEqualTo(totalAmount)) status = 'PAID';
             else if (paidAmount.greaterThan(0)) status = 'PARTIAL';
-            else if (isOverdue) status = 'OVERDUE';
 
             const vinv = await prisma.vendorInvoice.create({
                 data: {

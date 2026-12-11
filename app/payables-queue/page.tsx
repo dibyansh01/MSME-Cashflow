@@ -1,14 +1,14 @@
 import { requirePagePermission } from '@/lib/auth/guard'
 import Link from 'next/link'
 import { formatINR } from '@/lib/money'
+import { todayIST } from '@/lib/utils/date'
 
 export default async function PayablesQueuePage() {
   const auth = await requirePagePermission('payable:view')
 
   const { db } = auth
 
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
+  const today = todayIST()
 
   // Fetch overdue invoices
   const overdueInvoices = await db.vendorInvoice.findMany({

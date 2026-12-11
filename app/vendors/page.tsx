@@ -10,10 +10,11 @@ import { Filter } from '@/app/components/ui/Filter'
 import { ActiveFilters } from '@/app/components/ui/ActiveFilters'
 import {
   add,
-  gt,
   isPositive,
   zero,
 } from '@/lib/money'
+import { todayIST } from '@/lib/utils/date'
+import { isOverdue as isBillOverdue } from '@/lib/domain/receivables/aging'
 
 /**
  * Vendors List Page.
@@ -62,8 +63,7 @@ export default async function VendorsPage({
 
   // Status Filter Logic
   if (status) {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
+    const today = todayIST()
 
     if (status === 'OVERDUE') {
       whereClause.AND.push({
@@ -215,11 +215,10 @@ export default async function VendorsPage({
                       return <Badge variant="secondary">New</Badge>
                     }
 
-                    const today = new Date()
-                    today.setHours(0, 0, 0, 0)
+                    const today = todayIST()
 
                     const hasOverdue = vendorInvoices.some(
-                      (inv: any) => inv.status === 'OVERDUE' || (gt(inv.outstandingAmount, 0) && new Date(inv.dueDate) < today)
+                      (inv: any) => isBillOverdue({ outstanding: inv.outstandingAmount, dueDate: inv.dueDate }, today)
                     )
 
                     if (hasOverdue) {

@@ -4,7 +4,8 @@ import type { Permission } from '@/lib/auth/permissions'
 import ExcelJS from 'exceljs'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import { getNextNDays, getDateRangeFromPreset } from '@/lib/utils/date'
+import { getNextNDays, getDateRangeFromPreset, todayIST } from '@/lib/utils/date'
+import { isOverdue as isBillOverdue } from '@/lib/domain/receivables/aging'
 
 // Hard limit for rows to prevent memory issues
 const MAX_ROWS = 5000
@@ -76,12 +77,11 @@ export async function GET(req: NextRequest) {
             // Transform for Export
             data = data.map((c: any) => {
                 const invoices = c.invoices || []
-                const today = new Date()
-                today.setHours(0, 0, 0, 0)
+                const today = todayIST()
 
                 let status = 'New'
                 if (invoices.length > 0) {
-                    const hasOverdue = invoices.some((inv: any) => Number(inv.outstandingAmount) > 0 && new Date(inv.dueDate) < today)
+                    const hasOverdue = invoices.some((inv: any) => isBillOverdue({ outstanding: inv.outstandingAmount, dueDate: inv.dueDate }, today))
                     const totalOutstanding = invoices.reduce((sum: number, inv: any) => sum + Number(inv.outstandingAmount), 0)
                     if (hasOverdue) status = 'Overdue'
                     else if (totalOutstanding > 0) status = 'Pending'
@@ -138,8 +138,7 @@ export async function GET(req: NextRequest) {
             }
 
             // Status Logic for Filter (Pre-fetching filter)
-            const today = new Date()
-            today.setHours(0, 0, 0, 0)
+            const today = todayIST()
 
             if (status) {
                 const statusUpper = status.toUpperCase()
@@ -158,7 +157,7 @@ export async function GET(req: NextRequest) {
 
             // Transform
             data = data.map((inv: any) => {
-                const isOverdue = Number(inv.outstandingAmount) > 0 && new Date(inv.dueDate) < today
+                const isOverdue = isBillOverdue({ outstanding: inv.outstandingAmount, dueDate: inv.dueDate }, today)
                 let displayStatus = 'UNPAID'
                 if (Number(inv.outstandingAmount) === 0) displayStatus = 'PAID'
                 else if (isOverdue) displayStatus = 'OVERDUE'
@@ -195,8 +194,7 @@ export async function GET(req: NextRequest) {
             const dueDateStart = searchParams.get('dueDateStart')
             const dueDateEnd = searchParams.get('dueDateEnd')
 
-            const today = getNextNDays(7).now
-            today.setHours(0, 0, 0, 0)
+            const today = todayIST()
             const next7Days = getNextNDays(7).future
 
             // Base Clause
@@ -317,11 +315,10 @@ export async function GET(req: NextRequest) {
 
             data = data.map((v: any) => {
                 const invoices = v.invoices || []
-                const today = new Date()
-                today.setHours(0, 0, 0, 0)
+                const today = todayIST()
                 let status = 'New'
                 if (invoices.length > 0) {
-                    const hasOverdue = invoices.some((inv: any) => Number(inv.outstandingAmount) > 0 && new Date(inv.dueDate) < today)
+                    const hasOverdue = invoices.some((inv: any) => isBillOverdue({ outstanding: inv.outstandingAmount, dueDate: inv.dueDate }, today))
                     const totalOutstanding = invoices.reduce((sum: number, inv: any) => sum + Number(inv.outstandingAmount), 0)
                     if (hasOverdue) status = 'Overdue'
                     else if (totalOutstanding > 0) status = 'Pending'
@@ -407,8 +404,7 @@ export async function GET(req: NextRequest) {
                 })
             }
 
-            const today = new Date()
-            today.setHours(0, 0, 0, 0)
+            const today = todayIST()
 
             if (status) {
                 const statusUpper = status.toUpperCase()
@@ -431,7 +427,7 @@ export async function GET(req: NextRequest) {
             })
 
             data = data.map((inv: any) => {
-                const isOverdue = Number(inv.outstandingAmount) > 0 && new Date(inv.dueDate) < today
+                const isOverdue = isBillOverdue({ outstanding: inv.outstandingAmount, dueDate: inv.dueDate }, today)
                 let displayStatus = 'UNPAID'
                 if (Number(inv.outstandingAmount) === 0) displayStatus = 'PAID'
                 else if (isOverdue) displayStatus = 'OVERDUE'
