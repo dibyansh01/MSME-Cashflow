@@ -17,7 +17,8 @@ Every person in your company signs in with their own account and has one **role*
 | Dashboard, Cash Flow, GST Insights | ✅ | ✅ | — | — | 👁 |
 | See customers and invoices | ✅ | ✅ | ✅ | ✅ | 👁 |
 | Add customers and invoices | ✅ | ✅ | ✅ | — | — |
-| Record a payment received (receipt) | ✅ | ✅ | ✅ | — | — |
+| Record a payment received (receipt), incl. several invoices at once and advances | ✅ | ✅ | ✅ | — | — |
+| See receipts and money on account | ✅ | ✅ | ✅ | ✅ | 👁 |
 | See the follow-up queue | ✅ | ✅ | ✅ | ✅ | 👁 |
 | Log a follow-up | ✅ | ✅ | ✅ | ✅ | — |
 | See vendors, vendor bills, payables queue, expenses | ✅ | ✅ | — | — | 👁 |

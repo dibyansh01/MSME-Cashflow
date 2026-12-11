@@ -1,6 +1,12 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-11 — P2-T2b: multi-invoice receipts and advances [HUMAN GATE: money]
+- Split P2-T2's remaining screens into three parts to stay under ~400 lines: b (this: several invoices + on account), c (adjustments/credit notes, Owner/Accounts only), and reversal (needs an owner decision, probably a migration).
+- Pure rules are in `lib/domain/receivables/allocation.ts`: oldest first by due date, then invoice date, then id, so the order is deterministic; checks for over-applying an invoice or the receipt. The service locks the receipt first, then the invoices in id order, so there's no deadlock cycle. Balances are read from the ledger, never the cache.
+- "Oldest first" is worked out on the server: the browser does no money maths and no Decimal library is shipped to the client.
+- Integration tests race two people applying the same advance (only one succeeds) and two oldest-first receipts on the same invoices (no overpay; the second one's money stays on account).
+
 ## 2026-12-11 — P1-T7c: passwords [HUMAN GATE]
 - Owner decisions: force a password change at first sign-in, end other sessions after a change, and show one sign-in error message. Sales keeps `receipt:record`.
 - Branch `feat/P1-T7c-password-reset`. Two `User` columns. `authorize()` refuses everything except `account:password` while `mustChangePassword` is set, and pages redirect to `/settings/password`. The 5-minute re-check (`applyAccount`) now also reads the flags and revokes sessions whose `signedInAt` is before `passwordChangedAt`. Tokens from before this change have no `signedInAt` and count as older.

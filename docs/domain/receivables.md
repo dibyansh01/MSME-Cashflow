@@ -50,3 +50,24 @@ status       = PAID if outstanding = 0, PARTIAL if settled > 0, else UNPAID
 **Write-off:** an adjustment of type `WRITE_OFF` for the rest; the invoice becomes PAID and the adjustment shows why. No tax treatment is implied.
 
 **Opening receipts:** an amount entered as "already paid" when the invoice is created is stored as a receipt with `isOpening = true`, dated the invoice date. It settles the invoice but is not counted in "Collected" on the dashboard (it wasn't collected in the period shown).
+
+## One receipt across several invoices; money on account (P2-T2b)
+Code: `lib/domain/receivables/allocation.ts` (`suggestAllocation`, `checkAllocation`, `onAccount`); writes: `recordCustomerReceipt` / `allocateReceipt` in `lib/services/receiptService.ts`.
+
+```
+on account (per receipt) = receipt amount − Σ its allocations
+oldest first             = earliest due date, then earliest invoice date, then id;
+                           each invoice gets min(money left, its outstanding)
+a split is refused if    a line is ≤ 0 or has > 2 decimals · the same invoice appears twice ·
+                         the invoice isn't this customer's · a line > that invoice's outstanding ·
+                         the lines together > the money available
+```
+Outstanding used in these checks comes from the ledger (`invoiceBalance`), after locking the invoices (in id order). Applying money held on account locks the receipt first, then the invoices.
+
+**Worked example.** A customer owes three invoices: A ₹11,800 due 31 Oct, B ₹5,900 due 15 Nov, C ₹2,360 due 15 Dec.
+1. They send **₹15,000** by NEFT, applied oldest first → A gets 11,800 (PAID), B gets 3,200 (PARTIAL, 2,700 left), C nothing. On account: 0.
+2. Next month they send **₹6,000** in advance, kept on account → no invoice changes; ₹6,000 on account.
+3. Applying it oldest first → B gets 2,700 (PAID), C gets 2,360 (PAID); **₹940** stays on account for the next invoice.
+4. Typing ₹1,000 for C after step 3 is refused: "Invoice C has only ₹0.00 outstanding" (C is no longer listed as open).
+
+Money on account is **cash collected** (it counts in "Collected" on the dashboard for its date) but it does not reduce any invoice's outstanding until it is applied.
