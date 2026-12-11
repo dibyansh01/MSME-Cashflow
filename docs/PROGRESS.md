@@ -20,7 +20,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [x] P1-T4b Tenancy hardening: default-org fallback removed, RLS completed + enforced, real-Postgres cross-tenant tests **[HUMAN GATE]** (merged into dev 2026-12-10; cross-reviewed by Sonnet afterwards, no blockers, follow-ups merged with P1-T5; **Supabase production setup still pending**, see runbook)
 - [x] P1-T5 Permissions map, server-side enforcement, export RBAC, `Role` enum (COLLECTOR row scoping → P2-T4) (merged into dev 2026-12-10; cross-reviewed by Sonnet, no blockers)
 - [x] P1-T6 Audit log (+ payment cascades → `Restrict`) (merged into dev 2026-12-11; cross-reviewed by Sonnet, no blockers)
-- [-] P1-T7 Auth hardening (do only: login rate-limit + invite users now; MFA/password-reset later at P6) **[HUMAN GATE]**
+- [~] P1-T7 Auth hardening (do only: login rate-limit + invite users now; MFA/password-reset later at P6) **[HUMAN GATE]** — plan approved 2026-12-11; **P1-T7a** (sessions + rate limit) done; P1-T7b (Owner manages users) next
 - [-] P1-T8 Onboarding shell (minimal empty states only)
 
 **Phase 1 exit criteria (checked 2026-12-11):** all money Decimal ✅ · two orgs isolated by tests on real Postgres with RLS ✅ · audit log live ✅ (dev; production after Supabase setup) · permissions enforced server-side ✅ · docs + ADRs 0001–0003 ✅. **Still open before Phase 2:** P1-T7 slice (needs your OK: auth change), Supabase production setup (yours).
@@ -88,6 +88,16 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-11: P1-T7a Sign-in hardening
+**What you get:** removing someone or changing their role now works within 5 minutes, and password guessing is stopped.
+- Sign-ins last **7 days** (was 30). The app re-checks each signed-in user's company membership every 5 minutes: a removed user is sent to the login page; a changed role applies.
+- **5 wrong passwords** for one email (or 20 from one network) within 15 minutes → sign-in paused for 15 minutes with a clear message. A correct sign-in resets the count.
+- Failed attempts are stored only as scrambled codes (keyed hashes), never the email or IP.
+- **Database:** new table via migration `20261211140000_login_rate_limit` (rollback tested). Run it on Supabase with the others.
+- Tests: 7 unit + 9 against a real database (lockout, 15-minute window, per-network limit, hashes only, role change, removal). Checked end to end on a production build.
+- Decision record: ADR 0011. Your choices from the plan: 7 days, 5 minutes, no email service.
+- **Cross-review (Sonnet): no blockers.** Fixed: many guesses sent at the same instant could all get through the 5-attempt limit; now at most 5 do. Internal error details are no longer shown in the login URL.
 
 ### 2026-12-11: P2-T1 part 2 — dashboard GST and cash-flow formulas
 **What you get:** no visible change (checked: 120 figures on the dashboard and cash-flow pages identical before and after); the formulas now have proper tests.

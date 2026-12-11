@@ -10,3 +10,4 @@ This directory documents all significant architectural and technical choices for
 - **[0003-overdue-is-computed.md](0003-overdue-is-computed.md)**: Overdue is computed from due date and India "today", never stored (implemented in P2-T3).
 - 0004–0009: reserved by DEVELOPMENT_PLAN Part B2 (ledger, import, jobs, messaging, AI, compliance rules).
 - **[0010-append-only-audit-log.md](0010-append-only-audit-log.md)**: Append-only audit log written in the same transaction; payment FKs `RESTRICT`.
+- **[0011-session-lifetime-and-login-rate-limit.md](0011-session-lifetime-and-login-rate-limit.md)**: 7-day sessions, membership re-check every 5 minutes, Postgres-backed login rate limit.

@@ -16,6 +16,7 @@ const ERROR_MESSAGE_MAP: Record<string, string> = {
   USER_NOT_FOUND: 'No account found with this email.',
   INVALID_PASSWORD: 'Incorrect password. Please try again.',
   NO_MEMBERSHIP: "Your account isn't linked to a company yet. Ask your owner to invite you.",
+  TOO_MANY_ATTEMPTS: 'Too many failed sign-in attempts. Please wait 15 minutes and try again.',
   CredentialsSignin: 'Invalid email or password.',
   default: 'Something went wrong. Please try again.',
 }

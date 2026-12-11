@@ -33,7 +33,8 @@ Every person in your company signs in with their own account and has one **role*
 - **Audit log / ऑडिट लॉग (Owner only).** Every new invoice, vendor bill, expense and payment is recorded with who did it and when (India time). Payments also record the bill's balance before and after. Nobody, including the Owner, can edit or delete these records. Open it from the sidebar: **System → Audit Log**.
 - **Home page depends on the role.** Owner, Accounts and Viewer open on the Dashboard; Sales and Collector open on Follow-ups.
 - **"You don't have access to this page"** means your role doesn't include that section. Ask your owner.
-- **Changing someone's role** takes effect the next time they sign in. Today a sign-in lasts up to 30 days, so to cut someone off immediately, also change their password. Faster role changes come with the invite flow (P1-T7).
+- **Changing someone's role or removing them / भूमिका बदलना या हटाना** takes effect within **5 minutes**, even if they are signed in. A sign-in lasts up to **7 days**; after that they sign in again.
+- **Too many wrong passwords / बहुत ज़्यादा ग़लत पासवर्ड:** after 5 wrong attempts for one email (or 20 from one network) within 15 minutes, sign-in is paused for 15 minutes: "Too many failed sign-in attempts. Please wait 15 minutes and try again."
 - **No company, no sign-in.** An account that isn't linked to any company sees "Your account isn't linked to a company yet. Ask your owner to invite you."
 - **Until P2-T4, a Collector can see all customers and invoices** (names, phone numbers, amounts) and download the collection list. From P2-T4 they will see only the customers assigned to them.
 - **Sales can record payments received.** This matches how the app worked before roles were enforced. If in your company only Accounts should mark bills as paid, tell us and we'll change it.

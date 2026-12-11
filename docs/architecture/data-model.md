@@ -22,6 +22,7 @@ All financial columns in PostgreSQL are typed as `DECIMAL(14,2)` to guarantee ze
 8. **Commitment:** Fixed outflows for salary, rent, EMI, and tax.
 9. **WeeklyPlan:** Persisted weekly cash outlook snapshots.
 10. **AuditLog (P1-T6):** Append-only record of money-affecting changes: `organizationId`, `actorId` (user id, no FK so history survives user removal), `entity` (`Invoice`, `PaymentEntry`, `VendorInvoice`, `VendorPayment`, `Expense`), `entityId`, `action` (enum `AuditAction`: `CREATE`/`UPDATE`/`DELETE`), `before`/`after` (JSONB; money stored as exact decimal strings), `at`. Indexed on `(organizationId, at)` and `(organizationId, entity, entityId)`. RLS-scoped like every tenant table; the app role has only `INSERT` and `SELECT`. Written by `writeAudit(tx, …)` in `lib/audit.ts`, always inside the transaction that makes the change.
+11. **LoginFailure (P1-T7a):** one row per failed sign-in: `emailHash`, `ipHash` (HMAC-SHA256 with `NEXTAUTH_SECRET`, never raw values), `createdAt`. **Not tenant data** (no `organizationId`, no RLS): used before sign-in. App role: `SELECT, INSERT, DELETE`. Rows older than a day are deleted as new failures arrive.
    - **Payments are protected (P1-T6):** `PaymentEntry → Invoice` and `VendorPayment → VendorInvoice` are `ON DELETE RESTRICT` (were `CASCADE`). A bill with payments can't be deleted; reverse the payments first.
 
 ```mermaid

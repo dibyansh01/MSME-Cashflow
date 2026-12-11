@@ -296,3 +296,24 @@ ALTER TABLE "VendorPayment" ADD CONSTRAINT "VendorPayment_vendorInvoiceId_fkey"
 -- 3. Forget the migration
 DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211080000_audit_log';
 ```
+
+## 2026-12-11: `20261211140000_login_rate_limit` (Task `P1-T7a`) [HUMAN GATE]
+
+- **Objective:** new table `LoginFailure` (failed sign-ins, keyed hashes only) for login rate limiting.
+- **Safety assessment:** creates one table and three indexes; no existing data touched. Not tenant data, so no RLS (it is read before anyone is signed in). App role: `SELECT, INSERT, DELETE` only; Supabase `anon`/`authenticated`: nothing.
+- **Verified:** applied on a seeded database; grants checked; integration tests as the app role (lockout, window, hashes only, no UPDATE); rollback → re-apply tested.
+- **Deploy order:** migration first, then this app version (it fails sign-in with an error if the table is missing).
+- **Production check after deploy (Supabase SQL editor):**
+  ```sql
+  SELECT privilege_type FROM information_schema.role_table_grants
+   WHERE table_name = 'LoginFailure' AND grantee = 'cashflow_app' ORDER BY 1;  -- expect DELETE, INSERT, SELECT
+  ```
+
+### Rollback SQL
+```sql
+-- Rollback 20261211140000_login_rate_limit
+-- Run atomically: psql -v ON_ERROR_STOP=1 --single-transaction -f rollback.sql
+-- Deploy the previous app version first (this version reads and writes "LoginFailure").
+DROP TABLE "LoginFailure";
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211140000_login_rate_limit';
+```

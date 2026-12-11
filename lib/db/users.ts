@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { prisma } from "@/lib/db/prisma";
 
 /**
@@ -23,3 +24,15 @@ export async function findMemberNames(organizationId: string): Promise<Map<strin
   });
   return new Map(members.map((m) => [m.userId, m.user.name]));
 }
+
+/**
+ * The user's current role in an organization, or null if they are no longer a member.
+ * Memoised per server request (React `cache`): a page that checks the session several times
+ * queries once. Outside a request (tests, scripts) it simply runs each time.
+ */
+export const findMembershipRole = cache(async (userId: string, organizationId: string) =>
+  prisma.membership.findUnique({
+    where: { organizationId_userId: { organizationId, userId } },
+    select: { role: true },
+  })
+);
