@@ -27,5 +27,7 @@ Whatever is not applied stays **on account** (एडवांस). Nothing is ev
 Owner and Accounts only. Open the invoice → **TDS / discount / write-off / credit note**.
 - **Adjustment:** choose what it is (TDS deducted by the customer, discount allowed, short payment accepted, or write off), the amount and the date. It lowers what is owed on the invoice but is **not cash**: it is not counted as collected.
 - **Credit note:** its number, amount (as on the credit note) and date. Each number can be used once in your company.
+- A **write-off** needs the box "I confirm this amount won't be collected" ticked; it can't be undone yet.
+- Dates can't be in the future or before the invoice date. Credit note numbers are compared ignoring capitals (CN-1 = cn-1).
 - You can't enter more than the invoice's outstanding. The invoice page lists every adjustment and credit note, and each one is in the Audit Log.
 - The app only records the amount for cash planning. It doesn't decide tax treatment; ask your CA about TDS certificates, GST on credit notes or bad-debt write-offs.

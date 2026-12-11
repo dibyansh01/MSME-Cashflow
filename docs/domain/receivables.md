@@ -77,7 +77,7 @@ Code: `applyEntry` in `lib/domain/receivables/ledger.ts`; writes: `recordAdjustm
 
 - **Adjustment types:** `TDS` (deducted by the customer), `DISCOUNT` (allowed), `SHORT_PAY` (short payment accepted), `WRITE_OFF` (won't be collected). Each adds to *settled*, not to *paidAmount*: it is not cash and never appears in "Collected".
 - **Credit note:** number (unique per company), date, amount as on the document, against one invoice of that customer.
-- Same checks as receipts: amount > 0, ≤ 2 decimals, not more than the outstanding from the ledger; date not in the future.
+- Same checks as receipts: amount > 0, ≤ 2 decimals, not more than the outstanding from the ledger; date not in the future and not before the invoice date. A write-off needs an explicit confirmation. Credit-note numbers are unique per company, compared case-insensitively.
 - The app records amounts for cash planning only. It doesn't work out TDS, GST on credit notes or the tax treatment of write-offs; those rules aren't in `compliance-rules.md`.
 
 **Worked example.** Invoice ₹11,800, customer pays ₹10,620 by NEFT and deducts ₹1,180 TDS. Record the receipt (paid 10,620, outstanding 1,180, PARTIAL), then a TDS adjustment of 1,180 → outstanding 0, **PAID**; *paidAmount* stays 10,620 and "Collected" shows 10,620.

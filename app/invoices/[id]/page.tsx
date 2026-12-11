@@ -228,7 +228,8 @@ export default async function InvoiceDetailPage({
             </li>
           ))}
         </ul>
-  
+      </div>
+
       {/* Adjustments and credit notes (P2-T2c): reduce what's owed, not cash */}
       {(invoice.adjustments.length > 0 || invoice.creditNotes.length > 0) && (
         <div className="border rounded p-4">
@@ -259,7 +260,6 @@ export default async function InvoiceDetailPage({
           </ul>
         </div>
       )}
-    </div>
     </div>
   )
 }

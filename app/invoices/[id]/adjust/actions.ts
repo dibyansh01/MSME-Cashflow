@@ -31,6 +31,7 @@ const AdjustmentInput = z.object({
   amount: z.string().trim().min(1, 'Enter the amount'),
   date,
   notes,
+  confirmWriteOff: z.literal('on').optional(),
 })
 
 const CreditNoteInput = z.object({
@@ -64,6 +65,8 @@ function refusal(result: Exclude<SettlementResult, { ok: true }>): string {
   switch (result.error) {
     case 'INVOICE_NOT_FOUND':
       return 'Invoice not found.'
+    case 'BEFORE_INVOICE_DATE':
+      return "The date can't be before the invoice date."
     case 'CREDIT_NOTE_NO_TAKEN':
       return 'That credit note number is already used. Check the number.'
     case 'NOT_POSITIVE':
@@ -89,6 +92,9 @@ export async function addAdjustment(_prev: SettleFormState, formData: FormData):
   const parsed = AdjustmentInput.safeParse(Object.fromEntries(formData))
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Please check the details' }
   const { invoiceId, type } = parsed.data
+  if (type === 'WRITE_OFF' && parsed.data.confirmWriteOff !== 'on') {
+    return { error: "Tick the box to confirm the amount won't be collected." }
+  }
   const amount = money(parsed.data.amount)
   if (!amount) return { error: 'Enter a valid amount (at most 2 decimals).' }
   const adjustedOn = checkDate(parsed.data.date)

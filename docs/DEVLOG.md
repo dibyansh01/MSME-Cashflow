@@ -6,6 +6,13 @@
 - New permission `receipt:adjust` (Owner, Accounts), as agreed with the owner.
 - The static audit guard wants one `writeAudit` per write in the same file, so each create sits next to its own audit call rather than the shared helper auditing for it.
 - Credit-note number: checked first for a clear message; a same-moment duplicate is caught by the unique index (P2002) and given the same message. Tested.
+- Cross-review (Sonnet), no blockers. Fixed:
+  - The new invoice-page box was nested inside Payment History.
+  - The TDS-certificate placeholder was replaced with neutral text.
+  - A write-off needs a confirmation tick.
+  - Dates before the invoice date are refused.
+  - Credit-note numbers are checked case-insensitively.
+  - New tests: the refused duplicate leaves the invoice and audit log untouched, and the same-moment race rolls back the loser.
 - Wording avoids any tax claim: "records the amount only; doesn't decide tax treatment".
 
 ## 2026-12-11 — P2-T2b: multi-invoice receipts and advances [HUMAN GATE: money]

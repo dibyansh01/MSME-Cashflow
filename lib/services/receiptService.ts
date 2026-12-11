@@ -317,7 +317,7 @@ export type AdjustmentType = (typeof ADJUSTMENT_TYPES)[number];
 
 export type SettlementResult =
   | ApplyResult
-  | { ok: false; error: "INVOICE_NOT_FOUND" | "CREDIT_NOTE_NO_TAKEN" };
+  | { ok: false; error: "INVOICE_NOT_FOUND" | "CREDIT_NOTE_NO_TAKEN" | "BEFORE_INVOICE_DATE" };
 
 /**
  * Shared path for non-cash settlements: lock the invoice, read its balance from the ledger,
@@ -328,6 +328,7 @@ async function settle(
   invoiceId: string,
   kind: "adjusted" | "credited",
   amount: Decimal,
+  on: Date,
   actorId: string,
   /** Creates the adjustment or credit note and audits it. */
   write: (bill: { id: string; customerId: string }) => Promise<void>
@@ -335,6 +336,7 @@ async function settle(
   await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${invoiceId} FOR UPDATE`;
   const bill = await tx.invoice.findUnique({ where: { id: invoiceId } });
   if (!bill) return { ok: false, error: "INVOICE_NOT_FOUND" };
+  if (on < bill.invoiceDate) return { ok: false, error: "BEFORE_INVOICE_DATE" };
 
   const result = applyEntry(await readLedgerTotals(tx, bill), kind, amount);
   if (!result.ok) return result;
@@ -360,7 +362,7 @@ export async function recordAdjustment(
     actorId: string;
   }
 ): Promise<SettlementResult> {
-  return settle(tx, input.invoiceId, "adjusted", input.amount, input.actorId, async (bill) => {
+  return settle(tx, input.invoiceId, "adjusted", input.amount, input.adjustedOn, input.actorId, async (bill) => {
     const row = await tx.adjustment.create({
       data: {
         invoiceId: bill.id,
@@ -386,9 +388,13 @@ export async function recordCreditNote(
     actorId: string;
   }
 ): Promise<SettlementResult> {
-  const taken = await tx.creditNote.findFirst({ where: { creditNoteNo: input.creditNoteNo }, select: { id: true } });
+  // Case-insensitive, so "CN-1" and "cn-1" aren't both accepted (the unique index is exact).
+  const taken = await tx.creditNote.findFirst({
+    where: { creditNoteNo: { equals: input.creditNoteNo, mode: "insensitive" } },
+    select: { id: true },
+  });
   if (taken) return { ok: false, error: "CREDIT_NOTE_NO_TAKEN" };
-  return settle(tx, input.invoiceId, "credited", input.amount, input.actorId, async (bill) => {
+  return settle(tx, input.invoiceId, "credited", input.amount, input.issuedOn, input.actorId, async (bill) => {
     const row = await tx.creditNote.create({
       data: {
         customerId: bill.customerId,

@@ -57,6 +57,13 @@ export default function SettleForms({
             <option value="WRITE_OFF">Write off: won&apos;t be collected / बट्टे खाते</option>
           </select>
         </label>
+        <label className="flex items-start gap-2 text-xs text-gray-600">
+          <input type="checkbox" name="confirmWriteOff" className="mt-0.5" />
+          <span>
+            For a write-off: I confirm this amount won&apos;t be collected. (Needed only for write-offs; a write-off
+            can&apos;t be undone yet.)
+          </span>
+        </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">Amount (₹) *</span>
           <input name="amount" inputMode="decimal" required className={input} />
@@ -68,7 +75,7 @@ export default function SettleForms({
         </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">Notes</span>
-          <input name="notes" placeholder="e.g. TDS certificate expected in July" className={input} />
+          <input name="notes" placeholder="e.g. as per customer's payment advice" className={input} />
         </label>
         <button type="submit" disabled={adjPending} className={button}>
           {adjPending ? 'Saving…' : 'Save adjustment'}

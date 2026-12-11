@@ -51,7 +51,16 @@ async function newInvoice(organizationId = org, customerId = customer): Promise<
   return id;
 }
 const adjust = (invoiceId: string, type: string, amount: string, date = "2026-12-01") =>
-  addAdjustment({}, form({ invoiceId, type, amount, date }));
+  addAdjustment(
+    {},
+    form({
+      invoiceId,
+      type,
+      amount,
+      date,
+      ...(type === "WRITE_OFF" ? { confirmWriteOff: "on" } : {}),
+    })
+  );
 const credit = (invoiceId: string, creditNoteNo: string, amount: string) =>
   addCreditNote({}, form({ invoiceId, creditNoteNo, amount, date: "2026-12-01" }));
 
@@ -159,6 +168,44 @@ describe("adjustments", () => {
   });
 });
 
+describe("review follow-ups", () => {
+  it("a write-off needs the confirmation box; dates before the invoice are refused", async () => {
+    const inv = await newInvoice();
+    const unconfirmed = await addAdjustment(
+      {},
+      form({ invoiceId: inv, type: "WRITE_OFF", amount: "100", date: "2026-12-01" })
+    );
+    expect(unconfirmed.error).toMatch(/Tick the box/);
+    expect((await adjust(inv, "DISCOUNT", "100", "2026-09-30")).error).toMatch(
+      /before the invoice date/
+    );
+    expect(await credit(inv, `CN-${tag}-early`, "100").then(() => count("CreditNote", inv))).toBe(
+      1
+    );
+    expect(await count("Adjustment", inv)).toBe(0);
+  });
+
+  it("a refused duplicate credit note leaves the invoice and audit log untouched; case doesn't matter", async () => {
+    const a = await newInvoice();
+    const b = await newInvoice();
+    expect((await credit(a, `cn-${tag}-case`, "100")).success).toBe(true);
+    const auditBefore = (
+      await owner.query(`SELECT count(*)::int AS n FROM "AuditLog" WHERE "organizationId" = $1`, [
+        org,
+      ])
+    ).rows[0].n;
+    expect((await credit(b, `CN-${tag}-CASE`, "100")).error).toMatch(/already used/);
+    expect(await invoice(b)).toEqual({ paid: "0.00", outstanding: "11800.00", status: "UNPAID" });
+    expect(await count("CreditNote", b)).toBe(0);
+    const auditAfter = (
+      await owner.query(`SELECT count(*)::int AS n FROM "AuditLog" WHERE "organizationId" = $1`, [
+        org,
+      ])
+    ).rows[0].n;
+    expect(auditAfter).toBe(auditBefore);
+  });
+});
+
 describe("credit notes", () => {
   it("a credit note lowers outstanding; a later receipt (oldest first) uses the ledger balance", async () => {
     const c = await newCustomer();
@@ -198,6 +245,12 @@ describe("credit notes", () => {
     ]);
     expect(results.filter((r) => r.success)).toHaveLength(1);
     expect(results.filter((r) => r.error?.match(/already used/))).toHaveLength(1);
+    // The loser's whole transaction rolled back: two notes of ₹100 in total (CN-2 and one CN-3).
+    const { rows } = await owner.query(
+      `SELECT SUM("outstandingAmount")::numeric(14,2)::text AS s FROM "Invoice" WHERE id IN ($1, $2)`,
+      [a, b]
+    );
+    expect(rows[0].s).toBe("23400.00");
 
     // Another company may use the same number.
     const foreignCustomer = await newCustomer(otherOrg);
