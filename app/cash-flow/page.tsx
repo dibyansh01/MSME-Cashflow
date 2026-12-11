@@ -8,7 +8,7 @@ export default async function CashFlowPage({
 }: {
     searchParams: Promise<{ from?: string; to?: string; preset?: string }>
 }) {
-    await requirePagePermission('cashflow:view')
+    const auth = await requirePagePermission('cashflow:view')
 
     const resolvedSearchParams = await searchParams
 
@@ -21,7 +21,7 @@ export default async function CashFlowPage({
         }
     }
 
-    const data = await getDashboardData(range)
+    const data = await getDashboardData(range, auth.orgId)
 
     // Determine period label
     const presetLabelMap: Record<string, string> = {

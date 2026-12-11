@@ -116,8 +116,9 @@ model Invoice {
   paidAmount        Decimal @default(0) @db.Decimal(14, 2)
   outstandingAmount Decimal @db.Decimal(14, 2) // Base amount + GST - paidAmount
 
-  status    String // UNPAID, PARTIAL, PAID, OVERDUE
-  createdAt DateTime @default(now())
+  /// Payment state only. Overdue is computed from dueDate, never stored (ADR 0003).
+  status    PaymentStatus
+  createdAt DateTime      @default(now())
 
   organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   customer     Customer       @relation(fields: [customerId], references: [id])
@@ -261,9 +262,10 @@ model VendorInvoice {
   paidAmount        Decimal  @default(0) @db.Decimal(14, 2)
   outstandingAmount Decimal  @db.Decimal(14, 2)
 
-  status      String // UNPAID, PARTIAL, PAID
+  /// Payment state only. Overdue is computed from dueDate, never stored (ADR 0003).
+  status      PaymentStatus
   description String?
-  createdAt   DateTime @default(now())
+  createdAt   DateTime      @default(now())
 
   organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   vendor       Vendor          @relation(fields: [vendorId], references: [id])
@@ -302,6 +304,13 @@ model VendorPayment {
 /// =====================
 /// AUDIT LOG (P1-T6)
 /// =====================
+
+/// Payment state of a sales invoice or vendor bill (P2-T3). No OVERDUE: see ADR 0003.
+enum PaymentStatus {
+  UNPAID
+  PARTIAL
+  PAID
+}
 
 enum AuditAction {
   CREATE

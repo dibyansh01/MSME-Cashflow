@@ -16,7 +16,7 @@ All financial columns in PostgreSQL are typed as `DECIMAL(14,2)` to guarantee ze
    - `User.role` is **deprecated** (nullable since P1-T5, unused by the app) and will be dropped in a later release.
 3. **Customer:** B2B buyers with credit limit, GSTIN, segment, and assigned collector. Scoped by `organizationId`.
 4. **Vendor:** Suppliers with GSTIN, Udyam number, MSME category, and agreement flags. Scoped by `organizationId`.
-5. **Invoice:** Sales invoices with `Decimal(14,2)` money amounts and computed status. Scoped by `organizationId`.
+5. **Invoice:** Sales invoices with `Decimal(14,2)` money amounts. `status` is the enum `PaymentStatus` (`UNPAID`/`PARTIAL`/`PAID`, same on `VendorInvoice`); overdue is computed from `dueDate`, never stored (ADR 0003). Scoped by `organizationId`.
 6. **Receipt & ReceiptAllocation:** Cash receipts allocated across multiple invoices.
 7. **Promise:** Customer commitment to pay by a specified date.
 8. **Commitment:** Fixed outflows for salary, rent, EMI, and tax.
