@@ -1,11 +1,11 @@
 # STATE.md — shared memory between conversations
 *Updated by `/end-of-day`. Read at the start of every conversation.*
 
-- **Current phase / task:** Phase 1 / PX-T1 (pilot script)
-- **Done:** Phase 0 complete (P0-T1..P0-T5); P1-T1 canonical money helpers & ADR 0002 (merged); P1-T2 Decimal migration (merged into dev); P1-T3 Tenancy foundation & ADR 0001 (merged 2026-10-22); P1-T4 Tenant data access & cross-tenant tests (merged 2026-10-25); P1-T4b Tenancy hardening (merged into dev 2026-12-10); P1-T5 Permissions (merged into dev 2026-12-10); P1-T6 Audit log (2026-12-11)
+- **Current phase / task:** Phase 1 / P1-T7 slice (session length + invites)
+- **Done:** Phase 0 complete (P0-T1..P0-T5); P1-T1 canonical money helpers & ADR 0002 (merged); P1-T2 Decimal migration (merged into dev); P1-T3 Tenancy foundation & ADR 0001 (merged 2026-10-22); P1-T4 Tenant data access & cross-tenant tests (merged 2026-10-25); P1-T4b Tenancy hardening (merged into dev 2026-12-10); P1-T5 Permissions (merged into dev 2026-12-10); P1-T6 Audit log (merged into dev 2026-12-11); PX-T1 pilot script (2026-12-11)
 - **In progress (branch):** —
-- **Blocked / waiting on me:** Supabase production setup for P1-T4b (runbook) before next production deploy; switch local `.env` to two URLs; collect 5 real Tally/Busy exports; CA review of compliance-rules.md; book customer conversations (H1)
+- **Blocked / waiting on me:** Supabase production setup for P1-T4b (runbook) before next production deploy; switch local `.env` to two URLs; collect 5 real Tally/Busy exports (then run `npm run pilot:plan`, see tools/pilot/README.md); CA review of compliance-rules.md; book customer conversations (H1)
 - **Decisions made:** ADR 0000 (Vitest, Zod, Prettier); ADR 0001 (Two-tier tenancy: Prisma Client Extension + PostgreSQL RLS); ADR 0002 (Prisma.Decimal money representation, banking rounding, zero-loss allocation, P1-T2 migration roadmap); ADR 0003 (append-only audit log, payment FKs RESTRICT); 2026-12-10 plan revisions A–F (DEVELOPMENT_PLAN Part H1)
 - **Open questions:** Should SALES keep `receipt:record` (record payments received), or Accounts only?
-- **Next 3 tasks:** PX-T1 (pilot script, brought forward) → P1-T7 slice (session length + invite flow; BACKLOG high item) → Phase 1 exit (merge dev → main)
+- **Next 3 tasks:** P1-T7 slice (session length + invite flow; BACKLOG high item; auth change → needs owner OK) → Phase 1 exit (merge dev → main) → P2-T1 domain layer
 

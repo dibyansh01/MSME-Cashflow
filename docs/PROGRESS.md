@@ -19,7 +19,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [x] P1-T4 Move all data access to tenant client + cross-tenant tests (merged 2026-10-25)
 - [x] P1-T4b Tenancy hardening: default-org fallback removed, RLS completed + enforced, real-Postgres cross-tenant tests **[HUMAN GATE]** (merged into dev 2026-12-10; cross-reviewed by Sonnet afterwards, no blockers, follow-ups merged with P1-T5; **Supabase production setup still pending**, see runbook)
 - [x] P1-T5 Permissions map, server-side enforcement, export RBAC, `Role` enum (COLLECTOR row scoping → P2-T4) (merged into dev 2026-12-10; cross-reviewed by Sonnet, no blockers)
-- [x] P1-T6 Audit log (+ payment cascades → `Restrict`) (branch `feat/P1-T6-audit-log`, 2026-12-11)
+- [x] P1-T6 Audit log (+ payment cascades → `Restrict`) (merged into dev 2026-12-11; cross-reviewed by Sonnet, no blockers)
 - [-] P1-T7 Auth hardening (do only: login rate-limit + invite users now; MFA/password-reset later at P6) **[HUMAN GATE]**
 - [-] P1-T8 Onboarding shell (minimal empty states only)
 
@@ -33,7 +33,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [-] P2-T7 Separate UI task (folded into each task's own PR)
 
 ## Pilot script (throwaway; brought forward 2026-12-10: start right after P1-T5 or in parallel)
-- [ ] PX-T1 `tools/pilot/` script: Tally export → one-page Weekly Cash Plan PDF (3 days max)
+- [x] PX-T1 `tools/pilot/` script: Tally export → one-page Weekly Cash Plan PDF (3 days max) (2026-12-11)
 
 ## Phase 3 — Import pipeline (weeks 9–11)
 - [ ] P3-T1 Import framework (staging, mapping, preview, commit, rollback)
@@ -86,6 +86,15 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-11: PX-T1 Pilot script (Weekly Cash Plan PDF from Tally exports)
+**What you get:** a way to start pilots this Monday, before the real importer exists.
+- Run `npm run pilot:plan` with a firm's Tally **Bills Receivable** and **Bills Payable** exports (Excel or CSV) and today's bank balance. Out comes a one-page PDF: cash today, 13-week balance chart with the first short week, whom to chase, which bills are due, the assumptions behind it, and the disclaimer.
+- Step-by-step for each pilot firm, and how the numbers are worked out: `tools/pilot/README.md`. Try it with the sample files in `tools/pilot/fixtures/`.
+- Deliberately left out: 43B(h) and GST ITC deadlines (not CA-approved yet), new sales after today (the plan says so).
+- Customer files go in `tools/pilot/data/`, which git ignores.
+- Tests: 16 new (parsing Tally formats, plan maths with a hand-worked example, empty data). 323 unit in total.
+- **Your part:** collect real exports from pilot firms; run the script each Monday; log opens/actions/₹ collected for the week-12 decision.
 
 ### 2026-12-11: P1-T6 Audit log
 **What you get:** a tamper-proof record of every money change, and payments that can't overpay a bill.

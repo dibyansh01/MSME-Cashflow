@@ -794,6 +794,21 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ---
 
+### Pilot script: Weekly Cash Plan PDF from Tally exports
+
+A standalone tool for concierge pilots (no database, not part of the web app):
+
+```bash
+npm run pilot:plan -- --name "Sample" --bank 350000 \
+  --receivables tools/pilot/fixtures/receivables.csv \
+  --payables tools/pilot/fixtures/payables.csv \
+  --commitments tools/pilot/fixtures/commitments.csv --as-of 2026-12-07
+```
+
+Produces a one-page PDF: 13-week balance chart, whom to chase, bills to pay. Full guide: [tools/pilot/README.md](tools/pilot/README.md). Keep real customer files in `tools/pilot/data/` (git-ignored).
+
+---
+
 ### Production Deployment (Supabase + Vercel)
 
 The database role setup for production is a one-time manual step: create the login password for `cashflow_app`, then set `DATABASE_URL` (app role, Supabase pooler) and `MIGRATION_DATABASE_URL` (owner, direct connection) in Vercel. Follow **[docs/runbooks/migrations.md](docs/runbooks/migrations.md) → "Production setup: app role on Supabase"** before deploying P1-T4b or later.

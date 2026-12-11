@@ -1,6 +1,15 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-11 — PX-T1: Pilot script
+- Branch: `feat/PX-T1-pilot-script`. Throwaway tool in `tools/pilot/`, no DB, per PLAYBOOK §6b; brought forward by plan revision F.
+- Reused: `lib/money.ts` (Decimal, Indian amount parsing, `formatINR`), ExcelJS, jsPDF + jspdf-autotable, zod. No new dependencies (`tsx` via `npx`, like `db:seed`).
+- Added calendar-date helpers to `lib/utils/date.ts` (dates as 00:00 UTC; "today" = IST date; Tally `1-Apr-26` format; never guesses mm/dd). The Phase 3 importer can reuse them.
+- Simplified D4b with one lag for all customers (an outstanding export has no payment history); conservative series = slower lag. No legal clocks in the PDF: compliance rules are still CA-pending.
+- Added an explicit "new sales not included" assumption after the sample plan showed later weeks always going negative.
+- No real Tally export available yet; fixtures are synthetic, built to Tally's Bills Receivable layout. **Risk:** real exports may differ (merged headers, separate Dr/Cr columns). First real file will tell.
+- Tests: 16 unit. Verified CSV and xlsx (date and formula cells) end to end; checked the PDF renders on one page.
+
 ## 2026-12-11 — P1-T6: Audit log [HUMAN GATE]
 - Branch: `feat/P1-T6-audit-log`. Owner asked to proceed autonomously through the plan.
 - Migration `20261211080000_audit_log`: `AuditLog` + enum `AuditAction`, strict RLS policy, app role `INSERT, SELECT` only (P1-T4b default privileges had granted UPDATE/DELETE; revoked). Payment FKs `CASCADE` → `RESTRICT` (plan revision C). Generated with `prisma migrate diff` (no shadow-DB rights locally). Rollback → re-apply tested.
