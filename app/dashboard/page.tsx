@@ -132,35 +132,35 @@ export default async function DashboardPage({
           title="GST Collected"
           value={`₹${data.gstStats.gstCollected.toLocaleString()}`}
           color="info"
-          tooltip="GST charged to your customers on sales invoices during the selected period. This amount may need to be paid to the government."
+          tooltip="GST on your sales invoices dated in the selected period."
           subtext="From Sales Invoices"
         />
 
         {/* 2. GST Paid (Claimable) */}
         <StatCard
-          title="GST Paid (Claimable)"
+          title="GST on Purchases (Marked Eligible)"
           value={`₹${data.gstStats.gstPaidClaimable.toLocaleString()}`}
           color="success"
-          tooltip="GST you paid on purchases and expenses that can be claimed back while filing GST."
-          subtext="Input Tax Credit (ITC)"
+          tooltip="GST on purchases and expenses in this period that you marked as GST eligible. Whether it can be claimed depends on GST rules; check with your CA."
+          subtext="As marked on your bills"
         />
 
         {/* 3. GST Paid (Not Claimable) */}
         <StatCard
-          title="GST Paid (Block)"
+          title="GST on Purchases (Not Marked Eligible)"
           value={`₹${data.gstStats.gstPaidNonClaimable.toLocaleString()}`}
           color="gray"
-          tooltip="GST paid on expenses where credit is not allowed. This becomes part of your business cost."
-          subtext="Non-recoverable cost"
+          tooltip="GST on purchases and expenses in this period that you did not mark as GST eligible."
+          subtext="As marked on your bills"
         />
 
         {/* 4. Net GST Payable */}
         <StatCard
-          title="Net GST Payable"
-          value={data.gstStats.netGstPayable > 0 ? `₹${data.gstStats.netGstPayable.toLocaleString()}` : "No GST due"}
+          title="Net GST (Estimate)"
+          value={data.gstStats.netGstPayable > 0 ? `₹${data.gstStats.netGstPayable.toLocaleString()}` : "₹0"}
           color={data.gstStats.netGstPayable > 0 ? "warning" : "success"}
-          tooltip="Estimated GST amount you may need to pay after adjusting eligible GST credits."
-          subtext={data.gstStats.netGstPayable > 0 ? "Liability" : "Credit Balance"}
+          tooltip="GST on sales minus GST on purchases marked eligible, for this period. An estimate only; confirm actual GST dues with your CA."
+          subtext={data.gstStats.netGstPayable > 0 ? "Sales GST is higher" : "Purchase GST is higher"}
         />
       </div>
 

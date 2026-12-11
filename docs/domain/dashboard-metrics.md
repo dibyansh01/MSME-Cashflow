@@ -9,7 +9,7 @@ Code: `lib/domain/gst/kpis.ts`, `lib/domain/cashflow/period.ts` (pure, tested in
 gstCollected        = Σ GST on sales invoices dated in the period
 gstPaidClaimable    = Σ GST on vendor bills + expenses marked "GST eligible"
 gstPaidNonClaimable = Σ GST on vendor bills + expenses not marked eligible
-netGstPayable       = gstCollected − gstPaidClaimable      (negative = more input than output)
+netGstPayable       = gstCollected − gstPaidClaimable      (shown as "Net GST (estimate)"; below zero when purchase GST marked eligible is higher)
 ```
 **Example:** sales GST ₹180.00; vendor bill GST ₹90.00 (eligible); expenses ₹18.00 (eligible) and ₹10.00 (not) → claimable ₹108.00, non-claimable ₹10.00, net payable **₹72.00**.
 
@@ -39,3 +39,6 @@ The old figure ("GST cash blocked") showed ₹900. It ignored the input GST that
 
 ## Cash flow: actuals vs projections
 The period is split at the start of today: before today uses actual payments in and out; from today on uses customer and vendor bills falling due. A period entirely in the past has no projection; one starting today has no actuals. ("Today" here is still server midnight — BACKLOG.)
+
+## Wording (P2-T6a)
+The dashboard, the GST Insights page and the README no longer state GST law. The terms "claimable", "ITC", "liability", "blocked credit" and s.17(5) are gone. Labels say "marked eligible", and the estimates say "confirm with your CA". Wording that describes a rule waits until the rule is CA-approved in `compliance-rules.md`.

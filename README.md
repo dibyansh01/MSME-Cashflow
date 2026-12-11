@@ -135,7 +135,7 @@ flowchart TD
 - **Real-Time Financial Telemetry:**
   - **Business & Cash Snapshot:** Total Invoiced, Payment Collected, Total Outstanding, Total Overdue, and count of Overdue Customers.
   - **Cash-Out & Net Cash Movement:** Total Cash Out (Expenses + Vendor Payments) alongside a **Net cash movement** card: money received minus money paid out in the period (`+₹` or `-₹`). It is not a bank balance.
-  - **GST Snapshot:** Real-time counters for GST Collected (Output Tax), GST Paid (Claimable ITC), GST Paid (Blocked/Non-Claimable), and estimated Net GST Payable to the government.
+  - **GST Snapshot:** GST on sales, GST on purchases marked eligible and not marked eligible, and Net GST (estimate) = sales GST minus purchase GST marked eligible. These are estimates; GST dues are for your CA to confirm.
   - **GST Cashflow Insights:**
     - **Net GST on Unpaid Sales:** The period's net GST (GST on sales minus GST marked eligible on purchases), in proportion to the sales customers haven't paid yet. This is an estimate.
 - **Operational Intelligence:**
@@ -201,7 +201,7 @@ flowchart TD
 ### 8. Direct Expenses & Cost Accounting
 - **Routes:** `/expenses`, `/expenses/new`
 - **Immediate Cash Outflows:** Log operational expenses that bypass credit cycles (e.g., Salaries, Rent, Utilities, Daily Supplies).
-- **Tax Classification:** Mark whether GST paid on an expense is eligible for Input Tax Credit or constitutes non-recoverable expense leakage.
+- **GST eligible flag:** Mark whether GST on an expense is eligible, as your CA advises. It is used only for the estimates on the dashboard.
 - **Payment Modes:** `CASH`, `BANK`, `UPI`.
 
 ### 9. Universal Export Engine (Excel & PDF)
@@ -388,7 +388,7 @@ flowchart TD
 1. **Register Suppliers:** Navigate to **Cash Out > Vendors** and add your suppliers with their agreed payment cycles.
 2. **Log Vendor Invoices (Bills):** Go to **Cash Out > Vendor Invoices > + New**.
    - Enter the vendor bill number, invoice date, due date, and amount.
-   - **Crucial Compliance Step:** Check **Eligible for GST Input Tax Credit (ITC)** if the goods/services qualify under GST rules. If it is an ineligible expense (e.g., personal consumption or blocked credits under GST Section 17(5)), uncheck this box.
+   - **GST eligible:** Tick it if your CA treats the GST on this bill as eligible; leave it unticked otherwise. The app doesn't decide eligibility; it only uses the flag for estimates.
 3. **Prioritize via Payables Queue:** Go to **Cash Out > Payables Queue**.
    - The top section displays all **Overdue Payments** in red.
    - The second section displays bills **Due Soon (Next 7 Days)**.

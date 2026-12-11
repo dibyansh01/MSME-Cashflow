@@ -96,7 +96,8 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - **Removed:**
   - "GST Credit Pending": its "unlocked by paying vendors" framing wasn't accurate.
   - The GST rate-mix chart.
-- The leakage audit is now one line: **GST Not Marked Eligible**, with the top categories and vendors and no legal claims.
+- The leakage audit is now one line: **GST Not Marked Eligible**, with the top categories and vendors.
+- GST labels no longer state tax rules ("claimable", "ITC", "liability", s.17(5)). They say "marked eligible", and estimates say to confirm with your CA.
 - **Not done:** the 180-day ITC clock. Its rule (R6) is still waiting for CA review.
 - **No database change.**
 - **Tests:** 6 new unit tests covering the example, more input GST than output, nothing collected, no GST, the cap, and no rounding inside.

@@ -91,8 +91,9 @@ export default async function GstAnalyticsPage({
                 </p>
                 {data.leakage.totalLeakage > 0 && (
                     <p className="mt-2 text-xs text-muted-foreground">
-                        Largest: {[...data.leakage.byCategory.slice(0, 2), ...data.leakage.byVendor.slice(0, 2)]
-                            .map((i: LeakageItem) => `${i.name} ₹${i.value.toLocaleString()}`)
+                        {([['Categories', data.leakage.byCategory], ['Vendors', data.leakage.byVendor]] as const)
+                            .filter(([, items]) => items.length > 0)
+                            .map(([label, items]) => `${label}: ${items.slice(0, 2).map((i: LeakageItem) => `${i.name} ₹${i.value.toLocaleString()}`).join(', ')}`)
                             .join(' · ')}
                     </p>
                 )}
