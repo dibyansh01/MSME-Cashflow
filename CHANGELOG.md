@@ -1,5 +1,12 @@
 # Changelog
 ## [Unreleased]
+### Added
+- **P2-T7a: customer page** (`/customers/[id]`).
+  - It shows what the customer owes, how much is overdue, money on account and the net, with **Over credit limit** when it applies.
+  - It also shows risk with broken promises, unpaid invoices, promises and recent receipts, with Record receipt and Log a promise buttons.
+  - Hindi labels are shown on the key figures.
+  - The customer list gains an **Owes / बकाया** column showing the amount on account, and customer names now open this page.
+
 ### Changed
 - **P2-T6a: dashboard figures corrected.**
   - "Net Cash Position" is now **Net cash movement**: money in minus money out in the period, not a bank balance.

@@ -10,6 +10,7 @@ import { createFollowUpAction } from "@/app/invoices/[id]/followup/actions";
 import { recordReceipt } from "@/app/receipts/actions";
 import { listPromises } from "@/lib/services/promiseService";
 import { getCustomerRiskSummary } from "@/lib/services/customerRiskService";
+import { onAccountByCustomer } from "@/lib/services/receiptReads";
 import { getTenantClient } from "@/lib/db/tenant";
 import { addDays, todayIST } from "@/lib/utils/date";
 
@@ -285,5 +286,31 @@ describe("customer risk from promises (P2-T5b)", () => {
       brokenPercent: 40,
       risk: "MEDIUM",
     });
+  });
+});
+
+describe("customer page reads (P2-T7a)", () => {
+  it("risk for one customer only; money on account per customer, other company's hidden", async () => {
+    const c = await newCustomer();
+    const other = await newCustomer();
+    const foreign = await newCustomer(otherOrg);
+    const receipt = async (customerId: string, amount: string, organizationId = org) =>
+      owner.query(
+        `INSERT INTO "Receipt" (id, "organizationId", "customerId", amount, "receivedOn", method)
+         VALUES ($1, $2, $3, $4, $5, 'BANK')`,
+        [`it-prom-r-${randomUUID()}`, organizationId, customerId, amount, day(-1)]
+      );
+    await receipt(c, "2500.50");
+    await receipt(foreign, "9999.00", otherOrg);
+
+    const one = await getCustomerRiskSummary(org, c);
+    expect(one.map((r) => r.customerId)).toEqual([c]);
+
+    const m = await onAccountByCustomer(getTenantClient(org), [c, other, foreign]);
+    expect([m.get(c)!.toFixed(2), m.get(other)!.toFixed(2), m.get(foreign)!.toFixed(2)]).toEqual([
+      "2500.50",
+      "0.00",
+      "0.00",
+    ]);
   });
 });

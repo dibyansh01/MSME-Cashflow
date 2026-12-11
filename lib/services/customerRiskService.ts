@@ -19,11 +19,13 @@ type LoadedCustomer = {
  * Loads customers with their invoices, follow-ups and evaluated promises, then rates each one
  * (pure rule in lib/domain/receivables/risk.ts).
  */
-export async function getCustomerRiskSummary(orgId: string) {
+/** All customers, or just one with `customerId` (the customer page). */
+export async function getCustomerRiskSummary(orgId: string, customerId?: string) {
   const db = getTenantClient(orgId)
   const [customers, promises]: [LoadedCustomer[], Awaited<ReturnType<typeof listPromises>>] =
     await Promise.all([
       db.customer.findMany({
+        ...(customerId ? { where: { id: customerId } } : {}),
         select: {
           id: true,
           name: true,
@@ -38,7 +40,7 @@ export async function getCustomerRiskSummary(orgId: string) {
           },
         },
       }),
-      listPromises(db, { sinceDays: PROMISE_LOOKBACK_DAYS }),
+      listPromises(db, { sinceDays: PROMISE_LOOKBACK_DAYS, customerId }),
     ])
   const today = todayIST()
   const statuses = new Map<string, PromiseStatus[]>()

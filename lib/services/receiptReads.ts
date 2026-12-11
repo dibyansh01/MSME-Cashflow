@@ -66,6 +66,12 @@ export async function totalOnAccount(db: Db, customerId?: string): Promise<Decim
   return sub(d(received._sum.amount ?? 0), d(allocated._sum.amount ?? 0));
 }
 
+/** Money on account per customer, for a page of customers (two aggregates each, in parallel). */
+export async function onAccountByCustomer(db: Db, customerIds: readonly string[]): Promise<Map<string, Decimal>> {
+  const totals = await Promise.all(customerIds.map((id) => totalOnAccount(db, id)));
+  return new Map(customerIds.map((id, i) => [id, totals[i]]));
+}
+
 /** Money one receipt still holds on account. */
 export function receiptOnAccount(receipt: { amount: Decimal; allocations: { amount: Decimal }[] }): Decimal {
   return onAccount(d(receipt.amount), receipt.allocations.map((a) => d(a.amount)));
