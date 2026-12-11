@@ -1,6 +1,15 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-11 — P2-T1: Domain layer, part 1
+- Branch: `feat/P2-T1-domain-layer`. Not gated (refactor); started while P1-T7 waits for the owner's OK (auth change).
+- Moved: `lib/utils/invoice.ts` → `lib/domain/gst/calculate.ts` (dropped the `@prisma/client` type import); `lib/utils/aging.ts` → `lib/domain/receivables/aging.ts` (explicit `today`, calendar days, `isOverdue`); risk rule out of `lib/analytics/customerRisk.ts` into `lib/domain/receivables/risk.ts`, loader now `lib/services/customerRiskService.ts`.
+- Found while moving: dashboard summed aging buckets and top defaulters with `toNumber()` floats; vendor overdue used `new Date() > dueDate` (UTC time-of-day). Both fixed.
+- ESLint: `lib/domain/**` may not import `@prisma/*`, `@/lib/db/*`, `next*`, `react` (verified with a probe file).
+- Kept the dashboard JSON contract (numbers) unchanged; conversion happens only at the edge.
+- Deferred to part 2: payables/cashflow/GST service formulas; configurable risk thresholds (BACKLOG).
+- Cross-review (Sonnet): no blockers. Documented + tested the broken-promise boundary change (promise dated today not broken yet); noted vendor "due today" fix; BACKLOG: `setDate` in invoice action, seed times. List-page/export overdue copies stay for P2-T3 (already in BACKLOG).
+
 ## 2026-12-11 — PX-T1: Pilot script
 - Branch: `feat/PX-T1-pilot-script`. Throwaway tool in `tools/pilot/`, no DB, per PLAYBOOK §6b; brought forward by plan revision F.
 - Reused: `lib/money.ts` (Decimal, Indian amount parsing, `formatINR`), ExcelJS, jsPDF + jspdf-autotable, zod. No new dependencies (`tsx` via `npx`, like `db:seed`).

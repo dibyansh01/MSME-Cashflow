@@ -4,7 +4,7 @@ import { useFormState } from 'react-dom'
 import { createExpense, type ExpenseFormState } from '../actions'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { calculateGstAmounts } from '@/lib/utils/invoice'
+import { calculateGstAmounts } from '@/lib/domain/gst/calculate'
 import { formatINR } from '@/lib/money'
 
 type Props = {

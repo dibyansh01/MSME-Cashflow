@@ -56,6 +56,34 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "docs/fixtures/**",
   ]),
+  {
+    // Business rules are pure (AGENTS.md rule 7): no database, Prisma or framework imports.
+    // (lib/money wraps Prisma.Decimal; importing lib/money is allowed.) This block replaces the
+    // raw-prisma rule above for lib/domain; `@/lib/db/*` covers it.
+    files: ["lib/domain/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@prisma/*",
+                "@/lib/db/*",
+                "next",
+                "next/*",
+                "next-auth",
+                "next-auth/*",
+                "react",
+              ],
+              message:
+                "lib/domain must stay pure: pass data in, return results. Load data in lib/services.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;

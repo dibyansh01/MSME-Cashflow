@@ -1,7 +1,7 @@
 import { getTenantClient } from '@/lib/db/tenant';
-import { getNextNDays } from '@/lib/utils/date';
-import { getCustomerRiskSummary } from '@/lib/analytics/customerRisk';
-import { getDaysOverdue, getAgingBucket } from '@/lib/utils/aging';
+import { getNextNDays, todayIST } from '@/lib/utils/date';
+import { getCustomerRiskSummary } from '@/lib/services/customerRiskService';
+import { daysOverdue, agingBucket } from '@/lib/domain/receivables/aging';
 import {
     d,
     zero,
@@ -11,6 +11,7 @@ import {
     div,
     gt,
     roundHalfUp2,
+    type Decimal,
 } from '@/lib/money';
 
 export interface DateRange {
@@ -52,8 +53,10 @@ export async function getDashboardData(range?: DateRange, orgId?: string) {
     let totalOutstanding = zero();
     let totalOverdue = zero();
 
-    const agingBuckets = { '0-30': 0, '31-60': 0, '61-90': 0, '90+': 0 };
-    const customerOverdueMap: Record<string, { customerName: string; amount: number }> = {};
+    // Money is summed as Decimal and converted to numbers only for the chart JSON at the end.
+    const agingTotals = { '0-30': zero(), '31-60': zero(), '61-90': zero(), '90+': zero() };
+    const customerOverdueMap: Record<string, { customerName: string; amount: Decimal }> = {};
+    const today = todayIST();
 
     for (const inv of invoices) {
         totalInvoiced = add(totalInvoiced, inv.invoiceAmount);
@@ -61,23 +64,26 @@ export async function getDashboardData(range?: DateRange, orgId?: string) {
         totalOutstanding = add(totalOutstanding, inv.outstandingAmount);
 
         if (gt(inv.outstandingAmount, 0)) {
-            const daysOverdue = getDaysOverdue(inv.dueDate);
+            const days = daysOverdue(inv.dueDate, today);
 
-            if (daysOverdue > 0) {
+            if (days > 0) {
                 totalOverdue = add(totalOverdue, inv.outstandingAmount);
 
-                const bucket = getAgingBucket(daysOverdue);
+                const bucket = agingBucket(days);
                 if (bucket !== 'CURRENT') {
-                    agingBuckets[bucket] += inv.outstandingAmount.toNumber();
+                    agingTotals[bucket] = add(agingTotals[bucket], inv.outstandingAmount);
                 }
 
                 if (!customerOverdueMap[inv.customerId]) {
                     customerOverdueMap[inv.customerId] = {
                         customerName: inv.customer.name,
-                        amount: 0,
+                        amount: zero(),
                     };
                 }
-                customerOverdueMap[inv.customerId].amount += inv.outstandingAmount.toNumber();
+                customerOverdueMap[inv.customerId].amount = add(
+                    customerOverdueMap[inv.customerId].amount,
+                    inv.outstandingAmount
+                );
             }
         }
     }
@@ -94,8 +100,12 @@ export async function getDashboardData(range?: DateRange, orgId?: string) {
     totalCollected = actualCollections._sum.amount ? d(actualCollections._sum.amount) : zero();
 
     const topDefaulters = Object.values(customerOverdueMap)
-        .sort((a, b) => b.amount - a.amount)
-        .slice(0, 5);
+        .sort((a, b) => (gt(a.amount, b.amount) ? -1 : gt(b.amount, a.amount) ? 1 : 0))
+        .slice(0, 5)
+        .map((c) => ({ customerName: c.customerName, amount: roundHalfUp2(c.amount).toNumber() }));
+    const agingBuckets = Object.fromEntries(
+        Object.entries(agingTotals).map(([k, v]) => [k, roundHalfUp2(v).toNumber()])
+    ) as Record<keyof typeof agingTotals, number>;
 
     const overdueCustomersCount = Object.keys(customerOverdueMap).length;
 
@@ -146,8 +156,7 @@ export async function getDashboardData(range?: DateRange, orgId?: string) {
     for (const vinv of vendorInvoices) {
         totalVendorOutstanding = add(totalVendorOutstanding, vinv.outstandingAmount);
         if (gt(vinv.outstandingAmount, 0)) {
-            const isOverdue = new Date() > vinv.dueDate;
-            if (isOverdue) {
+            if (daysOverdue(vinv.dueDate, today) > 0) {
                 totalVendorOverdue = add(totalVendorOverdue, vinv.outstandingAmount);
             }
         }

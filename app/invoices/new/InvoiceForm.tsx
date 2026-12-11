@@ -4,7 +4,7 @@ import { useFormState } from 'react-dom'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { createInvoice, type InvoiceFormState } from '../actions'
-import { calculateGstAmounts } from '@/lib/utils/invoice'
+import { calculateGstAmounts } from '@/lib/domain/gst/calculate'
 import { formatINR } from '@/lib/money'
 
 export default function InvoiceForm({ customers }: { customers: { id: string; name: string }[] }) {

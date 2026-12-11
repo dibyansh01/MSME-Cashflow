@@ -8,3 +8,4 @@ This directory contains business logic definitions, compliance rules, and domain
 - **[forecast.md](forecast.md)**: 13-week cash forecasting model and behavioral lag calculation.
 - **[insights.md](insights.md)**: Automated weekly insight rules and thresholds.
 - **[settlement.md](settlement.md)**: Applying a payment to a bill (outstanding, status, overpay refusal), with worked example.
+- **[receivables.md](receivables.md)**: Overdue (India date), aging buckets, customer risk, with worked examples.
