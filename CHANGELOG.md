@@ -1,5 +1,7 @@
 # Changelog
 ## [Unreleased]
+### Docs
+- ADR 0003 "Overdue is computed, never stored"; audit-log ADR renumbered to 0010 (0001–0009 reserved by the plan).
 ### Added
 - **PX-T1 Pilot script** (`tools/pilot/`, throwaway, not in the app): `npm run pilot:plan` turns Tally/Busy Bills Receivable/Payable exports (`.xlsx`/`.csv`) plus a bank balance into a one-page Weekly Cash Plan PDF: 13-week balance chart with shortfall week, chase list, bills to pay, assumptions, disclaimer. No database. No 43B(h)/ITC deadlines (rules not CA-approved). Operator guide: `tools/pilot/README.md`.
 - Calendar-date helpers in `lib/utils/date.ts` (`todayIST`, `parseDateOnly` for Indian/Tally formats, `mondayOf`, `addDays`, `diffDays`, `formatDateOnly`), reusable by the Phase 3 importer.
@@ -8,7 +10,7 @@
   - Every new invoice, vendor bill, expense, customer payment and vendor payment now writes an audit row (who, what, before/after, when) in the same database transaction. If the audit write fails, the change is not saved.
   - Audit rows can't be edited or deleted by the app: the database role only has add/read rights on `AuditLog`.
   - New **Audit Log** page (`/audit`, Owner only, permission `audit:view`): filter by record type, India time, money shown in ₹, "Former member" for removed users.
-  - `lib/audit.ts` (`writeAudit`, exact decimal strings for money), `lib/domain/settlement.ts` (payment rule, see `docs/domain/settlement.md`), ADR 0003.
+  - `lib/audit.ts` (`writeAudit`, exact decimal strings for money), `lib/domain/settlement.ts` (payment rule, see `docs/domain/settlement.md`), ADR 0010.
 ### Fixed
 - **Two people paying the same bill at the same moment could overpay it.** Payments now lock the bill and check the balance inside the transaction.
 - **A bill created as part-paid lost its opening paid amount on the next payment** (and could then be overpaid). Settlement now starts from the bill's stored paid amount.
