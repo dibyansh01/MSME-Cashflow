@@ -97,4 +97,56 @@ describe("assessCustomerRisk", () => {
     );
     expect(assessCustomerRisk([inv("2026-12-10", "1", [yesterday])], today).brokenPromises).toBe(1);
   });
+
+  it("logged promises: broken share of decided ones; ≥ 2 broken and ≥ 50% → HIGH", () => {
+    const owes = [inv("2026-12-10", "1000")]; // not overdue
+    const two = assessCustomerRisk(owes, today, ["BROKEN", "BROKEN", "KEPT", "KEPT", "OPEN"]);
+    expect(two).toMatchObject({
+      brokenPromises: 2,
+      keptPromises: 2,
+      brokenPercent: 50,
+      risk: "HIGH",
+    });
+    const mostlyKept = assessCustomerRisk(owes, today, [
+      "BROKEN",
+      "BROKEN",
+      "KEPT",
+      "KEPT",
+      "KEPT",
+    ]);
+    expect(mostlyKept).toMatchObject({ brokenPercent: 40, risk: "LOW" });
+    const oneBroken = assessCustomerRisk(owes, today, ["BROKEN"]);
+    expect(oneBroken).toMatchObject({ brokenPercent: 100, risk: "LOW" });
+    const onlyOpen = assessCustomerRisk(owes, today, ["OPEN", "OPEN"]);
+    expect(onlyOpen).toMatchObject({ brokenPromises: 0, keptPromises: 0, brokenPercent: null });
+  });
+
+  it("legacy follow-up promises older than 180 days drop out, like logged ones", () => {
+    const at180 = { status: "PROMISED", nextFollowUpOn: day("2026-06-10") }; // 180 days before 07 Dec
+    const at181 = { status: "PROMISED", nextFollowUpOn: day("2026-06-09") };
+    expect(assessCustomerRisk([inv("2026-12-06", "1", [at180, at181])], today).brokenPromises).toBe(
+      1
+    );
+  });
+
+  it("broken promises don't make a customer who owes nothing HIGH", () => {
+    const r = assessCustomerRisk([inv("2026-11-01", "0")], today, ["BROKEN", "BROKEN", "BROKEN"]);
+    expect(r).toMatchObject({ brokenPromises: 3, risk: "LOW" });
+  });
+
+  it("a follow-up with a logged promise isn't counted twice; legacy ones add to logged ones", () => {
+    const linked = {
+      status: "PROMISED",
+      nextFollowUpOn: day("2026-12-05"),
+      hasLoggedPromise: true,
+    };
+    const legacy = { status: "PROMISED", nextFollowUpOn: day("2026-12-05") };
+    const r = assessCustomerRisk([inv("2026-12-06", "500", [linked, legacy])], today, ["BROKEN"]);
+    expect(r).toMatchObject({
+      brokenPromises: 2,
+      keptPromises: 0,
+      brokenPercent: 100,
+      risk: "HIGH",
+    });
+  });
 });

@@ -14,4 +14,6 @@ The app works it out from receipts. You never mark it yourself.
 
 Any payment from the customer counts, even if the promise named one invoice. One payment is never counted for two promises: the promise due first is filled first.
 
+**Customer risk:** a customer who owes money is marked **High risk** on the dashboard if they have broken 2 or more promises and broke at least half of the promises decided in the last 6 months. The dashboard shows it as "2 of 5", meaning 2 broken out of 5 decided.
+
 The list shows the last 90 days plus everything still open. Each promise is in the Audit Log.

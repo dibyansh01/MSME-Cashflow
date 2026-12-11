@@ -30,7 +30,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [~] P2-T2 Ledger upgrade: receipts, allocations, adjustments, credit notes **[HUMAN GATE]** — part a 2026-12-11 (ledger tables, history moved, payments write receipts; migration `20261211170000_receipt_ledger`, ADR 0012); **part b done** 2026-12-11 (one receipt across several invoices, advances on account, `/receipts`; no migration); **part c done** 2026-12-11 (TDS/discount/short-pay/write-off adjustments and credit notes, Owner/Accounts); reversal: waiting for your decision
 - [x] P2-T3 Computed status (remove stored OVERDUE) — part 1 2026-12-11 (one overdue rule, India date, everywhere); part 2 2026-12-11 (status enum `PaymentStatus` without OVERDUE, migration `20261211150000_payment_status_enum`)
 - [~] P2-T4 Party fields: GSTIN, credit limit, Udyam/MSE data, COLLECTOR row scoping — **part a done** 2026-12-11 (fields, edit pages; migration `20261211210000_party_fields`); part b (assign customers to a Collector, who then sees only those) waits for your OK: it changes who can see what
-- [~] P2-T5 Customer-level promise-to-pay — **part a done** 2026-12-11 (promises, computed status, follow-up link, `/promises`); part b: customer risk from broken-promise ratio
+- [x] P2-T5 Customer-level promise-to-pay: done 2026-12-11. Part a: promises, computed status, follow-up link, `/promises`. Part b: customer risk from the broken-promise share.
 - [ ] P2-T6 Fix metrics: ITC clock, GST drag, rename Net Cash, remove GST rate-mix
 - [-] P2-T7 Separate UI task (folded into each task's own PR)
 
@@ -88,6 +88,17 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-11: P2-T5b Customer risk from promises
+**What you get:** "High risk" now reflects whether a customer keeps their word, not just how many promises they broke.
+- **High risk from promises:** the customer owes money, broke 2 or more promises, and broke at least half of the promises decided in the last 6 months.
+- A customer who broke 2 but kept 3 is no longer flagged for promises alone.
+- The dashboard shows broken promises as "2 of 5".
+- Old follow-ups marked Promised still count, and nothing is counted twice.
+- **No database change.**
+- **Tests:**
+  - 4 new unit tests covering the share, the 50% edge, owing nothing, no double counting, and the 180-day window.
+  - 2 new tests against a real database.
 
 ### 2026-12-11: P2-T5a Promises to pay
 **What you get:** when a customer says "I'll pay ₹50,000 by Friday", you log it once, and the app tells you whether they kept it.
