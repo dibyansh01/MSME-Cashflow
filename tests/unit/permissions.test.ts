@@ -24,6 +24,7 @@ const MATRIX: Record<Permission, [boolean, boolean, boolean, boolean, boolean]> 
   "invoice:view": [true, true, true, true, true],
   "invoice:create": [true, true, true, false, false],
   "receipt:record": [true, true, true, false, false],
+  "receipt:adjust": [true, true, false, false, false],
   "followup:view": [true, true, true, true, true],
   "followup:create": [true, true, true, true, false],
   "vendor:view": [true, true, false, false, true],

@@ -4,7 +4,7 @@ Documentation and workflows for MSME business owners, accounts teams, and collec
 
 ## Guides
 - **[Roles and access](roles.md)**: who can see and do what (Owner, Accounts, Sales, Collector, Viewer).
-- **[Receipts](receipts.md)**: one payment for several invoices, advances (money on account).
+- **[Receipts](receipts.md)**: one payment for several invoices, advances (money on account), TDS/discount/write-off and credit notes.
 
 ## Planned Guides
 - **Weekly Cash Planning:** How to interpret Monday's Cash Plan PDF and prioritize debtor follow-ups.

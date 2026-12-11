@@ -57,14 +57,30 @@ export type ApplyResult =
       outstanding: Decimal;
     };
 
-/** Balance after allocating `amount` of a receipt to the invoice. Refuses overpayment. */
-export function applyAllocation(current: LedgerTotals, amount: Decimal): ApplyResult {
+/** Which ledger column an entry adds to. */
+export type LedgerEntryKind = "allocated" | "adjusted" | "credited";
+
+/**
+ * Balance after adding a ledger entry of `amount` (a receipt allocation, an adjustment or a
+ * credit note). Refuses zero/negative, more than 2 decimals, and anything that would take the
+ * invoice below zero.
+ */
+export function applyEntry(
+  current: LedgerTotals,
+  kind: LedgerEntryKind,
+  amount: Decimal
+): ApplyResult {
   const before = invoiceBalance(current);
   const outstanding = before.ok ? before.outstanding : zero();
   if (!isPositive(amount)) return { ok: false, error: "NOT_POSITIVE", outstanding };
   // Money is stored as DECIMAL(14,2); never let the database round silently.
   if (amount.decimalPlaces() > 2) return { ok: false, error: "MORE_THAN_2_DECIMALS", outstanding };
-  const after = invoiceBalance({ ...current, allocated: add(current.allocated, amount) });
+  const after = invoiceBalance({ ...current, [kind]: add(current[kind], amount) });
   if (!after.ok) return { ok: false, error: "EXCEEDS_OUTSTANDING", outstanding };
   return after;
+}
+
+/** Balance after allocating `amount` of a receipt to the invoice. Refuses overpayment. */
+export function applyAllocation(current: LedgerTotals, amount: Decimal): ApplyResult {
+  return applyEntry(current, "allocated", amount);
 }

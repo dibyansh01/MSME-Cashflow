@@ -18,6 +18,7 @@ Specifications for server actions, route handlers, and export APIs.
 | `createInvoice` | `app/invoices/actions.ts` | `invoice:create` |
 | `addPayment` | `app/invoices/[id]/payment/actions.ts` | `receipt:record` |
 | `recordReceipt` / `applyOnAccount` | `app/receipts/actions.ts` | `receipt:record` |
+| `addAdjustment` / `addCreditNote` | `app/invoices/[id]/adjust/actions.ts` | `receipt:adjust` |
 | `createFollowUpAction` | `app/invoices/[id]/followup/actions.ts` | `followup:create` |
 | `createVendor` | `app/vendors/actions.ts` | `vendor:create` |
 | `createVendorInvoice` | `app/vendor-invoices/actions.ts` | `payable:create` |
@@ -62,3 +63,8 @@ Every action above that creates an invoice, vendor bill, expense or payment writ
 - `recordReceipt(formData)`: `customerId`, `amount` (text, ≤ 2 decimals, commas allowed), `receivedOn` (YYYY-MM-DD), `method` (`CASH|UPI|BANK|CHEQUE|OTHER`), optional `reference`/`notes`, `mode` (`OLDEST_FIRST|MANUAL|ON_ACCOUNT`); with `MANUAL`, one `alloc:<invoiceId>` field per invoice (blank = skip). Returns `{ success, receiptId, message }` (e.g. "Receipt saved. ₹15,000.00 applied to 2 invoices.") or `{ error }`. Refusals write nothing.
 - `applyOnAccount(formData)`: `receiptId`, `mode` (`OLDEST_FIRST|MANUAL`), `alloc:<invoiceId>` fields for `MANUAL`.
 - Both run one transaction through `lib/services/receiptService.ts`: lock (receipt, then invoices by id), read balances from the ledger, check with `lib/domain/receivables/allocation.ts`, write receipt/allocations, update the invoices' cached balance, audit (`Receipt`, `ReceiptAllocation`, `Invoice`).
+
+### Adjustments and credit notes (P2-T2c)
+- `addAdjustment(formData)`: `invoiceId`, `type` (`TDS|DISCOUNT|SHORT_PAY|WRITE_OFF`), `amount` (≤ 2 decimals), `date` (YYYY-MM-DD, not future), optional `notes`.
+- `addCreditNote(formData)`: `invoiceId`, `creditNoteNo` (≤ 50 chars, unique per company; a same-moment duplicate is caught by the unique index), `amount`, `date`, optional `notes`.
+- Both lock the invoice, check against the ledger balance, write the row and the invoice's cached balance with audit rows in one transaction. Returns `{ success, message: "… Outstanding is now ₹X." }` or `{ error }`.

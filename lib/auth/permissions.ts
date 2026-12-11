@@ -19,6 +19,8 @@ export const PERMISSIONS = [
   "invoice:view",
   "invoice:create",
   "receipt:record",
+  // TDS / discount / short-pay / write-off adjustments and credit notes (P2-T2c): Owner, Accounts
+  "receipt:adjust",
   "followup:view",
   "followup:create",
   // Cash out

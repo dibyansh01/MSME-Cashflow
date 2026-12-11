@@ -4,6 +4,13 @@ import Link from 'next/link'
 import { formatDateOnly } from '@/lib/utils/date'
 import { formatINR, add, isPositive, zero, type Decimal } from '@/lib/money'
 
+const ADJUSTMENT_LABEL: Record<string, string> = {
+  TDS: 'TDS deducted by customer',
+  DISCOUNT: 'Discount allowed',
+  SHORT_PAY: 'Short payment accepted',
+  WRITE_OFF: 'Written off',
+}
+
 
 export default async function InvoiceDetailPage({
   params,
@@ -30,6 +37,8 @@ export default async function InvoiceDetailPage({
         orderBy: { createdAt: 'desc' },
         include: { receipt: true },
       },
+      adjustments: { orderBy: { createdAt: 'desc' } },
+      creditNotes: { orderBy: { createdAt: 'desc' } },
     },
   })
 
@@ -125,6 +134,15 @@ export default async function InvoiceDetailPage({
           </Link>
         )}
 
+        {can(role, 'receipt:adjust') && isPositive(invoice.outstandingAmount) && (
+          <Link
+            href={`/invoices/${invoice.id}/adjust`}
+            className="px-4 py-2 border rounded"
+          >
+            TDS / discount / write-off / credit note
+          </Link>
+        )}
+
         {can(role, 'receipt:record') && (
           <Link
             href={`/receipts/new?customerId=${invoice.customerId}`}
@@ -211,6 +229,37 @@ export default async function InvoiceDetailPage({
           ))}
         </ul>
       </div>
+
+      {/* Adjustments and credit notes (P2-T2c): reduce what's owed, not cash */}
+      {(invoice.adjustments.length > 0 || invoice.creditNotes.length > 0) && (
+        <div className="border rounded p-4">
+          <h2 className="font-bold mb-3">Adjustments &amp; credit notes</h2>
+          <ul className="space-y-2">
+            {invoice.creditNotes.map((c: { id: string; creditNoteNo: string; amount: Decimal; issuedOn: Date; notes: string | null }) => (
+              <li key={c.id} className="border-b pb-2 text-sm">
+                <div className="font-medium">
+                  {formatINR(c.amount)} — Credit note {c.creditNoteNo}
+                </div>
+                <div className="text-xs text-gray-600">
+                  {formatDateOnly(c.issuedOn)}
+                  {c.notes && ` | ${c.notes}`}
+                </div>
+              </li>
+            ))}
+            {invoice.adjustments.map((a: { id: string; type: string; amount: Decimal; adjustedOn: Date; notes: string | null }) => (
+              <li key={a.id} className="border-b pb-2 text-sm">
+                <div className="font-medium">
+                  {formatINR(a.amount)} — {ADJUSTMENT_LABEL[a.type] ?? a.type}
+                </div>
+                <div className="text-xs text-gray-600">
+                  {formatDateOnly(a.adjustedOn)}
+                  {a.notes && ` | ${a.notes}`}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }
