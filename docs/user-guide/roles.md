@@ -25,10 +25,12 @@ Every person in your company signs in with their own account and has one **role*
 | Download customers / invoices | ✅ | ✅ | ✅ | — | ✅ |
 | Download the collection list | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Download vendors / vendor bills / expenses | ✅ | ✅ | — | — | ✅ |
+| Audit log (who changed money records) / ऑडिट लॉग | ✅ | — | — | — | — |
 
 ✅ = can see and change · 👁 = can only see · — = no access
 
 ## Good to know
+- **Audit log / ऑडिट लॉग (Owner only).** Every new invoice, vendor bill, expense and payment is recorded with who did it and when (India time). Payments also record the bill's balance before and after. Nobody, including the Owner, can edit or delete these records. Open it from the sidebar: **System → Audit Log**.
 - **Home page depends on the role.** Owner, Accounts and Viewer open on the Dashboard; Sales and Collector open on Follow-ups.
 - **"You don't have access to this page"** means your role doesn't include that section. Ask your owner.
 - **Changing someone's role** takes effect the next time they sign in. Today a sign-in lasts up to 30 days, so to cut someone off immediately, also change their password. Faster role changes come with the invite flow (P1-T7).

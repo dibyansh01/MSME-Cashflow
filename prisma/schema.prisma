@@ -24,6 +24,7 @@ model Organization {
   expenses          Expense[]
   vendorInvoices    VendorInvoice[]
   vendorPayments    VendorPayment[]
+  auditLogs         AuditLog[]
 }
 
 /// Organization-level role; permissions per role are defined in lib/auth/permissions.ts
@@ -151,7 +152,8 @@ model PaymentEntry {
   createdAt      DateTime @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  invoice      Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  /// Restrict (P1-T6): an invoice with payments cannot be deleted, so money rows never vanish silently.
+  invoice      Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
 
   @@index([organizationId])
   @@index([organizationId, invoiceId])
@@ -275,9 +277,43 @@ model VendorPayment {
   createdAt       DateTime @default(now())
 
   organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  vendorInvoice VendorInvoice @relation(fields: [vendorInvoiceId], references: [id], onDelete: Cascade)
+  /// Restrict (P1-T6): a vendor bill with payments cannot be deleted.
+  vendorInvoice VendorInvoice @relation(fields: [vendorInvoiceId], references: [id], onDelete: Restrict)
 
   @@index([organizationId])
   @@index([organizationId, vendorInvoiceId])
   @@index([vendorInvoiceId])
+}
+
+/// =====================
+/// AUDIT LOG (P1-T6)
+/// =====================
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+/// Append-only record of every money-affecting change, written in the same transaction
+/// as the change (lib/audit.ts). The app role may insert and read, never update or delete.
+model AuditLog {
+  id             String      @id @default(uuid())
+  organizationId String
+  /// User.id of the person who made the change (no FK: the record outlives the user)
+  actorId        String
+  /// Model name, e.g. Invoice, PaymentEntry
+  entity         String
+  entityId       String
+  action         AuditAction
+  /// Row state before the change (null for CREATE); money as exact decimal strings
+  before         Json?
+  /// Row state after the change (null for DELETE)
+  after          Json?
+  at             DateTime    @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, at])
+  @@index([organizationId, entity, entityId])
 }

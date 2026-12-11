@@ -1,6 +1,8 @@
 'use server'
 
 import { authorize } from '@/lib/auth/guard'
+import { withTenantTransaction } from '@/lib/db/tenant'
+import { writeAudit } from '@/lib/audit'
 import { calculateGstAmounts } from '@/lib/utils/invoice'
 import {
   d,
@@ -13,6 +15,7 @@ import {
   Decimal,
 } from '@/lib/money'
 import { revalidatePath } from 'next/cache'
+import { logger, errorMeta } from '@/lib/logger'
 
 export type VendorInvoiceFormState = {
   message?: string
@@ -91,29 +94,37 @@ export async function createVendorInvoice(prevState: VendorInvoiceFormState, for
   const dueDate = new Date(dueDateStr)
 
   try {
-    const { db } = auth
-    await db.vendorInvoice.create({
-      data: {
-        vendorId,
-        invoiceNo,
-        invoiceDate,
-        dueDate,
-        invoiceAmount,
-        gstAmount,
-        gstRate,
-        isGstInclusive,
-        isGstEligible,
-        paidAmount,
-        outstandingAmount: finalOutstandingAmount.isNegative() ? zero() : finalOutstandingAmount,
-        status,
-        description,
-      },
+    await withTenantTransaction(auth.orgId, async (tx) => {
+      const created = await tx.vendorInvoice.create({
+        data: {
+          vendorId,
+          invoiceNo,
+          invoiceDate,
+          dueDate,
+          invoiceAmount,
+          gstAmount,
+          gstRate,
+          isGstInclusive,
+          isGstEligible,
+          paidAmount,
+          outstandingAmount: finalOutstandingAmount.isNegative() ? zero() : finalOutstandingAmount,
+          status,
+          description,
+        },
+      })
+      await writeAudit(tx, {
+        actorId: auth.session.user.id,
+        entity: 'VendorInvoice',
+        entityId: created.id,
+        action: 'CREATE',
+        after: created,
+      })
     })
 
     revalidatePath('/vendor-invoices')
     return { success: true, message: 'Vendor Invoice created successfully' }
   } catch (e) {
-    console.error(e)
+    logger.error('createVendorInvoice failed', errorMeta(e))
     return { error: 'Failed to create vendor invoice' }
   }
 }

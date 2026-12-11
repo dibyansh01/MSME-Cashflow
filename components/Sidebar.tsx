@@ -16,7 +16,8 @@ import {
     ChevronRight,
     LogOut,
     ListTodo,
-    ClipboardList
+    ClipboardList,
+    History
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { can, type Permission } from '@/lib/auth/permissions'
@@ -52,6 +53,12 @@ const navGroups = [
             { name: 'Payables Queue', href: '/payables-queue', icon: ClipboardList, permission: 'payable:view' as Permission },
             { name: 'Expenses', href: '/expenses', icon: CreditCard, permission: 'expense:view' as Permission },
             { name: 'Vendors', href: '/vendors', icon: Store, permission: 'vendor:view' as Permission },
+        ]
+    },
+    {
+        title: 'System',
+        items: [
+            { name: 'Audit Log', href: '/audit', icon: History, permission: 'audit:view' as Permission },
         ]
     },
 ]

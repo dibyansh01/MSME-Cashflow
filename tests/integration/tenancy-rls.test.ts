@@ -24,6 +24,7 @@ type OrgFixture = {
   expenseId: string;
   vendorInvoiceId: string;
   vendorPaymentId: string;
+  auditId: string;
 };
 
 function makeIds(label: string): OrgFixture {
@@ -39,6 +40,7 @@ function makeIds(label: string): OrgFixture {
     expenseId: id(),
     vendorInvoiceId: id(),
     vendorPaymentId: id(),
+    auditId: id(),
   };
 }
 
@@ -56,6 +58,7 @@ const DELEGATES: Record<(typeof TENANT_MODELS)[number], string> = {
   Expense: "expense",
   VendorInvoice: "vendorInvoice",
   VendorPayment: "vendorPayment",
+  AuditLog: "auditLog",
 };
 
 async function seedOrg(db: Client, f: OrgFixture, name: string) {
@@ -106,11 +109,17 @@ async function seedOrg(db: Client, f: OrgFixture, name: string) {
      VALUES ($1, $2, $3, 200.00, 'BANK')`,
     [f.vendorPaymentId, f.orgId, f.vendorInvoiceId]
   );
+  await db.query(
+    `INSERT INTO "AuditLog" (id, "organizationId", "actorId", entity, "entityId", action, after)
+     VALUES ($1, $2, 'it-user', 'Invoice', $3, 'CREATE', '{}')`,
+    [f.auditId, f.orgId, f.invoiceId]
+  );
 }
 
 async function removeOrg(db: Client, orgId: string) {
   // Children first: some relations use ON DELETE RESTRICT.
   for (const table of [
+    "AuditLog",
     "VendorPayment",
     "VendorInvoice",
     "Expense",

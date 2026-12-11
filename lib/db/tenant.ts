@@ -29,6 +29,7 @@ export const TENANT_MODELS = [
   "Expense",
   "VendorInvoice",
   "VendorPayment",
+  "AuditLog",
 ] as const;
 
 export type TenantModelName = (typeof TENANT_MODELS)[number];

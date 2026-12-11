@@ -1,9 +1,12 @@
 'use server'
 
 import { authorize } from '@/lib/auth/guard'
+import { withTenantTransaction } from '@/lib/db/tenant'
+import { writeAudit } from '@/lib/audit'
 import { calculateGstAmounts } from '@/lib/utils/invoice'
 import { d, roundHalfUp2, sub, gt, isZero, isPositive, MoneyError, Decimal } from '@/lib/money'
 import { revalidatePath } from 'next/cache'
+import { logger, errorMeta } from '@/lib/logger'
 
 export type InvoiceFormState = {
   error?: string
@@ -86,26 +89,35 @@ export async function createInvoice(prevState: InvoiceFormState, formData: FormD
     if (isZero(outstandingAmount)) status = 'PAID'
     else if (isPositive(paidAmount)) status = 'PARTIAL'
 
-    await db.invoice.create({
-      data: {
-        customerId,
-        invoiceNo,
-        invoiceDate,
-        dueDate,
-        invoiceAmount,
-        gstRate,
-        gstAmount,
-        isGstInclusive,
-        paidAmount,
-        outstandingAmount,
-        status,
-      },
+    await withTenantTransaction(auth.orgId, async (tx) => {
+      const created = await tx.invoice.create({
+        data: {
+          customerId,
+          invoiceNo,
+          invoiceDate,
+          dueDate,
+          invoiceAmount,
+          gstRate,
+          gstAmount,
+          isGstInclusive,
+          paidAmount,
+          outstandingAmount,
+          status,
+        },
+      })
+      await writeAudit(tx, {
+        actorId: auth.session.user.id,
+        entity: 'Invoice',
+        entityId: created.id,
+        action: 'CREATE',
+        after: created,
+      })
     })
 
     revalidatePath('/invoices')
     return { success: true }
   } catch (e) {
-    console.error(e)
+    logger.error('createInvoice failed', errorMeta(e))
     return { error: 'Failed to create invoice' }
   }
 }

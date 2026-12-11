@@ -2,20 +2,11 @@
 
 import { authorize } from '@/lib/auth/guard'
 import { withTenantTransaction } from '@/lib/db/tenant'
-import {
-  d,
-  zero,
-  add,
-  sub,
-  roundHalfUp2,
-  gt,
-  isPositive,
-  isZero,
-  formatINR,
-  MoneyError,
-  Decimal,
-} from '@/lib/money'
+import { d, roundHalfUp2, isPositive, formatINR, MoneyError, Decimal } from '@/lib/money'
+import { settlePayment } from '@/lib/domain/settlement'
+import { writeAudit } from '@/lib/audit'
 import { revalidatePath } from 'next/cache'
+import { logger, errorMeta } from '@/lib/logger'
 
 export async function addVendorPayment(
   prevState: { error?: string } | null,
@@ -52,42 +43,39 @@ export async function addVendorPayment(
     return { error: 'Please select a valid payment date' }
   }
 
-  const { db, orgId } = auth
+  const { orgId, session } = auth
+  const actorId = session.user.id
 
-  const invoice = await db.vendorInvoice.findUnique({
-    where: { id: vendorInvoiceId },
-    include: { payments: true },
-  })
+  // Everything below runs in one transaction: the bill row is locked first, so two
+  // payments recorded at the same moment are applied one after the other and can never
+  // overpay. The payment, the bill update and both audit rows commit or roll back together.
+  let result: { error: string } | null
+  try {
+    result = await withTenantTransaction(orgId, async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "VendorInvoice" WHERE id = ${vendorInvoiceId} FOR UPDATE`
 
-  if (!invoice) {
-    return { error: 'Vendor Invoice not found' }
-  }
-
-  const totalPaidSoFar = invoice.payments.reduce(
-    (acc: Decimal, p: { amount: Decimal }) => add(acc, p.amount),
-    zero()
-  )
-
-  const newTotalPaid = add(totalPaidSoFar, amount)
-  const totalInvoiceAmount = add(invoice.invoiceAmount, invoice.gstAmount ?? zero())
-
-  if (gt(newTotalPaid, totalInvoiceAmount)) {
-    return {
-      error: `Payment exceeds outstanding balance. Outstanding is ${formatINR(invoice.outstandingAmount)}`,
+    const bill = await tx.vendorInvoice.findUnique({
+      where: { id: vendorInvoiceId },
+    })
+    if (!bill) {
+      return { error: 'Vendor Invoice not found' }
     }
-  }
 
-  const newOutstanding = sub(totalInvoiceAmount, newTotalPaid)
+    const settlement = settlePayment({
+      invoiceAmount: bill.invoiceAmount,
+      gstAmount: bill.gstAmount,
+      // reason: paidAmount, not Σ payments: it includes any amount marked paid when the
+      // bill was created, which has no payment row
+      paidSoFar: bill.paidAmount,
+      amount,
+    })
+    if (!settlement.ok) {
+      return {
+        error: `Payment exceeds outstanding balance. Outstanding is ${formatINR(settlement.outstanding)}`,
+      }
+    }
 
-  let newStatus: 'UNPAID' | 'PARTIAL' | 'PAID' = 'UNPAID'
-  if (isZero(newOutstanding)) {
-    newStatus = 'PAID'
-  } else if (isPositive(newTotalPaid)) {
-    newStatus = 'PARTIAL'
-  }
-
-  await withTenantTransaction(orgId, async (tx) => {
-    await tx.vendorPayment.create({
+    const payment = await tx.vendorPayment.create({
       data: {
         vendorInvoiceId,
         amount,
@@ -97,16 +85,42 @@ export async function addVendorPayment(
         paymentDate,
       },
     })
+    await writeAudit(tx, {
+      actorId,
+      entity: 'VendorPayment',
+      entityId: payment.id,
+      action: 'CREATE',
+      after: payment,
+    })
 
-    await tx.vendorInvoice.update({
+    const before = bill
+    const updated = await tx.vendorInvoice.update({
       where: { id: vendorInvoiceId },
       data: {
-        paidAmount: newTotalPaid,
-        outstandingAmount: newOutstanding,
-        status: newStatus,
+        paidAmount: settlement.newTotalPaid,
+        outstandingAmount: settlement.newOutstanding,
+        status: settlement.newStatus,
       },
     })
+    await writeAudit(tx, {
+      actorId,
+      entity: 'VendorInvoice',
+      entityId: vendorInvoiceId,
+      action: 'UPDATE',
+      before,
+      after: updated,
+    })
+
+    return null
   })
+  } catch (e) {
+    logger.error('addVendorPayment failed', errorMeta(e))
+    return { error: 'Could not record the payment. Please try again.' }
+  }
+
+  if (result) {
+    return result
+  }
 
   revalidatePath(`/vendor-invoices/${vendorInvoiceId}`)
   revalidatePath('/vendor-invoices')
