@@ -25,7 +25,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const [invoices, onAccount, risk, promises, receipts] = await Promise.all([
     seesMoney ? openInvoiceRows(db, id) : Promise.resolve([]),
     seesMoney ? totalOnAccount(db, id) : Promise.resolve(d(0)),
-    seesMoney ? getCustomerRiskSummary(orgId, id).then((r) => r[0]) : Promise.resolve(undefined),
+    seesMoney && seesPromises ? getCustomerRiskSummary(orgId, id).then((r) => r[0]) : Promise.resolve(undefined),
     seesPromises ? listPromises(db, { customerId: id }) : Promise.resolve([]),
     seesMoney
       ? db.receipt.findMany({

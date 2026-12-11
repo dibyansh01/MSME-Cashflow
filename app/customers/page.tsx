@@ -154,7 +154,11 @@ export default async function CustomersPage({
   ])
 
   const totalPages = Math.ceil(totalCount / pageSize)
-  const onAccount = await onAccountByCustomer(db, customers.map((c: { id: string }) => c.id))
+  // Money columns follow the same permission as the customer page's figures.
+  const seesMoney = can(auth.role, 'invoice:view')
+  const onAccount = seesMoney
+    ? await onAccountByCustomer(db, customers.map((c: { id: string }) => c.id))
+    : new Map<string, Decimal>()
 
   // Map distinct data to filter options
   const locationOptions = locationsData
@@ -231,7 +235,7 @@ export default async function CustomersPage({
             <tr>
               <th className="text-left p-3 font-medium text-muted-foreground">Name</th>
               <th className="text-left p-3 font-medium text-muted-foreground">Payment Status</th>
-              <th className="text-right p-3 font-medium text-muted-foreground">Owes / बकाया</th>
+              {seesMoney && <th className="text-right p-3 font-medium text-muted-foreground">Owes / बकाया</th>}
               <th className="text-left p-3 font-medium text-muted-foreground">Phone</th>
               <th className="text-left p-3 font-medium text-muted-foreground">Location</th>
               <th className="text-left p-3 font-medium text-muted-foreground">Email</th>
@@ -291,6 +295,7 @@ export default async function CustomersPage({
                     return <Badge variant="success">Paid</Badge>
                   })()}
                 </td>
+                {seesMoney && (
                 <td className="p-3 text-right whitespace-nowrap">
                   {(() => {
                     const pos = customerPosition({
@@ -311,6 +316,7 @@ export default async function CustomersPage({
                     )
                   })()}
                 </td>
+                )}
                 <td className="p-3">{c.phone || '-'}</td>
                 <td className="p-3">{c.location || '-'}</td>
                 <td className="p-3">{c.email || '-'}</td>
@@ -324,7 +330,7 @@ export default async function CustomersPage({
             ))}
             {customers.length === 0 && (
               <tr>
-                <td className="p-8 text-center text-muted-foreground" colSpan={8}>
+                <td className="p-8 text-center text-muted-foreground" colSpan={seesMoney ? 8 : 7}>
                   No customers found
                 </td>
               </tr>
