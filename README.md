@@ -346,10 +346,12 @@ flowchart TD
 | Export collection list | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Export vendors / vendor bills / expenses | ✅ | ✅ | ❌ | ❌ | ✅ |
 | Audit log (`/audit`) | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Team: add people, change roles, remove (`/settings/team`) | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Change own password (`/settings/password`) | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 👁 = view only. Enforced on the server (`lib/auth/guard.ts`); tested in `tests/unit/permissions.test.ts`. Collector row scoping (assigned customers only) arrives in P2-T4.
 
-**Audit log.** Every money-affecting change (new invoice, vendor bill, expense, customer or vendor payment) writes an audit row in the same database transaction: who, what, before/after, when. The app's database role can only add and read audit rows, never change or delete them. Owners see it at `/audit`. Payments lock the bill row while they are recorded, so two people paying the same bill at once can't overpay it.
+**Audit log.** Every money-affecting change (new invoice, vendor bill, expense, customer or vendor payment) writes an audit row in the same database transaction: who, what, before/after, when. The app's database role can only add and read audit rows, never change or delete them. Owners see it at `/audit`. Team changes (who has access, with which role) are audited too. Payments lock the bill row while they are recorded, so two people paying the same bill at once can't overpay it.
 
 ---
 

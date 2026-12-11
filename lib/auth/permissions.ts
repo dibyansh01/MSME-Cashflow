@@ -38,6 +38,9 @@ export const PERMISSIONS = [
   "export:vendor-invoices",
   // Administration
   "audit:view",
+  "team:manage",
+  // Own account (every role)
+  "account:password",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -69,8 +72,8 @@ const ALL_EXPORTS: Permission[] = [
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   // Business owner: everything.
   OWNER: PERMISSIONS,
-  // Accountant / accounts staff: everything operational (not the audit log).
-  ACCOUNTS: PERMISSIONS.filter((p) => p !== "audit:view"),
+  // Accountant / accounts staff: everything operational (not the audit log or the team).
+  ACCOUNTS: PERMISSIONS.filter((p) => p !== "audit:view" && p !== "team:manage"),
   // Sales: customers, invoices, receipts, follow-ups. No payables, expenses or company-wide finance.
   SALES: [
     "customer:view",
@@ -83,6 +86,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "export:customers",
     "export:invoices",
     "export:collection",
+    "account:password",
   ],
   // Collector: works the follow-up queue. Row scoping to assigned customers arrives in P2-T4.
   COLLECTOR: [
@@ -91,9 +95,10 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "followup:view",
     "followup:create",
     "export:collection",
+    "account:password",
   ],
   // Read-only (e.g. the company's CA): sees and exports everything, changes nothing.
-  VIEWER: [...ALL_VIEW, ...ALL_EXPORTS],
+  VIEWER: [...ALL_VIEW, ...ALL_EXPORTS, "account:password"],
 };
 
 export function isRole(value: unknown): value is Role {

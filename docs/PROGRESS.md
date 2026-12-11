@@ -20,7 +20,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [x] P1-T4b Tenancy hardening: default-org fallback removed, RLS completed + enforced, real-Postgres cross-tenant tests **[HUMAN GATE]** (merged into dev 2026-12-10; cross-reviewed by Sonnet afterwards, no blockers, follow-ups merged with P1-T5; **Supabase production setup still pending**, see runbook)
 - [x] P1-T5 Permissions map, server-side enforcement, export RBAC, `Role` enum (COLLECTOR row scoping → P2-T4) (merged into dev 2026-12-10; cross-reviewed by Sonnet, no blockers)
 - [x] P1-T6 Audit log (+ payment cascades → `Restrict`) (merged into dev 2026-12-11; cross-reviewed by Sonnet, no blockers)
-- [~] P1-T7 Auth hardening (do only: login rate-limit + invite users now; MFA/password-reset later at P6) **[HUMAN GATE]** — plan approved 2026-12-11; **P1-T7a** (sessions + rate limit) done; P1-T7b (Owner manages users) next
+- [x] P1-T7 Auth hardening (do only: login rate-limit + invite users now; MFA/password-reset later at P6) **[HUMAN GATE]** — plan approved 2026-12-11; **P1-T7a** (sessions + rate limit) and **P1-T7b** (Owner manages the team, change password) done. MFA/password reset → P6
 - [-] P1-T8 Onboarding shell (minimal empty states only)
 
 **Phase 1 exit criteria (checked 2026-12-11):** all money Decimal ✅ · two orgs isolated by tests on real Postgres with RLS ✅ · audit log live ✅ (dev; production after Supabase setup) · permissions enforced server-side ✅ · docs + ADRs 0001–0003 ✅. **Still open before Phase 2:** P1-T7 slice (needs your OK: auth change), Supabase production setup (yours).
@@ -88,6 +88,15 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-11: P1-T7b Team management
+**What you get:** you can add your staff and your CA yourself, and everyone can change their password.
+- **Settings → Team** (Owner only): add a person with name, email, role and a temporary password; change anyone's role; remove access. Changes apply within 5 minutes.
+- Safety rules: the company always keeps at least one Owner; you can't remove yourself; two Owners can't demote each other at the same moment. Every change is in the Audit Log ("Team member").
+- Someone who already has an account (e.g. a CA serving several firms) keeps their own password when you add them.
+- **Settings → Change password** for everyone. The sidebar's Settings link used to lead nowhere; now it opens these.
+- No email service: you send the temporary password yourself (as agreed).
+- Tests: 4 unit + 10 against a real database (incl. other company's people can't be touched, simultaneous demotion). Checked per role on a production build.
 
 ### 2026-12-11: P1-T7a Sign-in hardening
 **What you get:** removing someone or changing their role now works within 5 minutes, and password guessing is stopped.

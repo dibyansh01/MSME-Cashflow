@@ -22,6 +22,10 @@ Specifications for server actions, route handlers, and export APIs.
 | `createVendorInvoice` | `app/vendor-invoices/actions.ts` | `payable:create` |
 | `addVendorPayment` | `app/vendor-invoices/[id]/payment/actions.ts` | `payable:pay` |
 | `createExpense` | `app/expenses/actions.ts` | `expense:create` |
+| `addTeamMember` / `changeTeamRole` / `removeTeamMember` | `app/settings/team/actions.ts` | `team:manage` |
+| `changePassword` | `app/settings/password/actions.ts` | `account:password` |
+
+Team actions (P1-T7b) validate input with zod, lock the organization's `Membership` rows (`SELECT … FOR UPDATE`) and apply `lib/auth/team.ts` rules (at least one Owner; no self-removal; no duplicates) in one transaction with an `AuditLog` row (`entity = 'Membership'`). Errors come back as `{ error }` with a plain message. `changePassword` requires the current password.
 
 Every action above that creates an invoice, vendor bill, expense or payment writes `AuditLog` rows in the same transaction (`lib/audit.ts`); if the audit write fails, the change is rolled back. `addPayment` / `addVendorPayment` lock the bill (`SELECT … FOR UPDATE`) and validate the amount inside that transaction via `settlePayment` (`lib/domain/settlement.ts`); an amount above the outstanding balance returns `{ error }` and nothing is written. A static test (`tests/unit/audit-guard.test.ts`) fails if a money write in `app/` or `lib/` has no matching `writeAudit`.
 
@@ -29,6 +33,9 @@ Every action above that creates an invoice, vendor bill, expense or payment writ
 | Page | Permission |
 |---|---|
 | `/audit` | `audit:view` (Owner only) |
+| `/settings` | `account:password` (every role; shows Team to the Owner) |
+| `/settings/team` | `team:manage` (Owner only) |
+| `/settings/password` | `account:password` |
 
 ## Route Handlers
 

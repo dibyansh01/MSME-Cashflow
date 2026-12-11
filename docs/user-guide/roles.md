@@ -26,10 +26,13 @@ Every person in your company signs in with their own account and has one **role*
 | Download the collection list | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Download vendors / vendor bills / expenses | ✅ | ✅ | — | — | ✅ |
 | Audit log (who changed money records) / ऑडिट लॉग | ✅ | — | — | — | — |
+| Team: add people, change roles, remove / टीम | ✅ | — | — | — | — |
+| Change own password / अपना पासवर्ड बदलें | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ✅ = can see and change · 👁 = can only see · — = no access
 
 ## Good to know
+- **Adding people / व्यक्ति जोड़ना (Owner only):** **Settings → Team → Add a person**: name, email, role and a temporary password (8+ characters). Send them the email and password yourself (e.g. WhatsApp); they change it in **Settings → Change password**. If the email already has an account (e.g. your CA who works with other firms), they keep their own password; the confirmation message is the same either way. Changing your password does not yet sign out your other devices (coming later). The company always keeps at least one Owner, and you can't remove yourself. Every add, role change and removal appears in the Audit Log.
 - **Audit log / ऑडिट लॉग (Owner only).** Every new invoice, vendor bill, expense and payment is recorded with who did it and when (India time). Payments also record the bill's balance before and after. Nobody, including the Owner, can edit or delete these records. Open it from the sidebar: **System → Audit Log**.
 - **Home page depends on the role.** Owner, Accounts and Viewer open on the Dashboard; Sales and Collector open on Follow-ups.
 - **"You don't have access to this page"** means your role doesn't include that section. Ask your owner.

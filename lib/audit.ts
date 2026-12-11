@@ -12,6 +12,8 @@ export const AUDITED_ENTITIES = [
   "VendorInvoice",
   "VendorPayment",
   "Expense",
+  // Not money, but changes to who has access are audited too (P1-T7b).
+  "Membership",
 ] as const;
 export type AuditedEntity = (typeof AUDITED_ENTITIES)[number];
 

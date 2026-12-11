@@ -1,5 +1,7 @@
 # Changelog
 ## [Unreleased]
+### Added
+- **P1-T7b Team management:** Owners add people (name, email, role, temporary password), change roles and remove access at **Settings → Team**; everyone can change their own password at **Settings → Change password**. The company always keeps one Owner; changes are locked against races and recorded in the Audit Log. The **Settings** link in the sidebar (previously a dead link) now works. New permissions `team:manage` (Owner) and `account:password` (all roles).
 ### Security
 - **P1-T7a Sign-in hardening** (migration `20261211140000_login_rate_limit`): sessions last 7 days (was 30); a removed user loses access and a role change applies within 5 minutes (was: at next sign-in); 5 wrong passwords per email or 20 per IP in 15 minutes pause sign-in for 15 minutes. Failed attempts are stored as keyed hashes only. ADR 0011.
 ### Changed

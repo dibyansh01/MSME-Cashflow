@@ -36,3 +36,28 @@ export const findMembershipRole = cache(async (userId: string, organizationId: s
     select: { role: true },
   })
 );
+
+/** The signed-in user's own password hash (change-password form). */
+export async function findPasswordHash(userId: string): Promise<string | null> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { password: true } });
+  return user?.password ?? null;
+}
+
+export async function setPasswordHash(userId: string, passwordHash: string): Promise<void> {
+  await prisma.user.update({ where: { id: userId }, data: { password: passwordHash } });
+}
+
+/** People in an organization, for the Team page. Only members of `organizationId`. */
+export async function listTeam(organizationId: string) {
+  if (!organizationId) throw new Error("INVALID_TENANT_ID: organizationId is required");
+  return prisma.membership.findMany({
+    where: { organizationId },
+    orderBy: { createdAt: "asc" },
+    select: {
+      userId: true,
+      role: true,
+      createdAt: true,
+      user: { select: { name: true, email: true } },
+    },
+  });
+}
