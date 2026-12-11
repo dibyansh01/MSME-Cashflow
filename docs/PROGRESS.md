@@ -93,7 +93,9 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 **What you get:** every screen and every download agree on what is overdue, using the date in India.
 - Invoices, vendor bills, customers, vendors, payables queue, follow-ups and the Excel/PDF exports all use the same rule (`isOverdue` in `lib/domain/receivables/aging.ts`) with today's India date. Before, each screen had its own copy using the server's clock (UTC): from midnight to 5:30 am India time, yesterday's bills weren't overdue yet, and a follow-up dated today could be refused as "in the past".
 - Exports compared amounts as floating-point numbers for the overdue check; now exact.
-- Vendors list no longer reads a stored "OVERDUE" status (none is ever written; ADR 0003).
+- Vendors list no longer reads a stored "OVERDUE" status (the app never wrote it; the demo seed did, and now doesn't; ADR 0003).
+- **Fixed (found in cross-review):** the WhatsApp reminder text on the follow-ups page counted "days overdue" with the server clock; now the India date.
+- **Cross-review (Sonnet): no blockers.**
 - Guard test fails if anyone brings back the old server-time pattern. 349 unit tests.
 - Left for part 2 (needs your OK, database migration): turn `status` into a fixed list without `OVERDUE`.
 

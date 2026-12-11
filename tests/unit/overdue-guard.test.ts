@@ -16,6 +16,11 @@ const FORBIDDEN: [RegExp, string][] = [
   [/today\.setHours\(0,\s*0,\s*0,\s*0\)/, "server-local midnight as 'today' (use todayIST())"],
   [/new Date\([^)]*dueDate\)\s*[<>]/, "overdue by Date comparison (use isOverdue/daysOverdue)"],
   [/new Date\(\)\s*>\s*\w+\.dueDate/, "overdue by server time (use isOverdue/daysOverdue)"],
+  [/\bdueDate\s*[<>]=?\s*\w*today\b/i, "overdue by Date comparison (use isOverdue/daysOverdue)"],
+  [
+    /new Date\(\)\.getTime\(\)\s*-\s*new Date\([^)]*(?:dueDate|DueDate)/,
+    "days overdue from server time (use daysOverdue)",
+  ],
 ];
 
 describe("overdue rule guard (ADR 0003)", () => {

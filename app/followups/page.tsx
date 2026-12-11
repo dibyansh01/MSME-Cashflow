@@ -22,6 +22,7 @@ import { ExportButton } from '@/app/components/ui/ExportButton'
 import { FilterPopover } from '@/app/components/ui/FilterPopover'
 import { ActiveFilters } from '@/app/components/ui/ActiveFilters'
 import { formatINR } from '@/lib/money'
+import { isOverdue as isBillOverdue, daysOverdue as daysPastDue } from '@/lib/domain/receivables/aging'
 
 /**
  * Follow-ups Queue Page ("Collections").
@@ -201,7 +202,7 @@ export default async function FollowupsQueuePage({
           <tbody className="divide-y divide-border">
             {followUps.map((fu: FollowUpWithInvoice) => {
               const inv = fu.invoice
-              const overdue = inv.dueDate < today
+              const overdue = isBillOverdue({ outstanding: inv.outstandingAmount, dueDate: inv.dueDate }, today)
 
               // Display Logic: 
               // If status is SCHEDULED, this row IS the next follow up.
@@ -284,10 +285,7 @@ export default async function FollowupsQueuePage({
                   </td>
                   <td className="p-3">
                     {(() => {
-                      const daysOverdue = Math.floor(
-                        (new Date().getTime() - new Date(inv.dueDate).getTime()) /
-                        (1000 * 60 * 60 * 24)
-                      )
+                      const daysOverdue = daysPastDue(inv.dueDate, today)
 
                       const message = getReminderMessage({
                         customerName: inv.customer.name,

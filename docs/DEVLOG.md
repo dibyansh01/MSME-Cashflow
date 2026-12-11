@@ -3,8 +3,9 @@
 
 ## 2026-12-11 — P2-T3 part 1: one overdue rule
 - Branch: `feat/P2-T3-overdue-rule`. No schema change (the enum migration is part 2, gated).
-- Replaced 9 server-time copies (`today.setHours(0,0,0,0)`, `new Date(dueDate) < today`, `Number(outstanding) > 0`) in 8 files with `todayIST()` + `isOverdue` (imported as `isBillOverdue` where pages had a local `isOverdue`). Prisma filters use `dueDate < todayIST()`; works because due dates are stored at 00:00 UTC.
+- Replaced the server-time copies (`today.setHours(0,0,0,0)`, `new Date(dueDate) < today`, `Number(outstanding) > 0`) at 10+ call sites in 9 files with `todayIST()` + `isOverdue` (imported as `isBillOverdue` where pages had a local `isOverdue`). Prisma filters use `dueDate < todayIST()`; works because due dates are stored at 00:00 UTC.
 - The guard test first found 4 more files than the BACKLOG listed (follow-ups, follow-up action, payables queue, vendors).
+- Cross-review (Sonnet): no blockers. Fixed: follow-ups page `inv.dueDate < today` and server-time "days overdue" in the WhatsApp reminder text → domain functions; guard widened (`dueDate < today`, `new Date().getTime() - …dueDate`); seed no longer stores `OVERDUE`. BACKLOG: other server-local-midnight uses that aren't overdue checks.
 
 ## 2026-12-11 — P2-T1: Domain layer, part 1
 - Branch: `feat/P2-T1-domain-layer`. Not gated (refactor); started while P1-T7 waits for the owner's OK (auth change).
