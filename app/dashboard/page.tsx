@@ -258,7 +258,10 @@ export default async function DashboardPage({
                         </td>
                         <td className="px-4 py-3">₹{c.totalOutstanding.toLocaleString()}</td>
                         <td className="px-4 py-3">{c.oldestDueDays} days</td>
-                        <td className="px-4 py-3 text-center">{c.brokenPromises}</td>
+                        <td className="px-4 py-3 text-center" title="Broken of the promises decided in the last 6 months">
+                          {c.brokenPromises}
+                          {c.keptPromises > 0 && <span className="text-gray-500"> of {c.brokenPromises + c.keptPromises}</span>}
+                        </td>
                         <td className="px-4 py-3">
                           <Badge variant="danger">HIGH</Badge>
                         </td>

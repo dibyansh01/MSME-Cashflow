@@ -1,6 +1,12 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-11 — P2-T5b: risk from promises
+- The rule is "≥ 2 broken and ≥ 50% of decided". The minimum of 2 keeps one bad week from flagging a new customer. The share keeps a customer who mostly keeps their word from being flagged. It is compared in integers (2 × broken ≥ decided), so there's no rounding at the edge.
+- OPEN promises are neither broken nor kept.
+- Legacy PROMISED follow-ups still count, so existing data doesn't drop out. Follow-ups with a logged promise are skipped via `_count.promises`.
+- The risk service reuses `listPromises` with 180 days, so the dashboard and `/promises` can't disagree.
+
 ## 2026-12-11 — P2-T5a: promises [HUMAN GATE: migration]
 - `PaymentPromise`, not `Promise`: Prisma would generate a type that shadows JavaScript's `Promise`.
 - Kept/broken/open is computed, like overdue (ADR 0003). Receipts in the promise's window count, filling promises in due-date order so one receipt is never counted twice. Older promises from outside the 90-day list window are evaluated too, so they consume their receipts first.

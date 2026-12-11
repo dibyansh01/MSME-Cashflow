@@ -9,6 +9,7 @@ import { logPromise } from "@/app/promises/actions";
 import { createFollowUpAction } from "@/app/invoices/[id]/followup/actions";
 import { recordReceipt } from "@/app/receipts/actions";
 import { listPromises } from "@/lib/services/promiseService";
+import { getCustomerRiskSummary } from "@/lib/services/customerRiskService";
 import { getTenantClient } from "@/lib/db/tenant";
 import { addDays, todayIST } from "@/lib/utils/date";
 
@@ -226,5 +227,63 @@ describe("follow-up marked 'Promised to pay'", () => {
         .success
     ).toBe(true);
     expect(await countFor("PaymentPromise", c)).toBe(0);
+  });
+});
+
+describe("customer risk from promises (P2-T5b)", () => {
+  async function followUp(invoiceId: string, nextOn: string): Promise<string> {
+    const id = `it-prom-fu-${randomUUID()}`;
+    await owner.query(
+      `INSERT INTO "FollowUp" (id, "organizationId", "invoiceId", method, status, "nextFollowUpOn")
+       VALUES ($1, $2, $3, 'CALL', 'PROMISED', $4)`,
+      [id, org, invoiceId, nextOn]
+    );
+    return id;
+  }
+  async function loggedPromise(
+    customerId: string,
+    made: string,
+    due: string,
+    followUpId: string | null
+  ) {
+    await owner.query(
+      `INSERT INTO "PaymentPromise" (id, "organizationId", "customerId", "followUpId", amount, "madeOn", "promisedFor", "createdById")
+       VALUES ($1, $2, $3, $4, 1000, $5, $6, $7)`,
+      [`it-prom-p-${randomUUID()}`, org, customerId, followUpId, made, due, me]
+    );
+  }
+  const riskOf = async (customerId: string) =>
+    (await getCustomerRiskSummary(org)).find((r) => r.customerId === customerId)!;
+
+  it("two broken logged promises → HIGH; a follow-up with a logged promise isn't counted twice", async () => {
+    const c = await newCustomer();
+    const inv = await newInvoice(c); // 60 days overdue: MEDIUM on its own
+    const fu = await followUp(inv, day(-5));
+    await loggedPromise(c, day(-8), day(-5), fu);
+    expect(await riskOf(c)).toMatchObject({ brokenPromises: 1, keptPromises: 0, risk: "MEDIUM" });
+    await loggedPromise(c, day(-4), day(-2), null);
+    expect(await riskOf(c)).toMatchObject({ brokenPromises: 2, brokenPercent: 100, risk: "HIGH" });
+  });
+
+  it("legacy follow-up promises still count; kept promises lower the share", async () => {
+    const c = await newCustomer();
+    const inv = await newInvoice(c);
+    await followUp(inv, day(-20));
+    await followUp(inv, day(-15));
+    expect(await riskOf(c)).toMatchObject({ brokenPromises: 2, risk: "HIGH" });
+    for (const n of [-30, -25, -12]) {
+      await loggedPromise(c, day(n - 2), day(n), null);
+      await owner.query(
+        `INSERT INTO "Receipt" (id, "organizationId", "customerId", amount, "receivedOn", method)
+         VALUES ($1, $2, $3, 1000, $4, 'BANK')`,
+        [`it-prom-r-${randomUUID()}`, org, c, day(n)]
+      );
+    }
+    expect(await riskOf(c)).toMatchObject({
+      brokenPromises: 2,
+      keptPromises: 3,
+      brokenPercent: 40,
+      risk: "MEDIUM",
+    });
   });
 });

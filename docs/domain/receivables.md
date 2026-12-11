@@ -21,14 +21,32 @@ Due today is **not** overdue. At 00:01 IST on 7 Dec a bill due 6 Dec is 1 day ov
 
 **Example** (today 07 Dec 2026): ₹1,85,000.00 due 12 Oct → 56 days → `31-60`. ₹64,500.00 due 19 Nov → 18 days → `0-30`. ₹92,250.50 due 15 Dec → −8 → `CURRENT` (not in the chart). Bucket totals are summed as `Decimal` and converted for the chart only at the end.
 
-## Customer risk (v0)
-- **HIGH:** oldest open invoice more than 60 days overdue, or at least 2 broken promises
-- **MEDIUM:** anything overdue
-- **LOW:** nothing overdue
+## Customer risk (v1, P2-T5b)
+- **HIGH:** the oldest open invoice is more than 60 days overdue, **or** the customer owes money, has broken at least 2 promises, and broke at least half of the promises already decided.
+- **MEDIUM:** anything overdue.
+- **LOW:** nothing overdue.
 
-A broken promise is a follow-up with status `PROMISED` whose date is **before today** (India date) while the invoice still has money owed. A promise dated today is not broken yet (before P2-T1 it counted as broken from 05:30 IST on the day itself). Paid invoices are ignored.
+Which promises count:
+- **Logged promises (P2-T5a) due in the last 180 days, or later.**
+  - **BROKEN** counts as broken. **KEPT** counts as kept. **OPEN** isn't decided yet and counts as neither.
+- **Legacy promises:** follow-ups marked `PROMISED` before P2-T5a.
+  - They have no logged promise. One counts as broken when its date is **before today** (India date) and the invoice still has money owed. A date of today is not broken yet.
+  - A follow-up that has a logged promise is judged by the promise only, so nothing is counted twice.
 
-**Example:** invoices due 07 Oct (₹1, 61 days) → HIGH; due 08 Oct (60 days) → MEDIUM. Thresholds are fixed for now (BACKLOG: make them org settings). Replaced by customer-level promises (P2-T5) and behaviour metrics (P4-T2).
+```
+broken share = broken ÷ (broken + kept)        shown as "2 of 5" on the dashboard
+HIGH by promises ⇔ owes > 0  and  broken ≥ 2  and  2 × broken ≥ broken + kept
+```
+
+**Example** (no invoice more than 60 days overdue):
+- 2 broken and 2 kept → 50% → **HIGH**.
+- 2 broken and 3 kept → 40% → not HIGH from promises: MEDIUM if anything is overdue, otherwise LOW.
+- 1 broken and 0 kept → 100%, but only one broken → not HIGH.
+- 3 broken but owes nothing → LOW.
+
+Overdue examples: invoices due 07 Oct (₹1, 61 days) → HIGH; due 08 Oct (60 days) → MEDIUM.
+
+Thresholds (60 days, 2 broken, 50%, 180 days) are fixed for now (BACKLOG: make them org settings). Behaviour metrics (P4-T2) will replace this rule.
 
 ## Invoice balance from the ledger (P2-T2a, ADR 0012)
 Code: `lib/domain/receivables/ledger.ts` (`invoiceBalance`, `applyAllocation`); writes: `lib/services/receiptService.ts`.
@@ -101,4 +119,4 @@ A promise needs: amount > 0 (≤ 2 decimals), made today or earlier, promised da
 2. The 9 Dec promise gets the remaining ₹10,000. On 10 Dec it is **BROKEN** (₹10,000 of ₹30,000 received in time). Until 9 Dec it shows **OPEN**.
 3. A payment on 10 Dec would not change step 2: late money doesn't count.
 
-*Not yet:* customer risk still counts broken promises from follow-ups (`risk.ts`); switching it to these promises and a broken-promise ratio is P2-T5b.
+Customer risk uses these outcomes (see *Customer risk* above, P2-T5b).

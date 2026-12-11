@@ -1,5 +1,12 @@
 # Changelog
 ## [Unreleased]
+### Changed
+- **P2-T5b: customer risk uses logged promises.**
+  - A customer is High risk from promises when they owe money, broke 2 or more promises, and broke at least half of the promises decided in the last 6 months.
+  - The dashboard shows broken promises as "2 of 5".
+  - Follow-ups marked Promised before promises existed still count.
+  - A follow-up with a logged promise is counted once.
+
 ### Added
 - **P2-T5a Promises to pay** (migration `20261211230000_payment_promises`): log a customer's promise (amount, date, optional invoice, who follows up) from a follow-up marked "Promised to Pay" or from the new **Promises** page. Each promise shows as Open, Kept or Broken, worked out from receipts (never typed in), with how much came in time. Audited.
 - **P2-T4a Customer and vendor details** (migration `20261211210000_party_fields`): customers get GSTIN, credit limit and segment; vendors get GSTIN, Udyam number, MSME category, written-agreement flag and agreed payment days. GSTIN is checked for format and check character. New **Edit** pages for customers and vendors (previously they couldn't be changed). Adds and edits are recorded in the Audit Log. No legal deadline is computed from the vendor fields yet.
