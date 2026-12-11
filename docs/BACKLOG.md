@@ -21,3 +21,4 @@
 - [low] Bills whose opening paid amount was overwritten by a payment before P1-T6 have wrong `paidAmount`; check pilot/production data once (`paidAmount` ≠ Σ payments and no opening amount expected) — found during P1-T6 cross-review
 - [medium] Overdue is decided with server time (`new Date()`), not the India date, in 5 places (dashboard fixed in P2-T1; list pages and export remain); between 00:00 and 05:30 IST bills turn overdue late. Fix with ADR 0003 in P2-T3 (`todayIST()` exists now) — found during Phase 1 exit check
 - [low] Customer risk thresholds (60 days, 2 broken promises) are hard-coded in `lib/domain/receivables/risk.ts`; make them org settings — plan Part A note, found during P2-T1
+- [low] `app/invoices/actions.ts` computes the due date with `setDate()` (server-local); use `addDays` from `lib/utils/date.ts`. Seed due dates carry a time of day (demo data can show one day less overdue in the evening) — found during P2-T1 cross-review

@@ -88,4 +88,13 @@ describe("assessCustomerRisk", () => {
     expect(r.brokenPromises).toBe(2);
     expect(r.risk).toBe("HIGH");
   });
+
+  it("a promise dated today is not broken yet; dated yesterday is", () => {
+    const todayPromise = { status: "PROMISED", nextFollowUpOn: day("2026-12-07") };
+    const yesterday = { status: "PROMISED", nextFollowUpOn: day("2026-12-06") };
+    expect(assessCustomerRisk([inv("2026-12-10", "1", [todayPromise])], today).brokenPromises).toBe(
+      0
+    );
+    expect(assessCustomerRisk([inv("2026-12-10", "1", [yesterday])], today).brokenPromises).toBe(1);
+  });
 });

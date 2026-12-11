@@ -26,6 +26,6 @@ Due today is **not** overdue. At 00:01 IST on 7 Dec a bill due 6 Dec is 1 day ov
 - **MEDIUM:** anything overdue
 - **LOW:** nothing overdue
 
-A broken promise is a follow-up with status `PROMISED` whose date has passed while the invoice still has money owed. Paid invoices are ignored.
+A broken promise is a follow-up with status `PROMISED` whose date is **before today** (India date) while the invoice still has money owed. A promise dated today is not broken yet (before P2-T1 it counted as broken from 05:30 IST on the day itself). Paid invoices are ignored.
 
 **Example:** invoices due 07 Oct (₹1, 61 days) → HIGH; due 08 Oct (60 days) → MEDIUM. Thresholds are fixed for now (BACKLOG: make them org settings). Replaced by customer-level promises (P2-T5) and behaviour metrics (P4-T2).

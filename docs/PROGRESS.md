@@ -97,6 +97,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - Guard: the linter refuses database or framework code inside `lib/domain/`.
 - Still to do in P2-T1 part 2: payables and cash-flow formulas from the dashboard and GST services (many will change in P2-T6 anyway). Invoice/vendor/customer list pages still have their own overdue check (P2-T3 replaces them).
 - Docs: `docs/domain/receivables.md` (worked examples), README.
+- **Cross-review (Sonnet): no blockers.** Documented one more small change: a payment promise dated today is no longer counted as broken until the day has passed.
 
 ### 2026-12-11: Phase 1 exit check (docs only)
 - New ADR 0003 "Overdue is computed, never stored" (planned in Part B2, required by the Phase 1 exit criteria). Found the overdue rule copied in 5 places using server time instead of India time; fix scheduled in P2-T3.

@@ -8,6 +8,7 @@
 - ESLint: `lib/domain/**` may not import `@prisma/*`, `@/lib/db/*`, `next*`, `react` (verified with a probe file).
 - Kept the dashboard JSON contract (numbers) unchanged; conversion happens only at the edge.
 - Deferred to part 2: payables/cashflow/GST service formulas; configurable risk thresholds (BACKLOG).
+- Cross-review (Sonnet): no blockers. Documented + tested the broken-promise boundary change (promise dated today not broken yet); noted vendor "due today" fix; BACKLOG: `setDate` in invoice action, seed times. List-page/export overdue copies stay for P2-T3 (already in BACKLOG).
 
 ## 2026-12-11 — PX-T1: Pilot script
 - Branch: `feat/PX-T1-pilot-script`. Throwaway tool in `tools/pilot/`, no DB, per PLAYBOOK §6b; brought forward by plan revision F.

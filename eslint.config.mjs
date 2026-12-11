@@ -58,6 +58,8 @@ const eslintConfig = defineConfig([
   ]),
   {
     // Business rules are pure (AGENTS.md rule 7): no database, Prisma or framework imports.
+    // (lib/money wraps Prisma.Decimal; importing lib/money is allowed.) This block replaces the
+    // raw-prisma rule above for lib/domain; `@/lib/db/*` covers it.
     files: ["lib/domain/**/*.ts"],
     rules: {
       "no-restricted-imports": [
