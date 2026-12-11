@@ -40,6 +40,8 @@ const MATRIX: Record<Permission, [boolean, boolean, boolean, boolean, boolean]> 
   "export:expenses": [true, true, false, false, true],
   "export:vendor-invoices": [true, true, false, false, true],
   "audit:view": [true, false, false, false, false],
+  "team:manage": [true, false, false, false, false],
+  "account:password": [true, true, true, true, true],
 };
 
 const ORDER: Role[] = ["OWNER", "ACCOUNTS", "SALES", "COLLECTOR", "VIEWER"];
@@ -65,8 +67,10 @@ describe("permission matrix (P1-T5)", () => {
     expect(can("SALES", "export:vendor-invoices")).toBe(false);
   });
 
-  it("VIEWER cannot change anything", () => {
-    const writes = PERMISSIONS.filter((p) => !p.endsWith(":view") && !p.startsWith("export:"));
+  it("VIEWER cannot change any business data (only their own password)", () => {
+    const writes = PERMISSIONS.filter(
+      (p) => !p.endsWith(":view") && !p.startsWith("export:") && p !== "account:password"
+    );
     for (const p of writes) expect(can("VIEWER", p)).toBe(false);
   });
 

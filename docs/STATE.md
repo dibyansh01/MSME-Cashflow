@@ -1,7 +1,7 @@
 # STATE.md — shared memory between conversations
 *Updated by `/end-of-day`. Read at the start of every conversation.*
 
-- **Current phase / task:** Phase 1 / P1-T7b (Owner manages users)
+- **Current phase / task:** Phase 1 exit → Phase 2 migrations (P2-T3 part 2 next)
 - **Done:** Phase 0 complete (P0-T1..P0-T5); P1-T1 canonical money helpers & ADR 0002 (merged); P1-T2 Decimal migration (merged into dev); P1-T3 Tenancy foundation & ADR 0001 (merged 2026-10-22); P1-T4 Tenant data access & cross-tenant tests (merged 2026-10-25); P1-T4b Tenancy hardening (merged into dev 2026-12-10); P1-T5 Permissions (merged into dev 2026-12-10); P1-T6 Audit log (merged into dev 2026-12-11); PX-T1 pilot script (merged into dev 2026-12-11); P2-T1 domain layer, P2-T3 part 1 (2026-12-11)
 - **In progress (branch):** —
 - **Blocked / waiting on me:** Supabase production setup for P1-T4b (runbook) before next production deploy; switch local `.env` to two URLs; collect 5 real Tally/Busy exports (then run `npm run pilot:plan`, see tools/pilot/README.md); CA review of compliance-rules.md; book customer conversations (H1)

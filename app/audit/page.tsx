@@ -13,6 +13,7 @@ const ENTITY_LABELS: Record<AuditedEntity, string> = {
   VendorInvoice: 'Vendor bill',
   VendorPayment: 'Vendor payment',
   Expense: 'Expense',
+  Membership: 'Team member',
 }
 
 const ACTION_LABELS = { CREATE: 'Added', UPDATE: 'Changed', DELETE: 'Deleted' } as const
@@ -36,6 +37,7 @@ const MONEY_FIELDS = new Set([
 ])
 
 const FIELD_LABELS: Record<string, string> = {
+  role: 'Role',
   invoiceNo: 'Invoice no.',
   invoiceAmount: 'Amount',
   gstAmount: 'GST',

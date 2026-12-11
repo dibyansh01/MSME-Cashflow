@@ -25,3 +25,5 @@
 - [low] Server-local "today" outside overdue checks: `dashboardService.ts` `todayStart` (actuals vs projections split), `app/vendor-invoices/page.tsx` date presets, `getNextNDays` (follow-ups 7-day window), `toLocaleDateString()` on server-rendered dates, `FollowupForm.getSuggestedNextDate` (IST browser → one day early). Move to `lib/utils/date.ts` IST helpers — found during P2-T3 cross-review
 - [medium] Sign-in says "user not found" vs "incorrect password" separately, which tells an attacker which emails have accounts. Use one message for both (product wording decision) — found during P1-T7a
 - [low] Rotating `NEXTAUTH_SECRET` resets login-failure counts (hashes change) and signs everyone out; note in runbook when rotation is planned — found during P1-T7a
+- [medium] No forced password change after the Owner sets a temporary password (needs a `mustChangePassword` column — migration). Until then the Owner asks the person to change it — found during P1-T7b
+- [low] Sign-in looks up the email exactly as typed (case-sensitive), while Team checks duplicates case-insensitively; make sign-in case-insensitive (or store emails lowercased) — found during P1-T7b
