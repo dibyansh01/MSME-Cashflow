@@ -30,7 +30,7 @@ Which promises count:
 - **Logged promises (P2-T5a) due in the last 180 days, or later.**
   - **BROKEN** counts as broken. **KEPT** counts as kept. **OPEN** isn't decided yet and counts as neither.
 - **Legacy promises:** follow-ups marked `PROMISED` before P2-T5a.
-  - They have no logged promise. One counts as broken when its date is **before today** (India date) and the invoice still has money owed. A date of today is not broken yet.
+  - They have no logged promise. One counts as broken when its date is **before today** (India date) but within the last 180 days, and the invoice still has money owed. A date of today is not broken yet.
   - A follow-up that has a logged promise is judged by the promise only, so nothing is counted twice.
 
 ```

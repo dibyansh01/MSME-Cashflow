@@ -97,7 +97,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - Old follow-ups marked Promised still count, and nothing is counted twice.
 - **No database change.**
 - **Tests:**
-  - 3 new unit tests covering the share, the 50% edge, owing nothing, and no double counting.
+  - 4 new unit tests covering the share, the 50% edge, owing nothing, no double counting, and the 180-day window.
   - 2 new tests against a real database.
 
 ### 2026-12-11: P2-T5a Promises to pay

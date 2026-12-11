@@ -121,6 +121,14 @@ describe("assessCustomerRisk", () => {
     expect(onlyOpen).toMatchObject({ brokenPromises: 0, keptPromises: 0, brokenPercent: null });
   });
 
+  it("legacy follow-up promises older than 180 days drop out, like logged ones", () => {
+    const at180 = { status: "PROMISED", nextFollowUpOn: day("2026-06-10") }; // 180 days before 07 Dec
+    const at181 = { status: "PROMISED", nextFollowUpOn: day("2026-06-09") };
+    expect(assessCustomerRisk([inv("2026-12-06", "1", [at180, at181])], today).brokenPromises).toBe(
+      1
+    );
+  });
+
   it("broken promises don't make a customer who owes nothing HIGH", () => {
     const r = assessCustomerRisk([inv("2026-11-01", "0")], today, ["BROKEN", "BROKEN", "BROKEN"]);
     expect(r).toMatchObject({ brokenPromises: 3, risk: "LOW" });

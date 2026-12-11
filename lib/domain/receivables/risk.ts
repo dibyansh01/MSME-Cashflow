@@ -10,7 +10,7 @@
  * Logged promises: the caller passes those due in the last PROMISE_LOOKBACK_DAYS (and later),
  * already evaluated by lib/domain/receivables/promises.ts. OPEN ones don't count either way.
  * Legacy broken follow-up = a PROMISED follow-up with no logged promise (made before P2-T5a),
- * whose date has passed while the invoice is unpaid.
+ * whose date has passed (within PROMISE_LOOKBACK_DAYS) while the invoice is unpaid.
  * Superseded by behaviour metrics (P4-T2).
  */
 import { add, isPositive, zero, type Decimal } from "@/lib/money";
@@ -56,7 +56,8 @@ export function assessCustomerRisk(
         fu.status === "PROMISED" &&
         !fu.hasLoggedPromise &&
         fu.nextFollowUpOn &&
-        daysOverdue(fu.nextFollowUpOn, today) > 0
+        daysOverdue(fu.nextFollowUpOn, today) > 0 &&
+        daysOverdue(fu.nextFollowUpOn, today) <= PROMISE_LOOKBACK_DAYS
       ) {
         brokenPromises++;
       }
