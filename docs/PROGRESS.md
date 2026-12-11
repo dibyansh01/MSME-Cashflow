@@ -26,7 +26,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 **Phase 1 exit criteria (checked 2026-12-11):** all money Decimal ✅ · two orgs isolated by tests on real Postgres with RLS ✅ · audit log live ✅ (dev; production after Supabase setup) · permissions enforced server-side ✅ · docs + ADRs 0001–0003 ✅. **Still open before Phase 2:** P1-T7 slice (needs your OK: auth change), Supabase production setup (yours).
 
 ## Phase 2 — Domain correctness (weeks 6–8)
-- [~] P2-T1 Domain layer extraction (`lib/domain/*`) — part 1 done 2026-12-11 (gst, receivables aging/risk, lint guard); part 2: payables, cashflow, dashboard/GST service formulas
+- [x] P2-T1 Domain layer extraction (`lib/domain/*`) (2026-12-11: gst, receivables, cashflow period, dashboard GST figures, lint guard; `gstAnalyticsService` rate-mix/trend left for P2-T6, which removes/reworks it)
 - [ ] P2-T2 Ledger upgrade: receipts, allocations, adjustments, credit notes **[HUMAN GATE]**
 - [~] P2-T3 Computed status (remove stored OVERDUE) — part 1 done 2026-12-11 (one overdue rule, India date, everywhere); part 2: status enum migration **[needs OK]**
 - [ ] P2-T4 Party fields: GSTIN, credit limit, Udyam/MSE data, COLLECTOR row scoping
@@ -88,6 +88,13 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-11: P2-T1 part 2 — dashboard GST and cash-flow formulas
+**What you get:** no visible change (checked: 120 figures on the dashboard and cash-flow pages identical before and after); the formulas now have proper tests.
+- Dashboard GST figures (collected, claimable, net payable, "cash blocked", "credit pending") and the actuals-vs-projection split moved to `lib/domain/gst/kpis.ts` and `lib/domain/cashflow/period.ts`.
+- **Test gap closed:** the old GST KPI test checked its own copy of the formula, not the app's code. It now tests the real code.
+- Formulas written down with examples: `docs/domain/dashboard-metrics.md`.
+- **Cross-review (Sonnet): no blockers** (each formula checked as identical).
 
 ### 2026-12-11: P2-T3 part 1 — one "overdue" rule, India date, everywhere
 **What you get:** every screen and every download agree on what is overdue, using the date in India.

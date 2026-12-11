@@ -2,13 +2,13 @@ import { getTenantClient } from '@/lib/db/tenant';
 import { getNextNDays, todayIST } from '@/lib/utils/date';
 import { getCustomerRiskSummary } from '@/lib/services/customerRiskService';
 import { daysOverdue, agingBucket } from '@/lib/domain/receivables/aging';
+import { gstInUnpaidSales, gstOnUnpaidEligiblePurchases, summarizeGst } from '@/lib/domain/gst/kpis';
+import { splitAtToday } from '@/lib/domain/cashflow/period';
 import {
     d,
     zero,
     add,
     sub,
-    mul,
-    div,
     gt,
     roundHalfUp2,
     type Decimal,
@@ -174,9 +174,11 @@ export async function getDashboardData(range?: DateRange, orgId?: string) {
     let futureInflows = zero();
     let futureOutflows = zero();
 
+    const { past, future } = splitAtToday({ from: fromStartOfDay, to: toEndOfDay }, todayStart);
+
     // --- PAST: ACTUALS ---
-    if (fromStartOfDay < todayStart) {
-        const pastEnd = toEndOfDay < todayStart ? toEndOfDay : new Date(todayStart.getTime() - 1);
+    if (past) {
+        const pastEnd = past.to;
 
         const collections = await db.paymentEntry.aggregate({
             _sum: { amount: true },
@@ -214,8 +216,8 @@ export async function getDashboardData(range?: DateRange, orgId?: string) {
     }
 
     // --- FUTURE: PROJECTIONS ---
-    if (toEndOfDay >= todayStart) {
-        const futureStart = fromStartOfDay > todayStart ? fromStartOfDay : todayStart;
+    if (future) {
+        const futureStart = future.from;
 
         const expectedIn = await db.invoice.aggregate({
             _sum: { outstandingAmount: true },
@@ -325,50 +327,17 @@ export async function getDashboardData(range?: DateRange, orgId?: string) {
         }
     });
 
-    let gstPaidClaimable = zero();
-    let gstPaidNonClaimable = zero();
-
-    for (const inv of vendorInvoicesGst) {
-        const amt = inv.gstAmount ? d(inv.gstAmount) : zero();
-        if (inv.isGstEligible) {
-            gstPaidClaimable = add(gstPaidClaimable, amt);
-        } else {
-            gstPaidNonClaimable = add(gstPaidNonClaimable, amt);
-        }
-    }
-
-    for (const exp of expensesGst) {
-        const amt = exp.gstAmount ? d(exp.gstAmount) : zero();
-        if (exp.isGstEligible) {
-            gstPaidClaimable = add(gstPaidClaimable, amt);
-        } else {
-            gstPaidNonClaimable = add(gstPaidNonClaimable, amt);
-        }
-    }
-
-    const netGstPayable = sub(gstCollected, gstPaidClaimable);
+    const { gstPaidClaimable, gstPaidNonClaimable, netGstPayable } = summarizeGst({
+        salesGst: [gstCollected],
+        purchases: [...vendorInvoicesGst, ...expensesGst],
+    });
 
     // ============================================
-    // 7. GST CASHFLOW INSIGHTS
+    // 7. GST CASHFLOW INSIGHTS (formulas in lib/domain/gst/kpis.ts)
     // ============================================
 
-    let gstCashBlocked = zero();
-    for (const inv of invoices) {
-        if (inv.gstAmount && gt(inv.gstAmount, 0) && gt(inv.outstandingAmount, 0)) {
-            const totalInvAmount = add(inv.invoiceAmount, inv.gstAmount);
-            if (gt(totalInvAmount, 0)) {
-                const gstRatio = div(inv.gstAmount, totalInvAmount);
-                gstCashBlocked = add(gstCashBlocked, mul(gstRatio, inv.outstandingAmount));
-            }
-        }
-    }
-
-    let gstCreditPending = zero();
-    for (const vinv of vendorInvoices) {
-        if (gt(vinv.outstandingAmount, 0) && vinv.isGstEligible && vinv.gstAmount && gt(vinv.gstAmount, 0)) {
-            gstCreditPending = add(gstCreditPending, vinv.gstAmount);
-        }
-    }
+    const gstCashBlocked = gstInUnpaidSales(invoices);
+    const gstCreditPending = gstOnUnpaidEligiblePurchases(vendorInvoices);
 
     return {
         snapshot: {
