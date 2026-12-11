@@ -63,13 +63,13 @@ afterAll(async () => {
 
 describe("login rate limit (real DB, app role)", () => {
   it("5 wrong passwords lock the account for 15 minutes, even with the right password", async () => {
-    for (let i = 0; i < 5; i++) expect(await reason(signIn("wrong"))).toBe("INVALID_PASSWORD");
+    for (let i = 0; i < 5; i++) expect(await reason(signIn("wrong"))).toBe("INVALID_CREDENTIALS");
     expect(await reason(signIn(PASSWORD))).toBe("TOO_MANY_ATTEMPTS");
   });
 
   it("10 parallel wrong guesses: at most 5 reach the password check (no check-then-act race)", async () => {
     const results = await Promise.all(Array.from({ length: 10 }, () => reason(signIn("wrong"))));
-    expect(results.filter((r) => r === "INVALID_PASSWORD").length).toBeLessThanOrEqual(5);
+    expect(results.filter((r) => r === "INVALID_CREDENTIALS").length).toBeLessThanOrEqual(5);
     expect(results.filter((r) => r === "TOO_MANY_ATTEMPTS").length).toBeGreaterThanOrEqual(5);
     expect(await reason(signIn(PASSWORD))).toBe("TOO_MANY_ATTEMPTS");
   });
@@ -103,7 +103,7 @@ describe("login rate limit (real DB, app role)", () => {
   it("20 failures from one IP block every email from that IP (unknown emails count too)", async () => {
     for (let i = 0; i < 20; i++) {
       expect(await reason(signIn("x", "198.51.100.1", `nobody-${i}@example.test`))).toBe(
-        "USER_NOT_FOUND"
+        "INVALID_CREDENTIALS" // same code as a wrong password (P1-T7c)
       );
     }
     expect(await reason(signIn(PASSWORD, "198.51.100.1"))).toBe("TOO_MANY_ATTEMPTS");

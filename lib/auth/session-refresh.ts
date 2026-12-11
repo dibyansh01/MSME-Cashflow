@@ -10,6 +10,12 @@ import type { Role } from "@/lib/auth/permissions";
 
 export const SESSION_MAX_AGE_S = 7 * 24 * 60 * 60;
 export const ROLE_RECHECK_MS = 5 * 60 * 1000;
+/**
+ * Allowance for clock differences between servers (P1-T7c): the sign-in time and the password
+ * change time can come from different machines. A session that signed in less than this
+ * before the change is kept, so a quick sign-in with the new password is never ended.
+ */
+export const CLOCK_SKEW_MS = 5 * 1000;
 
 export type SessionState = {
   role: Role;
@@ -35,15 +41,15 @@ export function needsRecheck(state: SessionState, now: number): boolean {
 }
 
 /**
- * True if the password changed after this session signed in. A session with no sign-in
- * time (older than P1-T7c) counts as signed in before any change.
+ * True if the password changed after this session signed in (allowing CLOCK_SKEW_MS). A session
+ * with no sign-in time (older than P1-T7c) counts as signed in before any change.
  */
 export function signedInBeforePasswordChange(
   signedInAt: number | undefined,
   passwordChangedAt: Date | null
 ): boolean {
   if (!passwordChangedAt) return false;
-  return (signedInAt ?? 0) < passwordChangedAt.getTime();
+  return (signedInAt ?? 0) < passwordChangedAt.getTime() - CLOCK_SKEW_MS;
 }
 
 /** New session state after the re-check (null = removed from the organization). */

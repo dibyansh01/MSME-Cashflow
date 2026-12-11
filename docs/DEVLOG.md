@@ -5,6 +5,10 @@
 - Owner decisions: force a password change at first sign-in, end other sessions after a change, and show one sign-in error message. Sales keeps `receipt:record`.
 - Branch `feat/P1-T7c-password-reset`. Two `User` columns. `authorize()` refuses everything except `account:password` while `mustChangePassword` is set, and pages redirect to `/settings/password`. The 5-minute re-check (`applyAccount`) now also reads the flags and revokes sessions whose `signedInAt` is before `passwordChangedAt`. Tokens from before this change have no `signedInAt` and count as older.
 - The device that changes the password signs out on the client and signs in again. If that fails, the re-check revokes it anyway.
+- Cross-review (Sonnet), no blockers. Fixed:
+  - The error code in the redirect URL still told unknown email and wrong password apart. Now one code, `INVALID_CREDENTIALS`.
+  - An unknown email answered about 100 ms faster than a known one. It now does a bcrypt compare against a dummy hash; measured timings now match.
+  - Added a 5 s allowance for clock differences between servers in the revocation check.
 - Squatting is only reduced: whoever signs in first with the temporary password sets the real one. A real fix needs an emailed link. BACKLOG updated, and the user will be asked before adding an email service.
 
 ## 2026-12-11 — P2-T2a: receivables ledger [HUMAN GATE]

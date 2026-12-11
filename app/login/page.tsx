@@ -13,9 +13,9 @@ import {
 
 const ERROR_MESSAGE_MAP: Record<string, string> = {
   MISSING_CREDENTIALS: 'Please enter both email and password.',
-  // One message for both (P1-T7c), so the sign-in form can't be used to test which emails have accounts.
-  USER_NOT_FOUND: 'Email or password is incorrect.',
-  INVALID_PASSWORD: 'Email or password is incorrect.',
+  // The server sends one code for an unknown email and a wrong password (P1-T7c), so the
+  // sign-in form can't be used to test which emails have accounts.
+  INVALID_CREDENTIALS: 'Email or password is incorrect.',
   NO_MEMBERSHIP: "Your account isn't linked to a company yet. Ask your owner to invite you.",
   TOO_MANY_ATTEMPTS: 'Too many failed sign-in attempts. Please wait 15 minutes and try again.',
   CredentialsSignin: 'Email or password is incorrect.',

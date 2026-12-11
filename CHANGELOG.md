@@ -1,7 +1,7 @@
 # Changelog
 ## [Unreleased]
 ### Security
-- **P1-T7c Passwords** (migration `20261211190000_password_change_flags`): people added with a temporary password must choose their own at first sign-in; until then every page except Change password is refused (checked on the server). Changing a password signs you out and ends your other sessions within 5 minutes. Sign-in now says "Email or password is incorrect." for both an unknown email and a wrong password.
+- **P1-T7c Passwords** (migration `20261211190000_password_change_flags`): people added with a temporary password must choose their own at first sign-in; until then every page except Change password is refused (checked on the server). Changing a password signs you out and ends your other sessions within about 5 minutes. Sign-in now says "Email or password is incorrect." for both an unknown email and a wrong password.
 ### Added
 - **P1-T7b Team management:** Owners add people (name, email, role, temporary password), change roles and remove access at **Settings → Team**; everyone can change their own password at **Settings → Change password**. The company always keeps one Owner; changes are locked against races and recorded in the Audit Log. The **Settings** link in the sidebar (previously a dead link) now works. New permissions `team:manage` (Owner) and `account:password` (all roles).
 ### Security

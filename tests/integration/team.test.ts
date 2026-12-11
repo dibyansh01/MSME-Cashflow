@@ -298,11 +298,12 @@ describe("temporary password (P1-T7c)", () => {
     const changedAt = account!.passwordChangedAt!.getTime();
     const state = { role: "SALES" as const, organizationId: orgB };
     expect(
-      applyAccount({ ...state, signedInAt: changedAt - 1 }, account, changedAt + 1).revoked
+      applyAccount({ ...state, signedInAt: changedAt - 60_000 }, account, changedAt + 1).revoked
     ).toBe(true);
     expect(
       applyAccount({ ...state, signedInAt: changedAt + 1 }, account, changedAt + 2).revoked
     ).toBeUndefined();
+    expect(applyAccount(state, account, changedAt + 1).revoked).toBe(true); // token from before P1-T7c
     expect(await findSessionAccount(memberB, `no-such-org-${tag}`)).toBeNull();
   });
 });

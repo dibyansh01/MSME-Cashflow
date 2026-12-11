@@ -59,8 +59,7 @@ export async function findPasswordHash(userId: string): Promise<string | null> {
 
 /**
  * Saves the user's own new password (P1-T7c): clears "must change password" and records the
- * time, which ends every other session within 5 minutes. Returns that time so the caller can
- * tell the user to sign in again.
+ * time, which ends every other session at its next 5-minute re-check.
  */
 export async function setOwnPassword(userId: string, passwordHash: string, now: Date): Promise<void> {
   await prisma.user.update({

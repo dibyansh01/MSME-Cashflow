@@ -92,7 +92,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ### 2026-12-11: P1-T7c Passwords
 **What you get:** a temporary password you give a new staff member only works to set their own password, and changing a password signs out lost or shared devices.
 - **First sign-in:** someone added at Settings → Team sees only **Change password** until they choose their own password. Every other page sends them there, and exports and actions are refused.
-- **Change password** signs you out on this device straight away (sign in with the new password) and on your other devices within 5 minutes.
+- **Change password** signs you out on this device straight away (sign in with the new password) and on your other devices within about 5 minutes.
 - **Sign-in message:** "Email or password is incorrect." for both a wrong email and a wrong password, so nobody can test which emails have accounts.
 - **Still open (BACKLOG, high):** the Owner who creates an account could set its password before the real person does. The full fix is an emailed set-password link, which needs an email service, so I'll ask you before adding one.
 - **Database:** two new columns via migration `20261211190000_password_change_flags`. Existing users aren't affected. Rollback tested. Run it on Supabase after `receipt_ledger`.

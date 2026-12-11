@@ -11,6 +11,7 @@ import {
   applyAccount,
   needsRecheck,
   ROLE_RECHECK_MS,
+  CLOCK_SKEW_MS,
   signedInBeforePasswordChange,
 } from "@/lib/auth/session-refresh";
 
@@ -89,13 +90,16 @@ describe("password change ends older sessions (P1-T7c)", () => {
   });
 
   it("a change after sign-in revokes; a change before sign-in (or none) doesn't", () => {
-    expect(applyAccount(state, acct(t0 + 1), t0 + 10).revoked).toBe(true);
+    expect(applyAccount(state, acct(t0 + CLOCK_SKEW_MS + 1), t0 + 10).revoked).toBe(true);
     expect(applyAccount(state, acct(t0 - 1), t0 + 10).revoked).toBeUndefined();
     expect(applyAccount(state, acct(null), t0 + 10).revoked).toBeUndefined();
   });
 
-  it("the same millisecond counts as after the change (the new sign-in is kept)", () => {
+  it("allows 5 s for server clock differences: a quick new sign-in is kept", () => {
+    expect(CLOCK_SKEW_MS).toBe(5000);
     expect(signedInBeforePasswordChange(t0, new Date(t0))).toBe(false);
+    expect(signedInBeforePasswordChange(t0, new Date(t0 + CLOCK_SKEW_MS))).toBe(false);
+    expect(signedInBeforePasswordChange(t0, new Date(t0 + CLOCK_SKEW_MS + 1))).toBe(true);
   });
 
   it("sessions from before P1-T7c (no sign-in time) end once the password changes", () => {

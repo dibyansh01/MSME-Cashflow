@@ -6,10 +6,15 @@ import { clientIp, isLoginBlocked, loginKey } from '@/lib/auth/login-limit'
 import { applyAccount, needsRecheck, SESSION_MAX_AGE_S } from '@/lib/auth/session-refresh'
 import { env } from '@/lib/env'
 import bcrypt from 'bcrypt'
+import { randomUUID } from 'node:crypto'
 import { selectActiveMembership } from '@/lib/auth/membership'
 import { errorMeta, logger } from '@/lib/logger'
 import type { JWT } from "next-auth/jwt"
 import type { Session, User } from "next-auth"
+
+// Real bcrypt hash (same cost as stored passwords) of a random value nobody knows, made once per
+// server start; unknown emails are compared against it so they take as long as a wrong password.
+const DUMMY_HASH = bcrypt.hashSync(randomUUID(), 10)
 
 const SIGN_IN_REASONS = new Set(['MISSING_CREDENTIALS', 'USER_NOT_FOUND', 'INVALID_PASSWORD', 'NO_MEMBERSHIP', 'TOO_MANY_ATTEMPTS'])
 
@@ -48,6 +53,9 @@ export const authOptions: NextAuthOptions = {
                     const user = await findUserWithMembershipsByEmail(credentials.email)
 
                     if (!user) {
+                        // Same bcrypt work as a real check, so response time doesn't reveal
+                        // which emails have accounts (P1-T7c).
+                        await bcrypt.compare(credentials.password, DUMMY_HASH)
                         throw new Error('USER_NOT_FOUND')
                     }
 
@@ -83,7 +91,13 @@ export const authOptions: NextAuthOptions = {
                     logger.warn('auth.sign_in_rejected', { reason })
                     if (reason === 'UNEXPECTED') logger.error('auth.sign_in_error', errorMeta(err))
                     // NextAuth puts the message in the redirect URL: only known codes go out.
-                    throw new Error(reason)
+                    // Unknown email and wrong password leave as one code (P1-T7c), so the
+                    // response can't be used to find out which emails have accounts.
+                    throw new Error(
+                        reason === 'USER_NOT_FOUND' || reason === 'INVALID_PASSWORD'
+                            ? 'INVALID_CREDENTIALS'
+                            : reason
+                    )
                 }
             }
 
