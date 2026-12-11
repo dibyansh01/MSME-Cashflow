@@ -23,3 +23,11 @@ export async function findMemberNames(organizationId: string): Promise<Map<strin
   });
   return new Map(members.map((m) => [m.userId, m.user.name]));
 }
+
+/** The user's current role in an organization, or null if they are no longer a member. */
+export async function findMembershipRole(userId: string, organizationId: string) {
+  return prisma.membership.findUnique({
+    where: { organizationId_userId: { organizationId, userId } },
+    select: { role: true },
+  });
+}

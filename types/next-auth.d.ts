@@ -23,5 +23,9 @@ declare module "next-auth/jwt" {
     id: string;
     role: Role;
     organizationId?: string;
+    /** When the membership was last re-read (ms since epoch), P1-T7a. */
+    checkedAt?: number;
+    /** Set when the user was removed from the organization; the session then has no org. */
+    revoked?: boolean;
   }
 }

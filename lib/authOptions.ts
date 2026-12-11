@@ -1,13 +1,17 @@
 import { NextAuthOptions } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
-import { findUserWithMembershipsByEmail } from '@/lib/db/users'
+import { findMembershipRole, findUserWithMembershipsByEmail } from '@/lib/db/users'
+import { clearFailures, countRecentFailures, recordFailure } from '@/lib/db/login-failures'
+import { clientIp, isLoginBlocked, loginKey } from '@/lib/auth/login-limit'
+import { applyMembership, needsRecheck, SESSION_MAX_AGE_S } from '@/lib/auth/session-refresh'
+import { env } from '@/lib/env'
 import bcrypt from 'bcrypt'
 import { selectActiveMembership } from '@/lib/auth/membership'
-import { logger } from '@/lib/logger'
+import { errorMeta, logger } from '@/lib/logger'
 import type { JWT } from "next-auth/jwt"
 import type { Session, User } from "next-auth"
 
-const SIGN_IN_REASONS = new Set(['MISSING_CREDENTIALS', 'USER_NOT_FOUND', 'INVALID_PASSWORD', 'NO_MEMBERSHIP'])
+const SIGN_IN_REASONS = new Set(['MISSING_CREDENTIALS', 'USER_NOT_FOUND', 'INVALID_PASSWORD', 'NO_MEMBERSHIP', 'TOO_MANY_ATTEMPTS'])
 
 export const authOptions: NextAuthOptions = {
     providers: [
@@ -23,16 +27,27 @@ export const authOptions: NextAuthOptions = {
              * 2. Finds user by email in the database.
              * 3. Compares provided password with stored hash.
              * 4. Returns user object if successful.
+             * Rate limited (P1-T7a): too many recent failures for the email or IP → refused
+             * before the password is checked.
              */
-            async authorize(credentials) {
+            async authorize(credentials, req) {
                 try {
                     if (!credentials?.email || !credentials.password) {
                         throw new Error('MISSING_CREDENTIALS')
                     }
 
+                    const secret = env.NEXTAUTH_SECRET
+                    const emailHash = loginKey('email', credentials.email, secret)
+                    const ip = clientIp(req?.headers)
+                    const ipHash = ip ? loginKey('ip', ip, secret) : null
+                    if (isLoginBlocked(await countRecentFailures(emailHash, ipHash))) {
+                        throw new Error('TOO_MANY_ATTEMPTS')
+                    }
+
                     const user = await findUserWithMembershipsByEmail(credentials.email)
 
                     if (!user) {
+                        await recordFailure(emailHash, ipHash)
                         throw new Error('USER_NOT_FOUND')
                     }
 
@@ -42,8 +57,10 @@ export const authOptions: NextAuthOptions = {
                     )
 
                     if (!isValid) {
+                        await recordFailure(emailHash, ipHash)
                         throw new Error('INVALID_PASSWORD')
                     }
+                    await clearFailures(emailHash)
 
                     // No fallback organization: a user must belong to one to sign in.
                     const active = selectActiveMembership(user.memberships)
@@ -72,15 +89,31 @@ export const authOptions: NextAuthOptions = {
     ],
     session: {
         strategy: 'jwt',
-
+        maxAge: SESSION_MAX_AGE_S, // 7 days (was NextAuth's default 30)
     },
     callbacks: {
         // Adds user ID, Role, and Organization ID to the JWT token
+        // and re-reads the membership every 5 minutes (P1-T7a): removal or a role change
+        // applies within 5 minutes instead of at the next sign-in.
         async jwt({ token, user }: { token: JWT; user?: User }) {
+            const now = Date.now()
             if (user) {
                 token.id = user.id
                 token.role = user.role
                 token.organizationId = user.organizationId
+                token.checkedAt = now
+                token.revoked = false
+                return token
+            }
+            if (needsRecheck(token, now)) {
+                try {
+                    const membership = await findMembershipRole(token.id, token.organizationId!)
+                    Object.assign(token, applyMembership(token, membership, now))
+                    if (!membership) logger.info('auth.session_revoked')
+                } catch (e) {
+                    // Database unreachable: keep the session; it is re-checked on the next request.
+                    logger.error('auth.membership_recheck_failed', errorMeta(e))
+                }
             }
             return token
         },
@@ -89,7 +122,8 @@ export const authOptions: NextAuthOptions = {
             if (session.user) {
                 session.user.id = token.id
                 session.user.role = token.role
-                session.user.organizationId = token.organizationId
+                // A revoked session has no organization, so every guard treats it as signed out.
+                session.user.organizationId = token.revoked ? undefined : token.organizationId
             }
             return session
         },

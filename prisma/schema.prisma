@@ -38,11 +38,11 @@ enum Role {
 
 /// User membership in an organization with specific role
 model Membership {
-  id             String       @id @default(uuid())
+  id             String   @id @default(uuid())
   organizationId String
   userId         String
   role           Role
-  createdAt      DateTime     @default(now())
+  createdAt      DateTime @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -54,32 +54,46 @@ model Membership {
 
 /// Represents a system user with access credentials
 model User {
-  id          String       @id @default(uuid())
-  name        String
-  email       String       @unique
-  password    String
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
   /// DEPRECATED (P1-T5): roles live on Membership.role. Unused by the app; column dropped in a later release.
-  role        String?
-  createdAt   DateTime     @default(now())
+  role      String?
+  createdAt DateTime @default(now())
 
   memberships Membership[]
 }
 
+/// Failed sign-in attempts, for login rate limiting (P1-T7a). Not tenant data: written before
+/// anyone is signed in. Stores keyed hashes only (HMAC of the email / IP), never the raw values.
+/// Rows older than a day are deleted as new failures arrive.
+model LoginFailure {
+  id        String   @id @default(uuid())
+  emailHash String
+  ipHash    String?
+  createdAt DateTime @default(now())
+
+  @@index([emailHash, createdAt])
+  @@index([ipHash, createdAt])
+  @@index([createdAt])
+}
+
 /// Represents a client or customer of the business
 model Customer {
-  id             String   @id @default(uuid())
+  id             String  @id @default(uuid())
   organizationId String
   name           String
   phone          String?
   email          String?
-  location       String?  // City or Region
+  location       String? // City or Region
 
-  creditTerms    Int?     // Number of days for credit
-  notes          String?  // Additional notes
-  createdAt      DateTime @default(now())
+  creditTerms Int? // Number of days for credit
+  notes       String? // Additional notes
+  createdAt   DateTime @default(now())
 
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  invoices       Invoice[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invoices     Invoice[]
 
   @@index([organizationId])
   @@index([organizationId, name])
@@ -87,28 +101,28 @@ model Customer {
 
 /// Represents an invoice generated for a customer
 model Invoice {
-  id                String   @id @default(uuid())
-  organizationId    String
-  customerId        String
-  invoiceNo         String   // Invoice number unique within organization
-  invoiceDate       DateTime
-  dueDate           DateTime
-  
-  invoiceAmount     Decimal  @db.Decimal(14, 2) // Base amount (excluding GST)
-  gstAmount         Decimal? @db.Decimal(14, 2) // GST charged on invoice (optional)
-  gstRate           Float?   // GST rate (e.g. 5, 12, 18)
-  isGstInclusive    Boolean  @default(false)
+  id             String   @id @default(uuid())
+  organizationId String
+  customerId     String
+  invoiceNo      String // Invoice number unique within organization
+  invoiceDate    DateTime
+  dueDate        DateTime
 
-  paidAmount        Decimal  @default(0) @db.Decimal(14, 2)
-  outstandingAmount Decimal  @db.Decimal(14, 2) // Base amount + GST - paidAmount
+  invoiceAmount  Decimal  @db.Decimal(14, 2) // Base amount (excluding GST)
+  gstAmount      Decimal? @db.Decimal(14, 2) // GST charged on invoice (optional)
+  gstRate        Float? // GST rate (e.g. 5, 12, 18)
+  isGstInclusive Boolean  @default(false)
 
-  status            String   // UNPAID, PARTIAL, PAID, OVERDUE
-  createdAt         DateTime @default(now())
+  paidAmount        Decimal @default(0) @db.Decimal(14, 2)
+  outstandingAmount Decimal @db.Decimal(14, 2) // Base amount + GST - paidAmount
+
+  status    String // UNPAID, PARTIAL, PAID, OVERDUE
+  createdAt DateTime @default(now())
 
   organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   customer     Customer       @relation(fields: [customerId], references: [id])
-  followUps    FollowUp[]   
-  payments     PaymentEntry[] 
+  followUps    FollowUp[]
+  payments     PaymentEntry[]
 
   @@index([organizationId])
   @@index([organizationId, customerId])
@@ -121,15 +135,15 @@ model Invoice {
 
 /// Represents a follow-up action taken for an invoice
 model FollowUp {
-  id              String   @id @default(uuid())
-  organizationId  String
-  invoiceId       String
-  followUpDate    DateTime @default(now())
-  method          String   // CALL, WHATSAPP, EMAIL, VISIT
-  status          String   // PROMISED, NO_RESPONSE, PAID, DISPUTED
-  notes           String?
-  nextFollowUpOn  DateTime?
-  createdAt       DateTime @default(now())
+  id             String    @id @default(uuid())
+  organizationId String
+  invoiceId      String
+  followUpDate   DateTime  @default(now())
+  method         String // CALL, WHATSAPP, EMAIL, VISIT
+  status         String // PROMISED, NO_RESPONSE, PAID, DISPUTED
+  notes          String?
+  nextFollowUpOn DateTime?
+  createdAt      DateTime  @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   invoice      Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
@@ -146,8 +160,8 @@ model PaymentEntry {
   invoiceId      String
   amount         Decimal  @db.Decimal(14, 2)
   paymentDate    DateTime @default(now())
-  method         String   // CASH, UPI, BANK, CHEQUE, OTHER
-  reference      String?  // Transaction ID or Cheque Number
+  method         String // CASH, UPI, BANK, CHEQUE, OTHER
+  reference      String? // Transaction ID or Cheque Number
   notes          String?
   createdAt      DateTime @default(now())
 
@@ -173,13 +187,13 @@ model Vendor {
   name           String
   phone          String?
   email          String?
-  creditTerms    Int?     // days
+  creditTerms    Int? // days
   notes          String?
   createdAt      DateTime @default(now())
 
-  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  expenses        Expense[]
-  invoices        VendorInvoice[]
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  expenses     Expense[]
+  invoices     VendorInvoice[]
 
   @@index([organizationId])
   @@index([organizationId, name])
@@ -191,7 +205,7 @@ model Vendor {
 model ExpenseCategory {
   id             String   @id @default(uuid())
   organizationId String
-  name           String   // Rent, Salary, Raw Material, etc.
+  name           String // Rent, Salary, Raw Material, etc.
   createdAt      DateTime @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -215,7 +229,7 @@ model Expense {
   gstRate        Float?
   isGstInclusive Boolean  @default(false)
   isGstEligible  Boolean  @default(false)
-  paymentMode    String   // CASH, BANK, UPI
+  paymentMode    String // CASH, BANK, UPI
   notes          String?
   createdAt      DateTime @default(now())
 
@@ -232,12 +246,12 @@ model Expense {
 /// VENDOR INVOICE (CREDIT)
 /// =====================
 model VendorInvoice {
-  id                String   @id @default(uuid())
-  organizationId    String
-  vendorId          String
-  invoiceNo         String
-  invoiceDate       DateTime
-  dueDate           DateTime
+  id             String   @id @default(uuid())
+  organizationId String
+  vendorId       String
+  invoiceNo      String
+  invoiceDate    DateTime
+  dueDate        DateTime
 
   invoiceAmount     Decimal  @db.Decimal(14, 2) // Base amount (excluding GST)
   gstAmount         Decimal? @db.Decimal(14, 2)
@@ -247,9 +261,9 @@ model VendorInvoice {
   paidAmount        Decimal  @default(0) @db.Decimal(14, 2)
   outstandingAmount Decimal  @db.Decimal(14, 2)
 
-  status            String   // UNPAID, PARTIAL, PAID
-  description       String?
-  createdAt         DateTime @default(now())
+  status      String // UNPAID, PARTIAL, PAID
+  description String?
+  createdAt   DateTime @default(now())
 
   organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   vendor       Vendor          @relation(fields: [vendorId], references: [id])
@@ -271,8 +285,8 @@ model VendorPayment {
   vendorInvoiceId String
   amount          Decimal  @db.Decimal(14, 2)
   paymentDate     DateTime @default(now())
-  method          String   // CASH, UPI, BANK, CHEQUE
-  reference       String?  // Transaction ID
+  method          String // CASH, UPI, BANK, CHEQUE
+  reference       String? // Transaction ID
   notes           String?
   createdAt       DateTime @default(now())
 

@@ -9,7 +9,7 @@
 - [low] `User`, `Membership`, `Organization` have no RLS (needed by login before a tenant is known); revisit with P1-T7 invite flow — found during P1-T4b
 - [medium] Drop the deprecated `User.role` column in a release after P1-T5 ships (migration + remove from schema) — found during P1-T5
 - [medium] Validate server-action input with Zod (AGENTS.md §2a); actions still cast `formData.get(...) as string` — found during P1-T5
-- [high] A role change or removal applies only at next sign-in, and sessions last NextAuth's default 30 days (role lives in the JWT). Before onboarding customers: shorten `session.maxAge` and/or re-read the membership in the `jwt` callback; do it with the invite flow in P1-T7 — found during P1-T5 cross-review
+- ~~[high] A role change or removal applies only at next sign-in, and sessions last NextAuth's default 30 days (role lives in the JWT). Before onboarding customers: shorten `session.maxAge` and/or re-read the membership in the `jwt` callback; do it with the invite flow in P1-T7 — found during P1-T5 cross-review~~ **Done in P1-T7a** (7-day sessions, membership re-read every 5 minutes; integration-tested)
 - [low] Pages that load data for a single record (`/invoices/[id]`, `/vendor-invoices/[id]`) show a generic error for unknown ids; add a not-found state — found during P1-T5
 - [medium] COLLECTOR can view all customers/invoices and export the full collection list until row scoping lands in P2-T4 — found during P1-T5 cross-review
 - [low] "New" pages read lookup data from another domain under their create permission (e.g. `/expenses/new` lists vendors under `expense:create`); safe with today's roles, revisit if a narrower role is added — found during P1-T5 cross-review
@@ -23,3 +23,5 @@
 - [low] Customer risk thresholds (60 days, 2 broken promises) are hard-coded in `lib/domain/receivables/risk.ts`; make them org settings — plan Part A note, found during P2-T1
 - [low] `app/invoices/actions.ts` computes the due date with `setDate()` (server-local); use `addDays` from `lib/utils/date.ts`. Seed due dates carry a time of day (demo data can show one day less overdue in the evening) — found during P2-T1 cross-review
 - [low] Server-local "today" outside overdue checks: `dashboardService.ts` `todayStart` (actuals vs projections split), `app/vendor-invoices/page.tsx` date presets, `getNextNDays` (follow-ups 7-day window), `toLocaleDateString()` on server-rendered dates, `FollowupForm.getSuggestedNextDate` (IST browser → one day early). Move to `lib/utils/date.ts` IST helpers — found during P2-T3 cross-review
+- [medium] Sign-in says "user not found" vs "incorrect password" separately, which tells an attacker which emails have accounts. Use one message for both (product wording decision) — found during P1-T7a
+- [low] Rotating `NEXTAUTH_SECRET` resets login-failure counts (hashes change) and signs everyone out; note in runbook when rotation is planned — found during P1-T7a

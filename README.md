@@ -223,6 +223,7 @@ flowchart TD
 - **Five roles, enforced on the server:** `OWNER`, `ACCOUNTS`, `SALES`, `COLLECTOR`, `VIEWER` (read-only, e.g. your CA). Every page, server action and export checks a permission from `lib/auth/permissions.ts` before touching data (`lib/auth/guard.ts`); the sidebar only shows what the role may open. A user without access sees a plain "You don't have access to this page" screen. Full table: [docs/user-guide/roles.md](docs/user-guide/roles.md).
 - **Role-based home page:** Owner, Accounts and Viewer land on the Dashboard; Sales and Collector land on Follow-ups.
 - **Branded Login Screen:** Trust-signaling layout with product features, validation error handling, and session persistence.
+- **Sign-in protection (P1-T7a):** sessions last 7 days; a role change or removal applies within 5 minutes; 5 wrong passwords for an email (or 20 from one IP) in 15 minutes pause sign-in for 15 minutes. Only keyed hashes of emails/IPs are stored.
 - **Organization required to sign in:** every user signs in to an organization they belong to (a `Membership`). An account with no membership is refused with a plain message ("Your account isn't linked to a company yet. Ask your owner to invite you."); there is no default organization. With several memberships, the oldest is used until an organization switcher exists.
 
 ### 11. Multi-Tenant Data Isolation

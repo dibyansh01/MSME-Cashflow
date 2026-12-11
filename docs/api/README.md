@@ -5,6 +5,8 @@ Specifications for server actions, route handlers, and export APIs.
 ## Conventions
 - **Authorization (P1-T5):** every server action and route handler starts with `authorize(permission)` from `lib/auth/guard.ts`; every page calls `requirePagePermission(permission)`. Both return a tenant-scoped client (`db`) for the session's organization. Role → permission map: `lib/auth/permissions.ts`; user-facing table: `docs/user-guide/roles.md`. `tests/unit/authz-guard.test.ts` fails CI if a page, action or route skips the check.
 - **Denied requests:** server actions return `{ error: "Your role doesn't allow this. Ask your company's owner to change your access." }`; signed-out actions return `{ error: "Your session has ended. Please sign in again." }`. Pages redirect to `/login` (signed out) or `/no-access` (no permission).
+- **Sessions (P1-T7a):** JWT, 7-day max age. The `jwt` callback re-reads the user's membership at most every 5 minutes (`lib/auth/session-refresh.ts`): a changed role applies, a removed member's session loses its organization (every guard then returns 401 / redirects to `/login`).
+- **Sign-in rate limit (P1-T7a):** credentials `authorize` refuses with `TOO_MANY_ATTEMPTS` after ≥ 5 failures per email or ≥ 20 per IP (first `X-Forwarded-For` address) in 15 minutes, before checking the password (`lib/auth/login-limit.ts`, table `LoginFailure` with HMAC-SHA256 hashes only).
 - **Tenant scoping:** all data access goes through the tenant-scoped client (`lib/db/tenant.ts`); the organization always comes from the session, never from the request.
 - **Input validation:** server actions still read `FormData` by hand; moving them to Zod schemas is tracked in `docs/BACKLOG.md`.
 - Responses return typed result objects; errors are plain and actionable.

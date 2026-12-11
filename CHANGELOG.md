@@ -1,5 +1,7 @@
 # Changelog
 ## [Unreleased]
+### Security
+- **P1-T7a Sign-in hardening** (migration `20261211140000_login_rate_limit`): sessions last 7 days (was 30); a removed user loses access and a role change applies within 5 minutes (was: at next sign-in); 5 wrong passwords per email or 20 per IP in 15 minutes pause sign-in for 15 minutes. Failed attempts are stored as keyed hashes only. ADR 0011.
 ### Changed
 - **P2-T1 part 2:** dashboard GST figures and the cash-flow actuals/projection split moved to `lib/domain/gst/kpis.ts` and `lib/domain/cashflow/period.ts`; no output change (verified on 120 rendered figures). `tests/unit/gst-kpis.test.ts` now tests the production code instead of a copy. Formulas documented in `docs/domain/dashboard-metrics.md`.
 - **P2-T1 Domain layer (part 1):** GST maths, overdue/aging and customer-risk rules moved to `lib/domain/gst` and `lib/domain/receivables` as pure, tested functions (old `lib/utils/invoice.ts`, `lib/utils/aging.ts`, `lib/analytics/` removed). Lint now blocks database/framework imports in `lib/domain`.
