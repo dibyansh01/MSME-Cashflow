@@ -1,6 +1,13 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-11 — P2-T5a: promises [HUMAN GATE: migration]
+- `PaymentPromise`, not `Promise`: Prisma would generate a type that shadows JavaScript's `Promise`.
+- Kept/broken/open is computed, like overdue (ADR 0003). Receipts in the promise's window count, filling promises in due-date order so one receipt is never counted twice. Older promises from outside the 90-day list window are evaluated too, so they consume their receipts first.
+- A follow-up marked "Promised" and its promise are written in one transaction. A refused promise throws a typed `Refused` error, which rolls back the follow-up.
+- The authz guard caught a helper I had exported from a server-action file. That export would have been a public endpoint. It now lives in `app/promises/messages.ts`.
+- Fixed in passing: the follow-up form's suggested date used `toISOString()`, which in India gives the previous day before 05:30.
+
 ## 2026-12-11 — P2-T4a: party fields [HUMAN GATE: migration]
 - Split P2-T4. Part a: additive fields plus edit pages. Part b, Collector row scoping, changes authorisation, so it waits for the owner (AGENTS §6).
 - GSTIN check character: the standard mod-36 check digit, verified against 4 published GSTINs before relying on it.

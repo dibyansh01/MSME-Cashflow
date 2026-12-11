@@ -25,13 +25,17 @@ function getSuggestedNextDate(status: string) {
       return ''
   }
 
-  return base.toISOString().slice(0, 10)
+  // Local calendar date (toISOString would give UTC: the previous day in India before 05:30).
+  return base.toLocaleDateString('en-CA')
 }
 
 export default function FollowupForm({
   invoiceId,
+  outstanding,
 }: {
   invoiceId: string
+  /** Invoice outstanding as plain text (e.g. "11800.00"), suggested as the promised amount. */
+  outstanding?: string
 }) {
   // ✅ CORRECT WRAPPER WITH TYPES
   async function action(
@@ -109,6 +113,34 @@ export default function FollowupForm({
           <option value="DISPUTED">Disputed</option>
         </select>
       </div>
+
+      {status === 'PROMISED' && (
+        <div className="grid gap-4 rounded border border-orange-200 bg-orange-50 p-3 sm:grid-cols-2 dark:border-orange-900 dark:bg-orange-950">
+          <div>
+            <label className="block text-sm font-medium mb-1">Amount promised (₹) / वादा की गई राशि *</label>
+            <input
+              name="promiseAmount"
+              inputMode="decimal"
+              required
+              defaultValue={outstanding}
+              className="border p-2 w-full rounded"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Promised to pay by / भुगतान की तारीख *</label>
+            <input
+              type="date"
+              name="promisedFor"
+              required
+              defaultValue={getSuggestedNextDate('PROMISED')}
+              className="border p-2 w-full rounded"
+            />
+          </div>
+          <p className="text-xs text-gray-600 sm:col-span-2">
+            Saved as a promise: it shows as kept once this much is received by that date.
+          </p>
+        </div>
+      )}
 
       <div>
         <label className="block text-sm font-medium mb-1">

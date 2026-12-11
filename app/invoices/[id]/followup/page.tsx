@@ -1,5 +1,6 @@
 import { requirePagePermission } from '@/lib/auth/guard'
 import FollowupForm from './FollowupForm'
+import { d } from '@/lib/money'
 
 export default async function AddFollowupPage({
   params,
@@ -28,7 +29,7 @@ export default async function AddFollowupPage({
         {invoice.customer.name} — {invoice.invoiceNo}
       </p>
 
-      <FollowupForm invoiceId={invoice.id} />
+      <FollowupForm invoiceId={invoice.id} outstanding={d(invoice.outstandingAmount).toFixed(2)} />
     </div>
   )
 }

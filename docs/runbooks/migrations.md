@@ -448,3 +448,23 @@ ALTER TABLE "Vendor" DROP COLUMN "agreedCreditDays", DROP COLUMN "gstin", DROP C
 DROP TYPE "MsmeCategory";
 DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211210000_party_fields';
 ```
+
+## 2026-12-11: `20261211230000_payment_promises` (Task `P2-T5a`) [HUMAN GATE]
+
+- **Objective:** new table `PaymentPromise` (customer promises to pay), with CHECKs (amount > 0, promised date ≥ date made), RLS policy `tenant_isolation_payment_promise`, app-role grants; Supabase `anon`/`authenticated` get nothing.
+- **Safety assessment:** new table only; no existing data touched.
+- **Verified:** applied on a seeded database; RLS on and grants checked; rollback → re-apply tested; no drift; RLS integration tests cover the new table.
+- **Deploy order:** migration first, then this app version.
+- **Production check after deploy (Supabase SQL editor):**
+  ```sql
+  SELECT relrowsecurity FROM pg_class WHERE relname = 'PaymentPromise';  -- expect true
+  SELECT privilege_type FROM information_schema.role_table_grants
+   WHERE table_name = 'PaymentPromise' AND grantee = 'cashflow_app' ORDER BY 1;  -- DELETE, INSERT, SELECT, UPDATE
+  ```
+
+### Rollback SQL
+```sql
+-- Rollback 20261211230000_payment_promises (deploy the previous app version first)
+DROP TABLE "PaymentPromise";
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211230000_payment_promises';
+```

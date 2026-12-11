@@ -81,3 +81,24 @@ Code: `applyEntry` in `lib/domain/receivables/ledger.ts`; writes: `recordAdjustm
 - The app records amounts for cash planning only. It doesn't work out TDS, GST on credit notes or the tax treatment of write-offs; those rules aren't in `compliance-rules.md`.
 
 **Worked example.** Invoice ₹11,800, customer pays ₹10,620 by NEFT and deducts ₹1,180 TDS. Record the receipt (paid 10,620, outstanding 1,180, PARTIAL), then a TDS adjustment of 1,180 → outstanding 0, **PAID**; *paidAmount* stays 10,620 and "Collected" shows 10,620.
+
+## Promises to pay (P2-T5a)
+Code: `lib/domain/receivables/promises.ts` (`evaluatePromises`, `checkPromise`); reads/writes: `lib/services/promiseService.ts`. Kept / broken / open is computed every time, never stored.
+
+```
+counts toward a promise = the customer's receipts (not opening receipts) received
+                          on or after the day it was made and on or before the promised date
+no double counting      = per customer, promises are filled in order of promised date
+                          (then date made, then id); each takes what's left of the receipts in its window
+KEPT   = counted ≥ promised amount
+BROKEN = not kept and the promised date is before today (India date)
+OPEN   = not kept yet and the promised date is today or later
+```
+A promise needs: amount > 0 (≤ 2 decimals), made today or earlier, promised date on or after the day it was made. Any payment from the customer counts, even when the promise names an invoice.
+
+**Worked example.** On 1 Dec the customer promises ₹50,000 by 5 Dec, and on 1 Dec also ₹30,000 by 9 Dec. They pay ₹60,000 on 4 Dec.
+1. The 5 Dec promise is filled first: ₹50,000 → **KEPT**.
+2. The 9 Dec promise gets the remaining ₹10,000. On 10 Dec it is **BROKEN** (₹10,000 of ₹30,000 received in time). Until 9 Dec it shows **OPEN**.
+3. A payment on 10 Dec would not change step 2: late money doesn't count.
+
+*Not yet:* customer risk still counts broken promises from follow-ups (`risk.ts`); switching it to these promises and a broken-promise ratio is P2-T5b.

@@ -21,7 +21,7 @@ Every person in your company signs in with their own account and has one **role*
 | See receipts and money on account | ✅ | ✅ | ✅ | ✅ | 👁 |
 | Record TDS, discount, short payment, write-off, credit note | ✅ | ✅ | — | — | — |
 | See the follow-up queue | ✅ | ✅ | ✅ | ✅ | 👁 |
-| Log a follow-up | ✅ | ✅ | ✅ | ✅ | — |
+| Log a follow-up or a promise to pay | ✅ | ✅ | ✅ | ✅ | — |
 | See vendors, vendor bills, payables queue, expenses | ✅ | ✅ | — | — | 👁 |
 | Add and edit vendors; add vendor bills, expenses; pay vendors | ✅ | ✅ | — | — | — |
 | Download customers / invoices | ✅ | ✅ | ✅ | — | ✅ |
