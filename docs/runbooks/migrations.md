@@ -317,3 +317,38 @@ DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211080000_audit_
 DROP TABLE "LoginFailure";
 DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211140000_login_rate_limit';
 ```
+
+## 2026-12-11: `20261211150000_payment_status_enum` (Task `P2-T3` part 2) [HUMAN GATE]
+
+- **Objective:** `Invoice.status` and `VendorInvoice.status` become the enum `PaymentStatus` (`UNPAID`, `PARTIAL`, `PAID`). `OVERDUE` can no longer be stored (ADR 0003).
+- **Hand-written on purpose:** Prisma's generated SQL drops and re-adds the column (data loss). This migration converts in place with `ALTER COLUMN … TYPE … USING`, which keeps the data and the two status indexes.
+- **Steps (one transaction):**
+  1. Pre-check: if any row has a value other than `UNPAID`/`PARTIAL`/`PAID`/`OVERDUE`, it stops with `payment_status_enum: unknown status values: …` and changes nothing.
+  2. Rows stored as `OVERDUE` get their payment state from the amounts: nothing outstanding → `PAID`; something paid → `PARTIAL`; else `UNPAID`.
+  3. Create the enum; drop any column default; cast both columns.
+- **Verified locally:** abort on an unknown value (data untouched, migration marked failed); `OVERDUE` rows converted (`0 paid` → `UNPAID`, `100 paid` → `PARTIAL`); indexes kept; `prisma migrate diff` shows no drift; rollback → re-apply; unit + integration tests; app smoke test (lists, filters, exports, dashboard, cash flow).
+- **Before deploying (Supabase SQL editor)** — expect no rows:
+  ```sql
+  SELECT 'Invoice' t, status, count(*) FROM "Invoice" WHERE status NOT IN ('UNPAID','PARTIAL','PAID','OVERDUE') GROUP BY status
+  UNION ALL
+  SELECT 'VendorInvoice', status, count(*) FROM "VendorInvoice" WHERE status NOT IN ('UNPAID','PARTIAL','PAID','OVERDUE') GROUP BY status;
+  ```
+  If the pre-check fails during deploy: fix the listed rows, then `npx prisma migrate resolve --rolled-back 20261211150000_payment_status_enum` and deploy again.
+- **Deploy order:** migration first, then this app version. The previous app version keeps working against the enum (tested: its 77 integration tests, including invoice creation and payments, pass on a migrated database).
+- **Locking:** the column type change rewrites `Invoice` and `VendorInvoice` and their indexes under an exclusive lock (reads and writes wait). Seconds at pilot size; run off-peak and check row counts first (`SELECT count(*) FROM "Invoice"; SELECT count(*) FROM "VendorInvoice";`). If it hits a `statement_timeout` it rolls back cleanly.
+- **Optional data check** (not changed by this migration): rows whose stored state disagrees with the amounts
+  ```sql
+  SELECT id, status, "paidAmount", "outstandingAmount" FROM "Invoice"
+   WHERE (status = 'PAID' AND "outstandingAmount" > 0) OR (status <> 'PAID' AND "outstandingAmount" <= 0);
+  ```
+
+### Rollback SQL
+```sql
+-- Rollback 20261211150000_payment_status_enum
+-- Run atomically: psql -v ON_ERROR_STOP=1 --single-transaction -f rollback.sql
+-- Rows converted from OVERDUE are not turned back (OVERDUE is computed by the app).
+ALTER TABLE "Invoice" ALTER COLUMN "status" TYPE TEXT USING "status"::text;
+ALTER TABLE "VendorInvoice" ALTER COLUMN "status" TYPE TEXT USING "status"::text;
+DROP TYPE "PaymentStatus";
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211150000_payment_status_enum';
+```

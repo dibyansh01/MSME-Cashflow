@@ -25,7 +25,7 @@ export default async function DashboardPage({
     }
   }
 
-  const orgId = auth.session.user.organizationId
+  const orgId = auth.orgId
   const data = await getDashboardData(range, orgId)
 
   // Determine period label

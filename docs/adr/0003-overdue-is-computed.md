@@ -1,7 +1,7 @@
 # 0003. Overdue is computed, never stored
 
 - **Date:** 2026-12-11
-- **Status:** Accepted (decision from DEVELOPMENT_PLAN Part B2). Implemented 2026-12-11 for every read path (P2-T1/P2-T3 part 1); status enum without `OVERDUE` pending (P2-T3 part 2, migration)
+- **Status:** Accepted (decision from DEVELOPMENT_PLAN Part B2). Implemented 2026-12-11: every read path (P2-T1/P2-T3 part 1); `status` is the enum `PaymentStatus` (`UNPAID`/`PARTIAL`/`PAID`) with no `OVERDUE` (P2-T3 part 2, migration `20261211150000_payment_status_enum`)
 - **Task:** Phase 1 exit (record); P2-T3 (implement)
 
 ## Context

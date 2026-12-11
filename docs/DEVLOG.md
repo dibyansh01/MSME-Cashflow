@@ -1,6 +1,12 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-11 — P2-T3 part 2: status enum [HUMAN GATE]
+- Branch: `feat/P2-T3-status-enum`. `Invoice.status`/`VendorInvoice.status` → enum `PaymentStatus` (UNPAID/PARTIAL/PAID). Migration hand-written: Prisma's diff would drop and re-add the columns; we cast in place (keeps data and indexes).
+- Pre-check aborts on unknown values; stored OVERDUE rows converted from amounts. Tested abort, conversion, rollback → re-apply, no drift.
+- Lesson: a rollback I wrote added a column default the original never had, and the re-apply then failed on the cast. The migration now drops any default first; the documented rollback adds none.
+- Smoke test found `/cash-flow` returning 500 (`TENANT_CONTEXT_MISSING`) — it called `getDashboardData` without the company since P1-T4b. Fixed; `orgId` is now required so the compiler catches it.
+
 ## 2026-12-11 — P1-T7b: team management [HUMAN GATE]
 - Branch: `feat/P1-T7b-team-management`. `/settings` hub (was a dead sidebar link), `/settings/team`, `/settings/password`.
 - Rules pure in `lib/auth/team.ts`; actions lock `Membership` rows of the org (`FOR UPDATE`) so concurrent demotions can't leave zero Owners (integration test races two Owners). Membership/User aren't tenant models, so every query filters `organizationId` explicitly; cross-org attempts return NOT_A_MEMBER (tested).

@@ -19,7 +19,7 @@ export interface DateRange {
     to: Date;
 }
 
-export async function getDashboardData(range?: DateRange, orgId?: string) {
+export async function getDashboardData(range: DateRange | undefined, orgId: string) {
     const db = getTenantClient(orgId);
     // Default to Next 30 Days if no range provided
     const defaultRange = getNextNDays(30);

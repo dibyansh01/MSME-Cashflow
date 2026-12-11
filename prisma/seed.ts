@@ -1,4 +1,4 @@
-import { PrismaClient, type Role } from '@prisma/client'
+import { PrismaClient, type PaymentStatus, type Role } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { Pool } from 'pg'
 import dotenv from 'dotenv'
@@ -184,7 +184,7 @@ async function main() {
             });
 
             // Status Logic
-            let status = 'UNPAID';
+            let status: PaymentStatus = 'UNPAID';
             let paidAmount = zero();
             const scenario = Math.random();
 
@@ -348,7 +348,7 @@ async function main() {
 
             const isGstEligible = Math.random() < 0.9;
 
-            let status = 'UNPAID';
+            let status: PaymentStatus = 'UNPAID';
             let paidAmount = zero();
             const scenario = Math.random();
 
