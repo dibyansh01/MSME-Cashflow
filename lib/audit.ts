@@ -13,6 +13,7 @@ export const AUDITED_ENTITIES = [
   "ReceiptAllocation",
   "Adjustment",
   "CreditNote",
+  "PaymentPromise", // P2-T5a
   "Customer", // P2-T4a: party details (GSTIN, credit limit)
   "Vendor", // P2-T4a: party details (GSTIN, Udyam, agreement terms)
   "VendorInvoice",

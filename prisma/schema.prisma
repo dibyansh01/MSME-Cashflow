@@ -23,6 +23,7 @@ model Organization {
   receiptAllocations ReceiptAllocation[]
   adjustments        Adjustment[]
   creditNotes        CreditNote[]
+  paymentPromises    PaymentPromise[]
   vendors            Vendor[]
   expenseCategories  ExpenseCategory[]
   expenses           Expense[]
@@ -107,10 +108,11 @@ model Customer {
   segment     String?
   createdAt   DateTime @default(now())
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   invoices     Invoice[]
   receipts     Receipt[]
   creditNotes  CreditNote[]
+  promises     PaymentPromise[]
 
   @@index([organizationId])
   @@index([organizationId, name])
@@ -146,6 +148,7 @@ model Invoice {
   payments     PaymentEntry[]
   allocations  ReceiptAllocation[]
   adjustments  Adjustment[]
+  promises     PaymentPromise[]
   creditNotes  CreditNote[]
 
   @@index([organizationId])
@@ -169,8 +172,9 @@ model FollowUp {
   nextFollowUpOn DateTime?
   createdAt      DateTime  @default(now())
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  invoice      Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invoice      Invoice          @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  promises     PaymentPromise[]
 
   @@index([organizationId])
   @@index([organizationId, invoiceId])
@@ -469,4 +473,34 @@ model CreditNote {
 
   @@unique([organizationId, creditNoteNo])
   @@index([organizationId, invoiceId])
+}
+
+/// A customer's promise to pay an amount by a date (P2-T5). Kept / broken / open is computed
+/// from receipts, never stored (lib/domain/receivables/promises.ts, same principle as ADR 0003).
+model PaymentPromise {
+  id             String   @id @default(uuid())
+  organizationId String
+  customerId     String
+  /// Optional: the invoice the customer mentioned. Evaluation uses all their receipts.
+  invoiceId      String?
+  /// Set when the promise was logged from a follow-up.
+  followUpId     String?
+  amount         Decimal  @db.Decimal(14, 2)
+  /// Calendar date the promise was made (00:00 UTC).
+  madeOn         DateTime
+  /// Calendar date the customer promised to pay by (00:00 UTC).
+  promisedFor    DateTime
+  /// Who follows it up (a member of the organization). Null = nobody assigned.
+  assigneeId     String?
+  notes          String?
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer     Customer     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  invoice      Invoice?     @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  followUp     FollowUp?    @relation(fields: [followUpId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, promisedFor])
+  @@index([organizationId, customerId])
 }

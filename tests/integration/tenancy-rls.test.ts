@@ -23,6 +23,7 @@ type OrgFixture = {
   allocationId: string;
   adjustmentId: string;
   creditNoteId: string;
+  promiseId: string;
   vendorId: string;
   categoryId: string;
   expenseId: string;
@@ -43,6 +44,7 @@ function makeIds(label: string): OrgFixture {
     allocationId: id(),
     adjustmentId: id(),
     creditNoteId: id(),
+    promiseId: id(),
     vendorId: id(),
     categoryId: id(),
     expenseId: id(),
@@ -65,6 +67,7 @@ const DELEGATES: Record<(typeof TENANT_MODELS)[number], string> = {
   ReceiptAllocation: "receiptAllocation",
   Adjustment: "adjustment",
   CreditNote: "creditNote",
+  PaymentPromise: "paymentPromise",
   Vendor: "vendor",
   ExpenseCategory: "expenseCategory",
   Expense: "expense",
@@ -116,6 +119,11 @@ async function seedOrg(db: Client, f: OrgFixture, name: string) {
      VALUES ($1, $2, $3, $4, 'CN-1', now(), 20.00)`,
     [f.creditNoteId, f.orgId, f.customerId, f.invoiceId]
   );
+  await db.query(
+    `INSERT INTO "PaymentPromise" (id, "organizationId", "customerId", "invoiceId", amount, "madeOn", "promisedFor", "createdById")
+     VALUES ($1, $2, $3, $4, 100.00, '2026-12-01', '2026-12-10', 'it-user')`,
+    [f.promiseId, f.orgId, f.customerId, f.invoiceId]
+  );
   await db.query(`INSERT INTO "Vendor" (id, "organizationId", name) VALUES ($1, $2, $3)`, [
     f.vendorId,
     f.orgId,
@@ -161,6 +169,7 @@ async function removeOrg(db: Client, orgId: string) {
     "Receipt",
     "Adjustment",
     "CreditNote",
+    "PaymentPromise",
     "PaymentEntry",
     "FollowUp",
     "Invoice",

@@ -1,6 +1,7 @@
 # Changelog
 ## [Unreleased]
 ### Added
+- **P2-T5a Promises to pay** (migration `20261211230000_payment_promises`): log a customer's promise (amount, date, optional invoice, who follows up) from a follow-up marked "Promised to Pay" or from the new **Promises** page. Each promise shows as Open, Kept or Broken, worked out from receipts (never typed in), with how much came in time. Audited.
 - **P2-T4a Customer and vendor details** (migration `20261211210000_party_fields`): customers get GSTIN, credit limit and segment; vendors get GSTIN, Udyam number, MSME category, written-agreement flag and agreed payment days. GSTIN is checked for format and check character. New **Edit** pages for customers and vendors (previously they couldn't be changed). Adds and edits are recorded in the Audit Log. No legal deadline is computed from the vendor fields yet.
 - **P2-T2c Adjustments and credit notes:** on an invoice, Owner and Accounts can record TDS deducted by the customer, a discount, an accepted short payment, a write-off, or a credit note (number unique per company). They lower the outstanding but are not counted as cash collected. New permission `receipt:adjust`. No database change.
 - **P2-T2b Receipts:** one payment can settle several invoices (oldest due first, or amounts typed per invoice); anything left stays **on account** as an advance and can be applied later. New pages **Receipts** (`/receipts`, with total held on account), **Record a receipt** (`/receipts/new`) and receipt detail (`/receipts/[id]`). Invoices link to their receipts. No database change.
@@ -16,6 +17,7 @@
 - **P2-T1 part 2:** dashboard GST figures and the cash-flow actuals/projection split moved to `lib/domain/gst/kpis.ts` and `lib/domain/cashflow/period.ts`; no output change (verified on 120 rendered figures). `tests/unit/gst-kpis.test.ts` now tests the production code instead of a copy. Formulas documented in `docs/domain/dashboard-metrics.md`.
 - **P2-T1 Domain layer (part 1):** GST maths, overdue/aging and customer-risk rules moved to `lib/domain/gst` and `lib/domain/receivables` as pure, tested functions (old `lib/utils/invoice.ts`, `lib/utils/aging.ts`, `lib/analytics/` removed). Lint now blocks database/framework imports in `lib/domain`.
 ### Fixed
+- Follow-up form: the suggested next date was one day early for users in India (it was computed in UTC).
 - **Cash Flow page** failed to load (server error) since P1-T4b: it fetched data without the company. Fixed; the company is now a required argument, so the compiler catches this.
 - **P2-T3 part 1:** invoices, vendor bills, customers, vendors, payables queue, follow-ups and exports decide "overdue" with one rule (`isOverdue`) and the India date; the follow-up form no longer rejects today's date as "in the past" before 05:30 IST. Guard test added.
 - Dashboard: "overdue" (receivables, vendor bills, aging, risk) now uses the India date, not server time. Between 00:00 and 05:30 IST bills due the previous day were shown as not overdue; vendor bills due *today* were shown as overdue. A payment promise dated today no longer counts as broken until the day has passed.

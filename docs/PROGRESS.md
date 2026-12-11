@@ -30,7 +30,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [~] P2-T2 Ledger upgrade: receipts, allocations, adjustments, credit notes **[HUMAN GATE]** — part a 2026-12-11 (ledger tables, history moved, payments write receipts; migration `20261211170000_receipt_ledger`, ADR 0012); **part b done** 2026-12-11 (one receipt across several invoices, advances on account, `/receipts`; no migration); **part c done** 2026-12-11 (TDS/discount/short-pay/write-off adjustments and credit notes, Owner/Accounts); reversal: waiting for your decision
 - [x] P2-T3 Computed status (remove stored OVERDUE) — part 1 2026-12-11 (one overdue rule, India date, everywhere); part 2 2026-12-11 (status enum `PaymentStatus` without OVERDUE, migration `20261211150000_payment_status_enum`)
 - [~] P2-T4 Party fields: GSTIN, credit limit, Udyam/MSE data, COLLECTOR row scoping — **part a done** 2026-12-11 (fields, edit pages; migration `20261211210000_party_fields`); part b (assign customers to a Collector, who then sees only those) waits for your OK: it changes who can see what
-- [ ] P2-T5 Customer-level promise-to-pay
+- [~] P2-T5 Customer-level promise-to-pay — **part a done** 2026-12-11 (promises, computed status, follow-up link, `/promises`); part b: customer risk from broken-promise ratio
 - [ ] P2-T6 Fix metrics: ITC clock, GST drag, rename Net Cash, remove GST rate-mix
 - [-] P2-T7 Separate UI task (folded into each task's own PR)
 
@@ -88,6 +88,19 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-11: P2-T5a Promises to pay
+**What you get:** when a customer says "I'll pay ₹50,000 by Friday", you log it once, and the app tells you whether they kept it.
+- In a follow-up, choosing **Promised to Pay** now asks for the amount and the date, and saves a promise.
+- The new **Promises** page has three tabs:
+  - **Open:** to chase.
+  - **Broken:** to escalate, with how much came in time.
+  - **Kept:** for the record.
+- You never mark a promise kept: it's worked out from receipts. One payment can't count for two promises.
+- Fixed: the follow-up form suggested a date one day early in India.
+- **Database:** new table via migration `20261211230000_payment_promises`, with company isolation (RLS) and rollback tested. Run it on Supabase after `party_fields`.
+- **Tests:** 12 unit and 6 against a real database, covering kept, broken, open, refusals, another company, the Viewer refused, and a follow-up with a promise saved together or not at all. Pages checked on a production build.
+- **Next:** P2-T5b, where customer risk uses these promises (broken-promise ratio).
 
 ### 2026-12-11: P2-T4a Customer and vendor details
 **What you get:** GSTIN, credit limit and segment on customers; GSTIN and MSME details on vendors. You can finally **edit** a customer or vendor.

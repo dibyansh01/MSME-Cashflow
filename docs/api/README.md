@@ -20,6 +20,7 @@ Specifications for server actions, route handlers, and export APIs.
 | `recordReceipt` / `applyOnAccount` | `app/receipts/actions.ts` | `receipt:record` |
 | `addAdjustment` / `addCreditNote` | `app/invoices/[id]/adjust/actions.ts` | `receipt:adjust` |
 | `createFollowUpAction` | `app/invoices/[id]/followup/actions.ts` | `followup:create` |
+| `logPromise` | `app/promises/actions.ts` | `followup:create` |
 | `createVendor` / `updateVendor` | `app/vendors/actions.ts` | `vendor:create` |
 | `createVendorInvoice` | `app/vendor-invoices/actions.ts` | `payable:create` |
 | `addVendorPayment` | `app/vendor-invoices/[id]/payment/actions.ts` | `payable:pay` |
@@ -71,3 +72,8 @@ Every action above that creates an invoice, vendor bill, expense or payment writ
 
 ### Customers and vendors (P2-T4a)
 - `createCustomer` / `updateCustomer` (`app/customers/actions.ts`, permission `customer:create`) and `createVendor` / `updateVendor` (`app/vendors/actions.ts`, `vendor:create`). Input is validated with zod (`lib/validation/parties.ts`): GSTIN via `checkGstin` (`lib/domain/parties/identifiers.ts`), Udyam via `checkUdyam`, money as exact Decimal (commas allowed, ≥ 0, ≤ 2 decimals), days 0–365. Updates take a hidden `id` and the **whole form**: a field left out is saved as empty. Another company's id returns "… not found." Amounts in every money form go through `parseAmountInput` (`lib/money.ts`): digits with commas and ≤ 2 decimals only, no exponents, at most DECIMAL(14,2). Each write has an `AuditLog` row (`Customer` / `Vendor`, before/after for updates).
+
+### Promises (P2-T5a)
+- `logPromise(formData)`: `customerId`, `amount` (`parseAmountInput`), `madeOn`, `promisedFor` (YYYY-MM-DD), optional `invoiceId` (must be this customer's), `assigneeId` (must be a member of the organization), `notes`. Audited (`PaymentPromise`).
+- `createFollowUpAction` (now zod-validated): with `status = PROMISED`, `promiseAmount` and `promisedFor` are required; the follow-up and the promise are saved in one transaction (a refused promise saves neither). The promise is assigned to the person logging it.
+- Message helpers shared by actions live in plain modules (e.g. `app/promises/messages.ts`): anything exported from a server-action file becomes a callable endpoint, and `tests/unit/authz-guard.test.ts` refuses that.
