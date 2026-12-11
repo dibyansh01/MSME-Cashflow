@@ -1,6 +1,6 @@
 // P1-T7b: team rules (always one Owner; no self-removal; no duplicates).
 import { describe, it, expect } from "vitest";
-import { checkAdd, checkRemoval, checkRoleChange, type Member } from "@/lib/auth/team";
+import { checkAdd, checkRemoval, checkRoleChange, fitsBcrypt, type Member } from "@/lib/auth/team";
 
 const team: Member[] = [
   { userId: "owner", role: "OWNER" },
@@ -34,5 +34,16 @@ describe("team rules", () => {
     expect(checkAdd(team, null)).toEqual({ ok: true });
     expect(checkAdd(team, "someone-else")).toEqual({ ok: true });
     expect(checkAdd(team, "acc")).toEqual({ ok: false, error: "ALREADY_A_MEMBER" });
+  });
+});
+
+describe("fitsBcrypt", () => {
+  it("counts bytes, not characters", () => {
+    expect(fitsBcrypt("a".repeat(72))).toBe(true);
+    expect(fitsBcrypt("a".repeat(73))).toBe(false);
+    // "₹" is 3 bytes in UTF-8: 24 of them = 72 bytes, 25 = 75.
+    expect(fitsBcrypt("₹".repeat(24))).toBe(true);
+    expect(fitsBcrypt("₹".repeat(25))).toBe(false);
+    expect(fitsBcrypt("")).toBe(true);
   });
 });

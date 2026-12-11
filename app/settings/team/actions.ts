@@ -10,6 +10,7 @@ import {
   checkRemoval,
   checkRoleChange,
   TEAM_ERROR_MESSAGES,
+  fitsBcrypt,
   type Member,
   type TeamError,
 } from '@/lib/auth/team'
@@ -26,7 +27,7 @@ const AddSchema = z.object({
   password: z
     .string()
     .min(8, 'Temporary password must be at least 8 characters')
-    .max(72, 'Password is too long (72 characters at most)'),
+    .refine(fitsBcrypt, 'Password is too long (72 bytes at most; some symbols count as 2–4)'),
 })
 const ChangeSchema = z.object({ userId: z.string().min(1), role: z.enum(ROLES) })
 const RemoveSchema = z.object({ userId: z.string().min(1) })
@@ -67,7 +68,7 @@ export async function addTeamMember(_prev: TeamFormState, formData: FormData): P
   const passwordHash = await bcrypt.hash(password, 10)
 
   try {
-    const existed = await withTenantTransaction(auth.orgId, async (tx: Tx) => {
+    await withTenantTransaction(auth.orgId, async (tx: Tx) => {
       const members = await lockMembers(tx, auth.orgId)
       const existing = await tx.user.findFirst({
         where: { email: { equals: email, mode: 'insensitive' } },
@@ -89,14 +90,14 @@ export async function addTeamMember(_prev: TeamFormState, formData: FormData): P
         action: 'CREATE',
         after: membership,
       })
-      return Boolean(existing)
     })
     revalidatePath('/settings/team')
+    // One message for new and existing accounts, so an Owner cannot probe which
+    // emails are registered with other companies.
     return {
       success: true,
-      message: existed
-        ? 'Added. They already have an account, so they sign in with their own password.'
-        : 'Added. Give them the email and temporary password, and ask them to change it after signing in (Settings → Change password).',
+      message:
+        'Added. If they are new, give them the email and temporary password and ask them to change it after signing in (Settings → Change password).',
     }
   } catch (e) {
     return fail(e, 'addTeamMember')
@@ -112,12 +113,12 @@ export async function changeTeamRole(_prev: TeamFormState, formData: FormData): 
   const { userId, role } = parsed.data
 
   try {
-    await withTenantTransaction(auth.orgId, async (tx: Tx) => {
+    const changed = await withTenantTransaction(auth.orgId, async (tx: Tx) => {
       const members = await lockMembers(tx, auth.orgId)
       const check = checkRoleChange(members, userId, role as Role)
       if (!check.ok) throw new TeamRuleError(check.error)
       const before = await tx.membership.findFirst({ where: { organizationId: auth.orgId, userId } })
-      if (before.role === role) return
+      if (before.role === role) return false
       const after = await tx.membership.update({ where: { id: before.id }, data: { role } })
       await writeAudit(tx, {
         actorId: auth.session.user.id,
@@ -127,9 +128,13 @@ export async function changeTeamRole(_prev: TeamFormState, formData: FormData): 
         before,
         after,
       })
+      return true
     })
     revalidatePath('/settings/team')
-    return { success: true, message: 'Role changed. It applies within 5 minutes.' }
+    return {
+      success: true,
+      message: changed ? 'Role changed. It applies within 5 minutes.' : 'No change: they already have that role.',
+    }
   } catch (e) {
     return fail(e, 'changeTeamRole')
   }

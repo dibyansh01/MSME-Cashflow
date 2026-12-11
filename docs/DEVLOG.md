@@ -5,6 +5,7 @@
 - Branch: `feat/P1-T7b-team-management`. `/settings` hub (was a dead sidebar link), `/settings/team`, `/settings/password`.
 - Rules pure in `lib/auth/team.ts`; actions lock `Membership` rows of the org (`FOR UPDATE`) so concurrent demotions can't leave zero Owners (integration test races two Owners). Membership/User aren't tenant models, so every query filters `organizationId` explicitly; cross-org attempts return NOT_A_MEMBER (tested).
 - Existing accounts (email match, case-insensitive) keep their password; only the membership is added. Temporary password is bcrypt-hashed; audit rows hold the membership only (test asserts no password or hash in the audit).
+- Cross-review fixes: one neutral "added" message (no account probing), "No change" on same role, 72-byte bcrypt limit; squatting & password-change-session risks logged in BACKLOG.
 - New permissions `team:manage` (Owner), `account:password` (all roles; VIEWER test adjusted: own password isn't business data). `Membership` added to audited entities.
 - No forced password change at first sign-in (would need a migration); the add-person message tells the Owner to ask for a change. BACKLOG.
 

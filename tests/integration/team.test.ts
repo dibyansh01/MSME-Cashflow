@@ -116,7 +116,7 @@ describe("add a person", () => {
         password: "ignored-123",
       })
     );
-    expect(res.message).toMatch(/own password/);
+    expect(res.message).toMatch(/If they are new/); // same message either way: no account probing
     expect(await roleOf(memberB, orgA)).toBe("VIEWER");
     const { rows } = await owner.query(`SELECT password FROM "User" WHERE id = $1`, [memberB]);
     expect(await bcrypt.compare("old-password", rows[0].password)).toBe(true);

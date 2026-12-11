@@ -24,6 +24,7 @@ No new dependencies (`node:crypto`). One small table; at most a few thousand row
 
 ## Consequences
 - A revoked session stays signed out even if the person is added back; they sign in again.
+- Changing a password does not end other sessions (up to 7 days). Planned fix: `passwordChangedAt` checked in the re-check (BACKLOG).
 - Removed users lose access within 5 minutes; role changes too.
 - A shared office IP (many staff behind one router) could hit the 20-per-IP limit only with 20 wrong passwords in 15 minutes.
 - Rotating `NEXTAUTH_SECRET` signs everyone out and resets failure counts.

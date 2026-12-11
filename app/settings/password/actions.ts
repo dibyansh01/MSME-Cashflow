@@ -3,6 +3,7 @@
 import bcrypt from 'bcrypt'
 import { z } from 'zod'
 import { authorize } from '@/lib/auth/guard'
+import { fitsBcrypt } from '@/lib/auth/team'
 import { findPasswordHash, setPasswordHash } from '@/lib/db/users'
 import { errorMeta, logger } from '@/lib/logger'
 
@@ -14,7 +15,7 @@ const Schema = z
     next: z
       .string()
       .min(8, 'New password must be at least 8 characters')
-      .max(72, 'Password is too long (72 characters at most)'),
+      .refine(fitsBcrypt, 'Password is too long (72 bytes at most; some symbols count as 2–4)'),
     confirm: z.string(),
   })
   .refine((v) => v.next === v.confirm, { message: "The new passwords don't match", path: ['confirm'] })

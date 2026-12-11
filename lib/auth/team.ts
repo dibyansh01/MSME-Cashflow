@@ -51,3 +51,9 @@ export function checkAdd(
   }
   return { ok: true };
 }
+
+/** bcrypt only uses the first 72 bytes; longer passwords would be silently cut. */
+export const BCRYPT_MAX_BYTES = 72;
+export function fitsBcrypt(password: string): boolean {
+  return new TextEncoder().encode(password).length <= BCRYPT_MAX_BYTES;
+}
