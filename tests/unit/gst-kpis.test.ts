@@ -1,111 +1,116 @@
+// Dashboard GST figures. Before P2-T1 this file tested its own copy of the formula; it now
+// tests the production code in lib/domain/gst/kpis.ts.
 import { describe, it, expect } from "vitest";
-import { Prisma } from "@prisma/client";
-import { zero, add, sub, roundHalfUp2, type MoneyInput } from "@/lib/money";
+import { d } from "@/lib/money";
+import {
+  gstInUnpaidSales,
+  gstOnUnpaidEligiblePurchases,
+  summarizeGst,
+} from "@/lib/domain/gst/kpis";
+import { splitAtToday } from "@/lib/domain/cashflow/period";
 
-interface GstItem {
-  gstAmount: MoneyInput | null;
-  isGstEligible?: boolean;
-}
+const f = (v: { toFixed: (n: number) => string }) => v.toFixed(2);
 
-export function calculateGstKpiSummary({
-  salesInvoices,
-  vendorInvoices,
-  expenses,
-}: {
-  salesInvoices: GstItem[];
-  vendorInvoices: GstItem[];
-  expenses: GstItem[];
-}) {
-  let gstCollected = zero();
-  let gstPaidClaimable = zero();
-  let gstPaidNonClaimable = zero();
-
-  for (const inv of salesInvoices) {
-    if (inv.gstAmount !== null && inv.gstAmount !== undefined) {
-      gstCollected = add(gstCollected, inv.gstAmount);
-    }
-  }
-
-  for (const inv of vendorInvoices) {
-    if (inv.gstAmount !== null && inv.gstAmount !== undefined) {
-      if (inv.isGstEligible) {
-        gstPaidClaimable = add(gstPaidClaimable, inv.gstAmount);
-      } else {
-        gstPaidNonClaimable = add(gstPaidNonClaimable, inv.gstAmount);
-      }
-    }
-  }
-
-  for (const exp of expenses) {
-    if (exp.gstAmount !== null && exp.gstAmount !== undefined) {
-      if (exp.isGstEligible) {
-        gstPaidClaimable = add(gstPaidClaimable, exp.gstAmount);
-      } else {
-        gstPaidNonClaimable = add(gstPaidNonClaimable, exp.gstAmount);
-      }
-    }
-  }
-
-  const netGstPayable = sub(gstCollected, gstPaidClaimable);
-
-  return {
-    gstCollected: roundHalfUp2(gstCollected).toNumber(),
-    gstPaidClaimable: roundHalfUp2(gstPaidClaimable).toNumber(),
-    gstPaidNonClaimable: roundHalfUp2(gstPaidNonClaimable).toNumber(),
-    netGstPayable: roundHalfUp2(netGstPayable).toNumber(),
-  };
-}
-
-describe("GST KPI Calculations (ported from verify-gst-kpis.ts)", () => {
-  it("calculates claimable, non-claimable, and net payable accurately with Decimal inputs", () => {
-    const summary = calculateGstKpiSummary({
-      salesInvoices: [{ gstAmount: new Prisma.Decimal("180.00") }],
-      vendorInvoices: [{ gstAmount: new Prisma.Decimal("90.00"), isGstEligible: true }],
-      expenses: [
-        { gstAmount: new Prisma.Decimal("10.00"), isGstEligible: false },
-        { gstAmount: new Prisma.Decimal("18.00"), isGstEligible: true },
+describe("summarizeGst", () => {
+  it("claimable, non-claimable and net payable (180 − (90 + 18) = 72)", () => {
+    const s = summarizeGst({
+      salesGst: [d("180.00")],
+      purchases: [
+        { gstAmount: d("90.00"), isGstEligible: true },
+        { gstAmount: d("10.00"), isGstEligible: false },
+        { gstAmount: d("18.00"), isGstEligible: true },
       ],
     });
-
-    expect(summary.gstCollected).toBe(180);
-    expect(summary.gstPaidClaimable).toBe(108); // 90 + 18
-    expect(summary.gstPaidNonClaimable).toBe(10);
-    expect(summary.netGstPayable).toBe(72); // 180 - 108
+    expect([
+      f(s.gstCollected),
+      f(s.gstPaidClaimable),
+      f(s.gstPaidNonClaimable),
+      f(s.netGstPayable),
+    ]).toEqual(["180.00", "108.00", "10.00", "72.00"]);
   });
 
-  it("handles empty arrays cleanly", () => {
-    const summary = calculateGstKpiSummary({
-      salesInvoices: [],
-      vendorInvoices: [],
-      expenses: [],
-    });
-
-    expect(summary.gstCollected).toBe(0);
-    expect(summary.gstPaidClaimable).toBe(0);
-    expect(summary.gstPaidNonClaimable).toBe(0);
-    expect(summary.netGstPayable).toBe(0);
+  it("empty data → all zero", () => {
+    const s = summarizeGst({ salesGst: [], purchases: [] });
+    expect(f(s.netGstPayable)).toBe("0.00");
+    expect(f(s.gstPaidNonClaimable)).toBe("0.00");
   });
 
-  it("handles null and undefined gstAmount entries without throwing", () => {
-    const summary = calculateGstKpiSummary({
-      salesInvoices: [{ gstAmount: null }, { gstAmount: "50.00" }],
-      vendorInvoices: [{ gstAmount: null, isGstEligible: true }],
-      expenses: [{ gstAmount: null, isGstEligible: false }],
+  it("null / undefined GST is skipped; eligibility missing counts as not claimable", () => {
+    const s = summarizeGst({
+      salesGst: [null, "50.00", undefined],
+      purchases: [{ gstAmount: null, isGstEligible: true }, { gstAmount: "5.00" }],
     });
-
-    expect(summary.gstCollected).toBe(50);
-    expect(summary.gstPaidClaimable).toBe(0);
-    expect(summary.gstPaidNonClaimable).toBe(0);
-    expect(summary.netGstPayable).toBe(50);
+    expect(f(s.gstCollected)).toBe("50.00");
+    expect(f(s.gstPaidClaimable)).toBe("0.00");
+    expect(f(s.gstPaidNonClaimable)).toBe("5.00");
   });
 
-  it("reflects negative net payable when input GST exceeds collected output GST", () => {
-    const summary = calculateGstKpiSummary({
-      salesInvoices: [{ gstAmount: 50 }],
-      vendorInvoices: [{ gstAmount: 100, isGstEligible: true }],
-      expenses: [],
+  it("net payable can be negative when input GST exceeds output GST", () => {
+    const s = summarizeGst({
+      salesGst: [50],
+      purchases: [{ gstAmount: 100, isGstEligible: true }],
     });
+    expect(f(s.netGstPayable)).toBe("-50.00");
+  });
 
-    expect(summary.netGstPayable).toBe(-50);
+  it("sums exactly (no float drift): 0.1 + 0.2", () => {
+    expect(f(summarizeGst({ salesGst: ["0.10", "0.20"], purchases: [] }).gstCollected)).toBe(
+      "0.30"
+    );
+  });
+});
+
+describe("gstInUnpaidSales", () => {
+  it("GST share of the outstanding amount: 180/1180 × 590 = 90", () => {
+    const v = gstInUnpaidSales([
+      { invoiceAmount: "1000.00", gstAmount: "180.00", outstandingAmount: "590.00" },
+      { invoiceAmount: "500.00", gstAmount: "90.00", outstandingAmount: "0.00" }, // paid
+      { invoiceAmount: "500.00", gstAmount: null, outstandingAmount: "500.00" }, // no GST
+    ]);
+    expect(f(v)).toBe("90.00");
+  });
+});
+
+describe("gstOnUnpaidEligiblePurchases", () => {
+  it("only eligible, unpaid bills with GST", () => {
+    const v = gstOnUnpaidEligiblePurchases([
+      { gstAmount: "18.00", isGstEligible: true, outstandingAmount: "1.00" },
+      { gstAmount: "50.00", isGstEligible: false, outstandingAmount: "100.00" },
+      { gstAmount: "70.00", isGstEligible: true, outstandingAmount: "0.00" },
+      { gstAmount: null, isGstEligible: true, outstandingAmount: "10.00" },
+    ]);
+    expect(f(v)).toBe("18.00");
+  });
+});
+
+describe("splitAtToday", () => {
+  const t = (s: string) => new Date(s);
+  const today = t("2026-12-07T00:00:00Z");
+
+  it("period spanning today → past ends 1 ms before today, future starts today", () => {
+    const r = splitAtToday(
+      { from: t("2026-12-01T00:00:00Z"), to: t("2026-12-31T23:59:59Z") },
+      today
+    );
+    expect(r.past).toEqual({ from: t("2026-12-01T00:00:00Z"), to: t("2026-12-06T23:59:59.999Z") });
+    expect(r.future).toEqual({ from: today, to: t("2026-12-31T23:59:59Z") });
+  });
+
+  it("entirely past → no future; entirely future → no past", () => {
+    expect(
+      splitAtToday({ from: t("2026-11-01T00:00:00Z"), to: t("2026-11-30T23:59:59Z") }, today).future
+    ).toBeNull();
+    const fut = splitAtToday(
+      { from: t("2026-12-10T00:00:00Z"), to: t("2026-12-20T00:00:00Z") },
+      today
+    );
+    expect(fut.past).toBeNull();
+    expect(fut.future!.from).toEqual(t("2026-12-10T00:00:00Z"));
+  });
+
+  it("period that is exactly today → future only", () => {
+    const r = splitAtToday({ from: today, to: t("2026-12-07T23:59:59Z") }, today);
+    expect(r.past).toBeNull();
+    expect(r.future).toEqual({ from: today, to: t("2026-12-07T23:59:59Z") });
   });
 });

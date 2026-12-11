@@ -1,6 +1,13 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-11 — P2-T1 part 2: dashboard formulas
+- Branch: `feat/P2-T1-domain-part2`. Pure refactor; behaviour kept on purpose (P2-T6 changes the metrics, with compliance wording).
+- `summarizeGst`, `gstInUnpaidSales`, `gstOnUnpaidEligiblePurchases`, `splitAtToday`. Dashboard service now loads data and calls them.
+- Found: `tests/unit/gst-kpis.test.ts` defined its own `calculateGstKpiSummary` and tested that — production code was untested. Replaced.
+- Verified identical output: built `dev` and the branch against the same seeded DB and diffed every ₹ figure on `/dashboard` and `/cash-flow` for 4 date ranges (120 values).
+- P2-T1 closed; `gstAnalyticsService` (rate mix, trend) left for P2-T6, which removes the rate mix.
+
 ## 2026-12-11 — P2-T3 part 1: one overdue rule
 - Branch: `feat/P2-T3-overdue-rule`. No schema change (the enum migration is part 2, gated).
 - Replaced the server-time copies (`today.setHours(0,0,0,0)`, `new Date(dueDate) < today`, `Number(outstanding) > 0`) at 10+ call sites in 9 files with `todayIST()` + `isOverdue` (imported as `isBillOverdue` where pages had a local `isOverdue`). Prisma filters use `dueDate < todayIST()`; works because due dates are stored at 00:00 UTC.
