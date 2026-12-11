@@ -1,6 +1,17 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-11 — P2-T4a: party fields [HUMAN GATE: migration]
+- Split P2-T4. Part a: additive fields plus edit pages. Part b, Collector row scoping, changes authorisation, so it waits for the owner (AGENTS §6).
+- GSTIN check character: the standard mod-36 check digit, verified against 4 published GSTINs before relying on it.
+- `coveredBy43Bh` (plan C12) was deliberately left out. It would put a 43B(h) notion in the UI while R1–R3 are still `pending` CA review (AGENTS rule 14). Vendor hints say "recorded for later" and make no legal claim.
+- Cross-review (Sonnet), no blockers. Fixed:
+  - GSTINs without a PAN in the middle (e.g. UN bodies) are accepted when the check character matches. Length and character errors now have their own messages.
+  - Agreed payment days need "written agreement: yes".
+  - Credit days allow up to 3,650, so older records stay editable.
+  - One shared `parseAmountInput` in `lib/money.ts` replaces three local copies and refuses "1e3" and amounts that would overflow.
+- Customers and vendors had no edit path at all. Added edit pages that reuse the add form, with audited updates (`Customer`/`Vendor` added to the audited entities). Actions now use zod (`lib/validation/parties.ts`), replacing the old `formData.get` casts and the `console.error` call.
+
 ## 2026-12-11 — P2-T2c: adjustments and credit notes [HUMAN GATE: money]
 - `applyEntry(current, kind, amount)` generalizes `applyAllocation` to all three ledger columns. One `settle()` path in the receipt service: lock, ledger, apply, write, cache, audit.
 - New permission `receipt:adjust` (Owner, Accounts), as agreed with the owner.

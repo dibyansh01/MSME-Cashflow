@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { authorize, type Authorized } from '@/lib/auth/guard'
 import { withTenantTransaction } from '@/lib/db/tenant'
-import { d, formatINR, MoneyError, type Decimal } from '@/lib/money'
+import { formatINR, parseAmountInput } from '@/lib/money'
 import { parseDateOnly, todayIST } from '@/lib/utils/date'
 import type { AllocationLine } from '@/lib/domain/receivables/allocation'
 import {
@@ -47,16 +47,8 @@ const ApplyInput = z.object({
   mode: z.enum(['OLDEST_FIRST', 'MANUAL'], { message: 'Choose how to apply the money' }),
 })
 
-/** Parses a money field exactly; refuses text and more than 2 decimals instead of rounding. */
-function money(raw: string): Decimal | null {
-  try {
-    const v = d(raw.replace(/,/g, '').trim())
-    return v.decimalPlaces() > 2 ? null : v
-  } catch (e) {
-    if (e instanceof MoneyError) return null
-    throw e
-  }
-}
+/** Exact amount from the form (lib/money parseAmountInput): no rounding, no exponents. */
+const money = parseAmountInput
 
 /** Per-invoice amounts typed in the form (`alloc:<invoiceId>`); blank fields are skipped. */
 function manualLines(formData: FormData): { ok: true; lines: AllocationLine[] } | { ok: false; error: string } {

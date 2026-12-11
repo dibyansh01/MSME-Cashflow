@@ -243,6 +243,16 @@ export default async function CustomersPage({
                   >
                     {c.name}
                   </Link>
+                  {(c.gstin || c.segment) && (
+                    <div className="text-xs font-normal text-muted-foreground">
+                      {[c.gstin, c.segment].filter(Boolean).join(' · ')}
+                    </div>
+                  )}
+                  {can(auth.role, 'customer:create') && (
+                    <Link href={`/customers/${c.id}/edit`} className="text-xs font-normal text-muted-foreground hover:underline">
+                      Edit
+                    </Link>
+                  )}
                 </td>
                 <td className="p-3">
                   {(() => {

@@ -1,6 +1,7 @@
 # Changelog
 ## [Unreleased]
 ### Added
+- **P2-T4a Customer and vendor details** (migration `20261211210000_party_fields`): customers get GSTIN, credit limit and segment; vendors get GSTIN, Udyam number, MSME category, written-agreement flag and agreed payment days. GSTIN is checked for format and check character. New **Edit** pages for customers and vendors (previously they couldn't be changed). Adds and edits are recorded in the Audit Log. No legal deadline is computed from the vendor fields yet.
 - **P2-T2c Adjustments and credit notes:** on an invoice, Owner and Accounts can record TDS deducted by the customer, a discount, an accepted short payment, a write-off, or a credit note (number unique per company). They lower the outstanding but are not counted as cash collected. New permission `receipt:adjust`. No database change.
 - **P2-T2b Receipts:** one payment can settle several invoices (oldest due first, or amounts typed per invoice); anything left stays **on account** as an advance and can be applied later. New pages **Receipts** (`/receipts`, with total held on account), **Record a receipt** (`/receipts/new`) and receipt detail (`/receipts/[id]`). Invoices link to their receipts. No database change.
 ### Security

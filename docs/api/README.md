@@ -14,13 +14,13 @@ Specifications for server actions, route handlers, and export APIs.
 ## Server actions
 | Action | File | Permission |
 |---|---|---|
-| `createCustomer` | `app/customers/actions.ts` | `customer:create` |
+| `createCustomer` / `updateCustomer` | `app/customers/actions.ts` | `customer:create` |
 | `createInvoice` | `app/invoices/actions.ts` | `invoice:create` |
 | `addPayment` | `app/invoices/[id]/payment/actions.ts` | `receipt:record` |
 | `recordReceipt` / `applyOnAccount` | `app/receipts/actions.ts` | `receipt:record` |
 | `addAdjustment` / `addCreditNote` | `app/invoices/[id]/adjust/actions.ts` | `receipt:adjust` |
 | `createFollowUpAction` | `app/invoices/[id]/followup/actions.ts` | `followup:create` |
-| `createVendor` | `app/vendors/actions.ts` | `vendor:create` |
+| `createVendor` / `updateVendor` | `app/vendors/actions.ts` | `vendor:create` |
 | `createVendorInvoice` | `app/vendor-invoices/actions.ts` | `payable:create` |
 | `addVendorPayment` | `app/vendor-invoices/[id]/payment/actions.ts` | `payable:pay` |
 | `createExpense` | `app/expenses/actions.ts` | `expense:create` |
@@ -68,3 +68,6 @@ Every action above that creates an invoice, vendor bill, expense or payment writ
 - `addAdjustment(formData)`: `invoiceId`, `type` (`TDS|DISCOUNT|SHORT_PAY|WRITE_OFF`), `amount` (≤ 2 decimals), `date` (YYYY-MM-DD, not future), optional `notes`.
 - `addCreditNote(formData)`: `invoiceId`, `creditNoteNo` (≤ 50 chars, unique per company; a same-moment duplicate is caught by the unique index), `amount`, `date`, optional `notes`.
 - Both lock the invoice, check against the ledger balance, write the row and the invoice's cached balance with audit rows in one transaction. Returns `{ success, message: "… Outstanding is now ₹X." }` or `{ error }`.
+
+### Customers and vendors (P2-T4a)
+- `createCustomer` / `updateCustomer` (`app/customers/actions.ts`, permission `customer:create`) and `createVendor` / `updateVendor` (`app/vendors/actions.ts`, `vendor:create`). Input is validated with zod (`lib/validation/parties.ts`): GSTIN via `checkGstin` (`lib/domain/parties/identifiers.ts`), Udyam via `checkUdyam`, money as exact Decimal (commas allowed, ≥ 0, ≤ 2 decimals), days 0–365. Updates take a hidden `id` and the **whole form**: a field left out is saved as empty. Another company's id returns "… not found." Amounts in every money form go through `parseAmountInput` (`lib/money.ts`): digits with commas and ≤ 2 decimals only, no exponents, at most DECIMAL(14,2). Each write has an `AuditLog` row (`Customer` / `Vendor`, before/after for updates).
