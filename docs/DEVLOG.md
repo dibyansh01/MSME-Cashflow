@@ -6,6 +6,7 @@
 - `summarizeGst`, `gstInUnpaidSales`, `gstOnUnpaidEligiblePurchases`, `splitAtToday`. Dashboard service now loads data and calls them.
 - Found: `tests/unit/gst-kpis.test.ts` defined its own `calculateGstKpiSummary` and tested that — production code was untested. Replaced.
 - Verified identical output: built `dev` and the branch against the same seeded DB and diffed every ₹ figure on `/dashboard` and `/cash-flow` for 4 date ranges (120 values).
+- Cross-review (Sonnet): no blockers, equivalence confirmed formula by formula. Added precision and boundary tests, renamed `Range` → `PeriodRange`, doc note that labels aren't an ITC determination.
 - P2-T1 closed; `gstAnalyticsService` (rate mix, trend) left for P2-T6, which removes the rate mix.
 
 ## 2026-12-11 — P2-T3 part 1: one overdue rule

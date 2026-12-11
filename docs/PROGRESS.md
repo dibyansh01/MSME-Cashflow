@@ -94,6 +94,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - Dashboard GST figures (collected, claimable, net payable, "cash blocked", "credit pending") and the actuals-vs-projection split moved to `lib/domain/gst/kpis.ts` and `lib/domain/cashflow/period.ts`.
 - **Test gap closed:** the old GST KPI test checked its own copy of the formula, not the app's code. It now tests the real code.
 - Formulas written down with examples: `docs/domain/dashboard-metrics.md`.
+- **Cross-review (Sonnet): no blockers** (each formula checked as identical).
 
 ### 2026-12-11: P2-T3 part 1 — one "overdue" rule, India date, everywhere
 **What you get:** every screen and every download agree on what is overdue, using the date in India.

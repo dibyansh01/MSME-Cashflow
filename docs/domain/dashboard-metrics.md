@@ -1,5 +1,7 @@
 # Dashboard GST and cash-flow figures (as built; P2-T1)
 
+Labels such as "claimable" and "credit pending" are internal names for the formulas below, not an ITC determination.
+
 Code: `lib/domain/gst/kpis.ts`, `lib/domain/cashflow/period.ts` (pure, tested in `tests/unit/gst-kpis.test.ts`). This page describes the **current** behaviour so it can be changed deliberately. P2-T6 replaces several of these (plan items C4–C6), and any GST wording shown to users must follow `docs/domain/compliance-rules.md`.
 
 ## GST summary (for the selected period)

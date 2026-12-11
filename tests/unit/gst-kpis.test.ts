@@ -69,6 +69,13 @@ describe("gstInUnpaidSales", () => {
     ]);
     expect(f(v)).toBe("90.00");
   });
+
+  it("is not rounded inside the formula: 100/1100 × 1000 = 90.9090…", () => {
+    const v = gstInUnpaidSales([
+      { invoiceAmount: "1000.00", gstAmount: "100.00", outstandingAmount: "1000.00" },
+    ]);
+    expect(v.toFixed(6)).toBe("90.909091");
+  });
 });
 
 describe("gstOnUnpaidEligiblePurchases", () => {
@@ -106,6 +113,20 @@ describe("splitAtToday", () => {
     );
     expect(fut.past).toBeNull();
     expect(fut.future!.from).toEqual(t("2026-12-10T00:00:00Z"));
+  });
+
+  it("fully past period keeps its own end", () => {
+    const r = splitAtToday(
+      { from: t("2026-11-01T00:00:00Z"), to: t("2026-11-30T23:59:59Z") },
+      today
+    );
+    expect(r.past).toEqual({ from: t("2026-11-01T00:00:00Z"), to: t("2026-11-30T23:59:59Z") });
+  });
+
+  it("period ending exactly at today's start → past to 1 ms before, future of one instant", () => {
+    const r = splitAtToday({ from: t("2026-12-01T00:00:00Z"), to: today }, today);
+    expect(r.past!.to).toEqual(t("2026-12-06T23:59:59.999Z"));
+    expect(r.future).toEqual({ from: today, to: today });
   });
 
   it("period that is exactly today → future only", () => {

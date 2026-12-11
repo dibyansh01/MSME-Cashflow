@@ -3,12 +3,12 @@
  * the part before today is reported from actual payments, the part from today on from
  * bills falling due. Pure; the caller passes `todayStart`.
  */
-export type Range = { from: Date; to: Date };
+export type PeriodRange = { from: Date; to: Date };
 
 export function splitAtToday(
-  period: Range,
+  period: PeriodRange,
   todayStart: Date
-): { past: Range | null; future: Range | null } {
+): { past: PeriodRange | null; future: PeriodRange | null } {
   const past =
     period.from < todayStart
       ? {
