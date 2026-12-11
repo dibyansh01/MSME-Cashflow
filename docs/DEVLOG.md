@@ -14,12 +14,12 @@
 ## 2026-12-11 — P1-T6: Audit log [HUMAN GATE]
 - Branch: `feat/P1-T6-audit-log`. Owner asked to proceed autonomously through the plan.
 - Migration `20261211080000_audit_log`: `AuditLog` + enum `AuditAction`, strict RLS policy, app role `INSERT, SELECT` only (P1-T4b default privileges had granted UPDATE/DELETE; revoked). Payment FKs `CASCADE` → `RESTRICT` (plan revision C). Generated with `prisma migrate diff` (no shadow-DB rights locally). Rollback → re-apply tested.
-- `lib/audit.ts`: explicit `writeAudit(tx, …)`; money serialised as exact strings; validation throws on programmer error (missing before/after). Chose explicit calls + a static guard test over a Prisma extension or DB triggers (ADR 0003).
+- `lib/audit.ts`: explicit `writeAudit(tx, …)`; money serialised as exact strings; validation throws on programmer error (missing before/after). Chose explicit calls + a static guard test over a Prisma extension or DB triggers (ADR 0010).
 - Payments: moved validation inside the transaction behind `SELECT … FOR UPDATE`, formula extracted to `lib/domain/settlement.ts`. Closes the BACKLOG race item early (was planned for P2-T2). Integration test fires two payments concurrently: exactly one succeeds.
 - `/audit` page (Owner only, new permission `audit:view`), sidebar "System" group.
 - Tests: 305 unit, 56 integration. Guard test proven to fail when a `writeAudit` is removed. E2E on production build: OWNER 200, ACCOUNTS → /no-access, signed out → /login.
 - Logged to BACKLOG: audit retention; payment reversal flow needed now that deletes are restricted.
-- Cross-review (Sonnet): no blockers. Applied: settlement starts from stored `paidAmount` (opening paid amount was being dropped — pre-existing bug), `console.error` → `logger.error` + `errorMeta` (name/code only) in 4 actions, try/catch on payment transactions, ADR 0003 states org-delete purge and guard limits. BACKLOG: zod for payment free-text fields; one-off data check for bills hit by the old bug.
+- Cross-review (Sonnet): no blockers. Applied: settlement starts from stored `paidAmount` (opening paid amount was being dropped — pre-existing bug), `console.error` → `logger.error` + `errorMeta` (name/code only) in 4 actions, try/catch on payment transactions, ADR 0010 states org-delete purge and guard limits. BACKLOG: zod for payment free-text fields; one-off data check for bills hit by the old bug.
 
 ## 2026-12-10 — P1-T5: Permissions (merged into dev)
 - Branch: `feat/P1-T5-permissions`. Owner asked to proceed autonomously.

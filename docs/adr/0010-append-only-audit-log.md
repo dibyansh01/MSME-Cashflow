@@ -1,4 +1,4 @@
-# 0003. Append-only audit log written in the same transaction
+# 0010. Append-only audit log written in the same transaction
 
 - **Date:** 2026-12-11
 - **Status:** Accepted

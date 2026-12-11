@@ -23,6 +23,8 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [-] P1-T7 Auth hardening (do only: login rate-limit + invite users now; MFA/password-reset later at P6) **[HUMAN GATE]**
 - [-] P1-T8 Onboarding shell (minimal empty states only)
 
+**Phase 1 exit criteria (checked 2026-12-11):** all money Decimal ✅ · two orgs isolated by tests on real Postgres with RLS ✅ · audit log live ✅ (dev; production after Supabase setup) · permissions enforced server-side ✅ · docs + ADRs 0001–0003 ✅. **Still open before Phase 2:** P1-T7 slice (needs your OK: auth change), Supabase production setup (yours).
+
 ## Phase 2 — Domain correctness (weeks 6–8)
 - [ ] P2-T1 Domain layer extraction (`lib/domain/*`)
 - [ ] P2-T2 Ledger upgrade: receipts, allocations, adjustments, credit notes **[HUMAN GATE]**
@@ -87,6 +89,10 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 
 ## Change log (latest first): what each task changed, in plain language
 
+### 2026-12-11: Phase 1 exit check (docs only)
+- New ADR 0003 "Overdue is computed, never stored" (planned in Part B2, required by the Phase 1 exit criteria). Found the overdue rule copied in 5 places using server time instead of India time; fix scheduled in P2-T3.
+- Audit-log ADR renumbered 0003 → **0010** (0001–0009 are reserved by the plan).
+
 ### 2026-12-11: PX-T1 Pilot script (Weekly Cash Plan PDF from Tally exports)
 **What you get:** a way to start pilots this Monday, before the real importer exists.
 - Run `npm run pilot:plan` with a firm's Tally **Bills Receivable** and **Bills Payable** exports (Excel or CSV) and today's bank balance. Out comes a one-page PDF: cash today, 13-week balance chart with the first short week, whom to chase, which bills are due, the assumptions behind it, and the disclaimer.
@@ -108,7 +114,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - **Cross-review (Sonnet): no blockers.** Also applied: errors logged without customer data, payment failures show a plain message, ADR wording made exact.
 - **Database:** migration `20261211080000_audit_log`; rollback tested; runbook updated. Run it on Supabase with the rest when you do the production setup.
 - **Tests:** 305 unit, 56 integration (incl. two simultaneous payments, app role can't edit/delete audit rows, other company can't see them). Verified on a production build: Owner opens `/audit`, Accounts is refused, signed-out goes to login.
-- Files: `prisma/schema.prisma`, migration, `lib/audit.ts`, `lib/domain/settlement.ts`, 5 money actions, `app/audit/page.tsx`, `components/Sidebar.tsx`, `lib/auth/permissions.ts`, `lib/db/tenant.ts`, `lib/db/users.ts`, `lib/utils/date.ts`, tests, docs (ADR 0003, `docs/domain/settlement.md`, runbook, data model, roles, API, README).
+- Files: `prisma/schema.prisma`, migration, `lib/audit.ts`, `lib/domain/settlement.ts`, 5 money actions, `app/audit/page.tsx`, `components/Sidebar.tsx`, `lib/auth/permissions.ts`, `lib/db/tenant.ts`, `lib/db/users.ts`, `lib/utils/date.ts`, tests, docs (ADR 0010, `docs/domain/settlement.md`, runbook, data model, roles, API, README).
 
 ### 2026-12-10: P1-T5 Permissions (merged into dev)
 **What you get:** each person only sees and does what their job needs. Before this, every signed-in user could open every page and export every report.
