@@ -2,7 +2,7 @@ import { getTenantClient } from '@/lib/db/tenant';
 import { getNextNDays, todayIST } from '@/lib/utils/date';
 import { getCustomerRiskSummary } from '@/lib/services/customerRiskService';
 import { daysOverdue, agingBucket } from '@/lib/domain/receivables/aging';
-import { gstInUnpaidSales, gstOnUnpaidEligiblePurchases, summarizeGst } from '@/lib/domain/gst/kpis';
+import { gstInUnpaidSales, netGstOnUnpaidSales, summarizeGst } from '@/lib/domain/gst/kpis';
 import { splitAtToday } from '@/lib/domain/cashflow/period';
 import {
     d,
@@ -112,7 +112,7 @@ export async function getDashboardData(range: DateRange | undefined, orgId: stri
     const overdueCustomersCount = Object.keys(customerOverdueMap).length;
 
     // ============================================
-    // 2. CASH-OUT & NET CASH (FILTERED BY DATE)
+    // 2. CASH-OUT & NET CASH MOVEMENT (FILTERED BY DATE)
     // ============================================
 
     const expenses = await db.expense.aggregate({
@@ -138,7 +138,8 @@ export async function getDashboardData(range: DateRange | undefined, orgId: stri
     const totalVendorPaymentAmount = vendorPayments._sum.amount ? d(vendorPayments._sum.amount) : zero();
 
     const totalCashOut = add(totalExpenseAmount, totalVendorPaymentAmount);
-    const netCashPosition = sub(totalCollected, totalCashOut);
+    // Money in minus money out in the period: movement, not a bank balance (plan item C4).
+    const netCashMovement = sub(totalCollected, totalCashOut);
 
     // ============================================
     // 3. VENDOR PAYABLES (FILTERED BY DATE - Invoices generated)
@@ -339,8 +340,11 @@ export async function getDashboardData(range: DateRange | undefined, orgId: stri
     // 7. GST CASHFLOW INSIGHTS (formulas in lib/domain/gst/kpis.ts)
     // ============================================
 
-    const gstCashBlocked = gstInUnpaidSales(invoices);
-    const gstCreditPending = gstOnUnpaidEligiblePurchases(vendorInvoices);
+    const netGstOnUnpaid = netGstOnUnpaidSales({
+        gstCollected,
+        gstPaidClaimable,
+        gstInUnpaid: gstInUnpaidSales(invoices),
+    });
 
     return {
         snapshot: {
@@ -352,7 +356,7 @@ export async function getDashboardData(range: DateRange | undefined, orgId: stri
         },
         cashOut: {
             totalCashOut: roundHalfUp2(totalCashOut).toNumber(),
-            netCashPosition: roundHalfUp2(netCashPosition).toNumber(),
+            netCashMovement: roundHalfUp2(netCashMovement).toNumber(),
             vendorPayables: roundHalfUp2(totalVendorOutstanding).toNumber(),
             vendorOverdue: roundHalfUp2(totalVendorOverdue).toNumber()
         },
@@ -376,8 +380,7 @@ export async function getDashboardData(range: DateRange | undefined, orgId: stri
             gstPaidClaimable: roundHalfUp2(gstPaidClaimable).toNumber(),
             gstPaidNonClaimable: roundHalfUp2(gstPaidNonClaimable).toNumber(),
             netGstPayable: roundHalfUp2(netGstPayable).toNumber(),
-            gstCashBlocked: roundHalfUp2(gstCashBlocked).toNumber(),
-            gstCreditPending: roundHalfUp2(gstCreditPending).toNumber()
+            netGstOnUnpaid: roundHalfUp2(netGstOnUnpaid).toNumber()
         }
     };
 }

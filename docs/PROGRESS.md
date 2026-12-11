@@ -31,7 +31,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [x] P2-T3 Computed status (remove stored OVERDUE) — part 1 2026-12-11 (one overdue rule, India date, everywhere); part 2 2026-12-11 (status enum `PaymentStatus` without OVERDUE, migration `20261211150000_payment_status_enum`)
 - [~] P2-T4 Party fields: GSTIN, credit limit, Udyam/MSE data, COLLECTOR row scoping — **part a done** 2026-12-11 (fields, edit pages; migration `20261211210000_party_fields`); part b (assign customers to a Collector, who then sees only those) waits for your OK: it changes who can see what
 - [x] P2-T5 Customer-level promise-to-pay: done 2026-12-11. Part a: promises, computed status, follow-up link, `/promises`. Part b: customer risk from the broken-promise share.
-- [ ] P2-T6 Fix metrics: ITC clock, GST drag, rename Net Cash, remove GST rate-mix
+- [~] P2-T6 Fix metrics: **part a done** 2026-12-11 (rename Net Cash, GST on unpaid sales C6, remove GST credit pending and rate mix, demote leakage). ITC 180-day clock waits for CA approval of rule R6 and moves to P4-T4.
 - [-] P2-T7 Separate UI task (folded into each task's own PR)
 
 ## Pilot script (throwaway; brought forward 2026-12-10: start right after P1-T5 or in parallel)
@@ -88,6 +88,19 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-11: P2-T6a Dashboard figures corrected
+**What you get:** the dashboard no longer overstates or mislabels money.
+- **Net cash movement** (was "Net Cash Position"): money received minus money paid out in the period. The real bank-balance position comes in Phase 4.
+- **Net GST on Unpaid Sales** (was "GST Cash Blocked"): it subtracts the GST you marked eligible on purchases, then takes the share of sales still unpaid. Example: ₹720 net GST with half the sales unpaid shows ₹360 instead of ₹900.
+- **Removed:**
+  - "GST Credit Pending": its "unlocked by paying vendors" framing wasn't accurate.
+  - The GST rate-mix chart.
+- The leakage audit is now one line: **GST Not Marked Eligible**, with the top categories and vendors.
+- GST labels no longer state tax rules ("claimable", "ITC", "liability", s.17(5)). They say "marked eligible", and estimates say to confirm with your CA.
+- **Not done:** the 180-day ITC clock. Its rule (R6) is still waiting for CA review.
+- **No database change.**
+- **Tests:** 6 new unit tests covering the example, more input GST than output, nothing collected, no GST, the cap, and no rounding inside.
 
 ### 2026-12-11: P2-T5b Customer risk from promises
 **What you get:** "High risk" now reflects whether a customer keeps their word, not just how many promises they broke.

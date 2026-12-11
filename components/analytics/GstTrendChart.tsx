@@ -84,7 +84,7 @@ export function GstTrendChart({ data }: GstTrendChartProps) {
                     <Line
                         type="monotone"
                         dataKey="paidClaimable"
-                        name="GST Paid (Claimable)"
+                        name="GST on purchases (marked eligible)"
                         stroke="#10B981" // Green
                         strokeWidth={3}
                         dot={{ r: 4, fill: '#10B981', strokeWidth: 2, stroke: '#fff' }}

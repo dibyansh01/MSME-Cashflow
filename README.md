@@ -21,7 +21,7 @@ Beyond standard bookkeeping, **MSME CashFlow** bridges the gap between daily ope
 3. [Core Modules & Features](#-core-modules--features)
    - [1. Executive Owner Dashboard](#1-executive-owner-dashboard)
    - [2. Cash Flow Forecasting & Analytics](#2-cash-flow-forecasting--analytics)
-   - [3. GST Intelligence & Leakage Audit](#3-gst-intelligence--leakage-audit)
+   - [3. GST Insights](#3-gst-insights)
    - [4. Customers & Invoicing (Cash-In)](#4-customers--invoicing-cash-in)
    - [5. Collections & Follow-ups Queue](#5-collections--follow-ups-queue)
    - [6. Vendors & Payables (Cash-Out)](#6-vendors--payables-cash-out)
@@ -65,10 +65,10 @@ Beyond standard bookkeeping, **MSME CashFlow** bridges the gap between daily ope
 Small and medium enterprises often fail not from lack of profitability, but from **illiquidity**—cash trapped in overdue receivables, unoptimized vendor payables, and blocked GST credits.
 
 **MSME CashFlow solves four critical operational challenges:**
-1. **Uncertain Cash Position:** Real-time calculation of net bankable cash (`Actual Inflows - Actual Outflows`), distinct from accrued accounting book profits.
-2. **Receivables Aging & Broken Commitments:** Automatically tracks promised payment dates and flags repeat defaulters before credit limits are exceeded.
-3. **GST Cash Flow Traps:** Clarifies how much GST is physically stuck in unpaid sales invoices and how much Input Tax Credit (ITC) is waiting to be unlocked by clearing vendor dues.
-4. **GST Leakage Audit:** Identifies non-claimable GST paid on ineligible business expenses (e.g., food, entertainment, motor vehicles) that directly reduces bottom-line profitability.
+1. **Uncertain Cash Position:** Shows the net cash movement for a period (money in minus money out). The bank-balance-based cash position and 13-week forecast arrive in Phase 4.
+2. **Receivables Aging & Broken Commitments:** Logs customers' promises to pay, marks each kept or broken from receipts, and flags customers who break most of them.
+3. **GST and Unpaid Sales:** Estimates how much of the period's net GST relates to sales customers haven't paid yet.
+4. **GST Not Marked Eligible:** One line showing GST on bills you didn't mark as eligible in the period. Whether GST can be claimed is for your CA to confirm.
 
 ---
 
@@ -134,14 +134,13 @@ flowchart TD
 - **Route:** `/dashboard`
 - **Real-Time Financial Telemetry:**
   - **Business & Cash Snapshot:** Total Invoiced, Payment Collected, Total Outstanding, Total Overdue, and count of Overdue Customers.
-  - **Cash-Out & Net Cash Position:** Total Cash Out (Expenses + Vendor Payments) alongside a prominent **Net Cash Position** card showing real liquidity (`+₹` or `-₹`).
-  - **GST Snapshot:** Real-time counters for GST Collected (Output Tax), GST Paid (Claimable ITC), GST Paid (Blocked/Non-Claimable), and estimated Net GST Payable to the government.
+  - **Cash-Out & Net Cash Movement:** Total Cash Out (Expenses + Vendor Payments) alongside a **Net cash movement** card: money received minus money paid out in the period (`+₹` or `-₹`). It is not a bank balance.
+  - **GST Snapshot:** GST on sales, GST on purchases marked eligible and not marked eligible, and Net GST (estimate) = sales GST minus purchase GST marked eligible. These are estimates; GST dues are for your CA to confirm.
   - **GST Cashflow Insights:**
-    - **GST Cash Blocked:** Tax charged on credit invoices where customers have not yet paid.
-    - **GST Credit Pending:** Input Tax Credits waiting to be unlocked upon paying outstanding vendor bills.
+    - **Net GST on Unpaid Sales:** The period's net GST (GST on sales minus GST marked eligible on purchases), in proportion to the sales customers haven't paid yet. This is an estimate.
 - **Operational Intelligence:**
   - **Upcoming Follow-ups:** Ranked timeline of scheduled collection calls and meetings for the selected date window.
-  - **High-Risk Defaulters Table:** Pinpoints clients with broken promises and debt age exceeding 60 days.
+  - **High-Risk Customers Table:** Customers more than 60 days overdue, or who owe money and broke at least 2 promises and at least half of their promises. Shown as "2 of 5".
   - **Aging Summary:** Distribution across `0-30`, `31-60`, `61-90`, and `90+` day buckets.
   - **Top Defaulters:** Top 5 debtors ranked by total overdue exposure.
 - **Interactive Global Filtering:** Quick presets (`Next 30 Days`, `Next 7 Days`, `This Month`, `Last Month`, `Last 3 Months`, `Custom Range`).
@@ -155,15 +154,10 @@ flowchart TD
   - **Projected Future Outflows:** Outstanding vendor bills scheduled for settlement based on due dates.
   - **Net Projected Cash Flow:** Forecasts potential liquidity shortfalls before they impact payroll or operations.
 
-### 3. GST Intelligence & Leakage Audit
+### 3. GST Insights
 - **Route:** `/gst-analytics`
-- **Visual Analytics Powered by Recharts:**
-  - **GST Collected vs Paid Trend:** Multi-bar temporal chart comparing Output GST liabilities against Input Tax Credits month-over-month, week-over-week, or year-over-year.
-  - **GST Rate Mix Breakdown:** Interactive donut/pie breakdown illustrating business distribution across standard brackets (`0%`, `5%`, `12%`, `18%`, `28%`).
-  - **GST Leakage Audit (Non-Claimable Tax):**
-    - **Breakdown by Expense Category:** Identifies where non-claimable GST is leaking (e.g., Office Catering, Travel, Fuel).
-    - **Breakdown by Vendor:** Identifies suppliers supplying goods or services where ITC cannot be legally claimed under Section 17(5) of the CGST Act.
-    - Shows exact percentage contribution to total cash leakage.
+  - **GST on Sales vs Purchases:** A chart comparing GST on sales with GST on purchases marked eligible, by week, month or year.
+  - **GST Not Marked Eligible:** One line with the period total and the largest categories and vendors. (The rate-mix chart and the leakage audit module were removed in P2-T6a.)
 
 ### 4. Customers & Invoicing (Cash-In)
 - **Routes:** `/customers`, `/customers/new`, `/invoices`, `/invoices/new`, `/invoices/[id]`
@@ -207,7 +201,7 @@ flowchart TD
 ### 8. Direct Expenses & Cost Accounting
 - **Routes:** `/expenses`, `/expenses/new`
 - **Immediate Cash Outflows:** Log operational expenses that bypass credit cycles (e.g., Salaries, Rent, Utilities, Daily Supplies).
-- **Tax Classification:** Mark whether GST paid on an expense is eligible for Input Tax Credit or constitutes non-recoverable expense leakage.
+- **GST eligible flag:** Mark whether GST on an expense is eligible, as your CA advises. It is used only for the estimates on the dashboard.
 - **Payment Modes:** `CASH`, `BANK`, `UPI`.
 
 ### 9. Universal Export Engine (Excel & PDF)
@@ -254,11 +248,11 @@ $$\text{Total Invoice Amount} = \text{Amount Entered}$$
 
 ---
 
-### Cash Flow & Net Position Calculation
+### Cash Flow & Net Cash Movement Calculation
 
 Implemented in `lib/services/dashboardService.ts`:
 
-$$\text{Net Cash Position} = \sum \text{PaymentEntry.amount} - \left( \sum \text{Expense.amount} + \sum \text{VendorPayment.amount} \right)$$
+$$\text{Net Cash Movement} = \sum \text{Receipt.amount}_{\text{in period}} - \left( \sum \text{Expense.amount} + \sum \text{VendorPayment.amount} \right)$$
 
 $$\text{Net Cash Flow (Forecast)} = (\text{Past Inflows} + \text{Projected Inflows}) - (\text{Past Outflows} + \text{Projected Outflows})$$
 
@@ -273,18 +267,17 @@ Where:
 $$\text{Net GST Payable} = \text{GST Collected} - \text{GST Paid (Claimable)}$$
 
 Where:
-- $\text{GST Collected} = \sum \text{Invoice.gstAmount}$ (Sales Output Tax).
-- $\text{GST Paid (Claimable)} = \sum \text{VendorInvoice.gstAmount}_{\text{eligible}} + \sum \text{Expense.gstAmount}_{\text{eligible}}$ (Input Tax Credit).
+- $\text{GST Collected} = \sum \text{Invoice.gstAmount}$ (GST on sales).
+- $\text{GST Paid (Claimable)} = \sum \text{VendorInvoice.gstAmount}_{\text{eligible}} + \sum \text{Expense.gstAmount}_{\text{eligible}}$ (GST on purchases you marked eligible).
 
-#### 1. GST Cash Blocked (Trapped in Unpaid Customer Invoices)
-When an enterprise issues an invoice, GST liability is incurred regardless of whether the customer has paid. The system computes the exact proportion of capital currently tied up in customer receivables:
+#### Net GST on Unpaid Sales (plan item C6)
+`lib/domain/gst/kpis.ts` (`netGstOnUnpaidSales`); worked example in `docs/domain/dashboard-metrics.md`.
 
-$$\text{GST Cash Blocked} = \sum_{\text{unpaid invoices}} \left( \frac{\text{Invoice.gstAmount}}{\text{Invoice.invoiceAmount} + \text{Invoice.gstAmount}} \right) \times \text{Invoice.outstandingAmount}$$
+$$\text{GST in unpaid sales} = \sum_{\text{unpaid invoices}} \frac{\text{gstAmount}}{\text{invoiceAmount} + \text{gstAmount}} \times \text{outstandingAmount}$$
 
-#### 2. GST Credit Pending (Blocked Behind Unpaid Vendor Bills)
-Input Tax Credit can generally only be safely claimed or utilized once vendor liabilities are discharged:
+$$\text{Net GST on Unpaid Sales} = \max(0,\ \text{GST Collected} - \text{GST Paid (Claimable)}) \times \min\left(1,\ \frac{\text{GST in unpaid sales}}{\text{GST Collected}}\right)$$
 
-$$\text{GST Credit Pending} = \sum_{\text{unpaid vendor bills}} \text{VendorInvoice.gstAmount} \quad (\text{where } \text{isGstEligible} = \text{true})$$
+"GST credit pending" was removed in P2-T6a because its framing was not accurate. A 180-day ITC clock (P4-T4) will replace it once the rule is CA-approved.
 
 ---
 
@@ -395,7 +388,7 @@ flowchart TD
 1. **Register Suppliers:** Navigate to **Cash Out > Vendors** and add your suppliers with their agreed payment cycles.
 2. **Log Vendor Invoices (Bills):** Go to **Cash Out > Vendor Invoices > + New**.
    - Enter the vendor bill number, invoice date, due date, and amount.
-   - **Crucial Compliance Step:** Check **Eligible for GST Input Tax Credit (ITC)** if the goods/services qualify under GST rules. If it is an ineligible expense (e.g., personal consumption or blocked credits under GST Section 17(5)), uncheck this box.
+   - **GST eligible:** Tick it if your CA treats the GST on this bill as eligible; leave it unticked otherwise. The app doesn't decide eligibility; it only uses the flag for estimates.
 3. **Prioritize via Payables Queue:** Go to **Cash Out > Payables Queue**.
    - The top section displays all **Overdue Payments** in red.
    - The second section displays bills **Due Soon (Next 7 Days)**.
@@ -403,13 +396,13 @@ flowchart TD
 
 ---
 
-### Workflow 4: Recording Expenses & Blocking Non-Claimable GST
+### Workflow 4: Recording Expenses
 
 1. Navigate to **Cash Out > Expenses > + New**.
 2. Select the operational category (e.g., *Salaries*, *Rent*, *Transport & Logistics*, *Office Expenses*).
 3. Specify the expense date, payment mode, and base amount.
 4. Enter the applicable GST rate.
-5. Select whether the GST is claimable. If you mark it as non-claimable, the tax amount will automatically flow into the **GST Leakage Audit** module on your analytics dashboard.
+5. Select whether the GST is claimable. If you mark it as non-claimable, the tax amount is included in **GST Not Marked Eligible** on the GST Insights page.
 
 ---
 
@@ -445,7 +438,7 @@ msme-cashflow/
 │   ├── dashboard/                    # Executive Owner Dashboard page
 │   ├── expenses/                     # Direct expense tracking, forms & server actions
 │   ├── followups/                    # CRM-style Debt Collections Queue page
-│   ├── gst-analytics/                # GST trends, rate mix, and leakage audit page
+│   ├── gst-analytics/                # GST on sales vs purchases; GST not marked eligible
 │   ├── invoices/                     # Sales invoices listing, creation form & actions
 │   │   └── [id]/                     # Detail view, payment history, followup timelines
 │   ├── login/                        # Secure authentication login page
@@ -457,7 +450,7 @@ msme-cashflow/
 │   ├── page.tsx                      # Root route redirector (routes to /dashboard)
 │   └── providers.tsx                 # Client providers wrapper (next-auth + next-themes)
 ├── components/                       # Shared layout components
-│   ├── analytics/                    # Recharts visual wrappers (GstTrendChart, GstRateMix, GstLeakageList)
+│   ├── analytics/                    # Recharts visual wrappers (GstTrendChart)
 │   ├── AppLayout.tsx                 # Responsive app frame with sidebar & header
 │   ├── Navbar.tsx                    # Top navigation bar
 │   ├── Sidebar.tsx                   # Collapsible desktop/mobile navigation sidebar

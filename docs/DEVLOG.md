@@ -1,6 +1,12 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-11 — P2-T6a: metric fixes (no CA-gated parts)
+- Split P2-T6. The ITC 180-day clock needs rule R6 (compliance-rules.md, CA review pending), and AGENTS.md forbids showing an unapproved rule. That part moves to P4-T4, which already has the CA gate.
+- C6 "uncollected share" = GST in unpaid sales ÷ GST on sales, over the same period's invoices. It is capped at 1 and is 0 when there's no GST, so there is no division by zero. Rounding happens only at display.
+- The GST wording on the dashboard and GST page now says "marked eligible" and "estimate; confirm with your CA" instead of making ITC claims. The README no longer cites s.17(5).
+- Removed `GstRateMixChart`, `GstLeakageList` and `gstOnUnpaidEligiblePurchases` (dead after the change).
+
 ## 2026-12-11 — P2-T5b: risk from promises
 - The rule is "≥ 2 broken and ≥ 50% of decided". The minimum of 2 keeps one bad week from flagging a new customer. The share keeps a customer who mostly keeps their word from being flagged. It is compared in integers (2 × broken ≥ decided), so there's no rounding at the edge.
 - OPEN promises are neither broken nor kept.

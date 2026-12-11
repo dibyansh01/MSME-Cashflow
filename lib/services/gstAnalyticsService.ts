@@ -19,11 +19,6 @@ export interface GstTrendItem {
     label: string;
 }
 
-export interface GstRateMixItem {
-    name: string;
-    value: number;
-}
-
 export interface LeakageItem {
     name: string;
     value: number;
@@ -32,7 +27,6 @@ export interface LeakageItem {
 
 export interface GstAnalyticsData {
     trendChartData: GstTrendItem[];
-    rateMixChartData: GstRateMixItem[];
     leakage: {
         totalLeakage: number;
         byCategory: LeakageItem[];
@@ -157,49 +151,7 @@ export async function getGstAnalyticsData(range?: DateRange, period: Period = 'm
         }));
 
     // ============================================
-    // 2. GST RATE MIX ANALYSIS
-    // ============================================
-
-    const mixData: Record<string, Prisma.Decimal> = {};
-
-    const addToMix = (rate: number | null, amount: Prisma.Decimal | null) => {
-        if (rate === null || amount === null) return;
-        const rKey = `${rate}%`;
-        mixData[rKey] = add(mixData[rKey] ?? zero(), amount);
-    };
-
-    await Promise.all([
-        db.invoice.findMany({
-            where: {
-                invoiceDate: { gte: fromStartOfDay, lte: toEndOfDay },
-                gstRate: { not: null }
-            },
-            select: { gstRate: true, gstAmount: true }
-        }).then((res: any[]) => res.forEach((r: any) => addToMix(r.gstRate, r.gstAmount))),
-
-        db.vendorInvoice.findMany({
-            where: {
-                invoiceDate: { gte: fromStartOfDay, lte: toEndOfDay },
-                gstRate: { not: null }
-            },
-            select: { gstRate: true, gstAmount: true }
-        }).then((res: any[]) => res.forEach((r: any) => addToMix(r.gstRate, r.gstAmount))),
-
-        db.expense.findMany({
-            where: {
-                expenseDate: { gte: fromStartOfDay, lte: toEndOfDay },
-                gstRate: { not: null }
-            },
-            select: { gstRate: true, gstAmount: true }
-        }).then((res: any[]) => res.forEach((r: any) => addToMix(r.gstRate, r.gstAmount))),
-    ]);
-
-    const rateMixChartData: GstRateMixItem[] = Object.entries(mixData)
-        .map(([name, value]) => ({ name, value: roundHalfUp2(value).toNumber() }))
-        .sort((a, b) => parseFloat(b.name) - parseFloat(a.name));
-
-    // ============================================
-    // 3. GST LEAKAGE ANALYSIS (Non-Claimable)
+    // 2. GST NOT MARKED ELIGIBLE (demoted from the "leakage audit", plan item A2)
     // ============================================
 
     const expenseLeakage = await db.expense.findMany({
@@ -267,7 +219,6 @@ export async function getGstAnalyticsData(range?: DateRange, period: Period = 'm
 
     return {
         trendChartData,
-        rateMixChartData,
         leakage: {
             totalLeakage: totalLeakageNum,
             byCategory: leakageByCategory,
