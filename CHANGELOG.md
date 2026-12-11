@@ -1,5 +1,10 @@
 # Changelog
 ## [Unreleased]
+### Changed
+- **P2-T1 Domain layer (part 1):** GST maths, overdue/aging and customer-risk rules moved to `lib/domain/gst` and `lib/domain/receivables` as pure, tested functions (old `lib/utils/invoice.ts`, `lib/utils/aging.ts`, `lib/analytics/` removed). Lint now blocks database/framework imports in `lib/domain`.
+### Fixed
+- Dashboard: "overdue" (receivables, vendor bills, aging, risk) now uses the India date, not server time. Between 00:00 and 05:30 IST bills due the previous day were shown as not overdue.
+- Dashboard aging buckets and top overdue customers were summed as floating-point numbers; now summed as `Decimal`.
 ### Docs
 - ADR 0003 "Overdue is computed, never stored"; audit-log ADR renumbered to 0010 (0001–0009 reserved by the plan).
 ### Added

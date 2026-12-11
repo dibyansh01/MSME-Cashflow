@@ -56,6 +56,32 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "docs/fixtures/**",
   ]),
+  {
+    // Business rules are pure (AGENTS.md rule 7): no database, Prisma or framework imports.
+    files: ["lib/domain/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@prisma/*",
+                "@/lib/db/*",
+                "next",
+                "next/*",
+                "next-auth",
+                "next-auth/*",
+                "react",
+              ],
+              message:
+                "lib/domain must stay pure: pass data in, return results. Load data in lib/services.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;

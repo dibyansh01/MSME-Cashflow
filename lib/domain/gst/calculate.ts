@@ -1,4 +1,3 @@
-import { Prisma } from "@prisma/client";
 import {
   d,
   zero,
@@ -8,13 +7,14 @@ import {
   div,
   roundHalfUp2,
   isZero,
+  type Decimal,
   type MoneyInput,
 } from "@/lib/money";
 
 export interface GstCalculationResult {
-  baseAmount: Prisma.Decimal;
-  gstAmount: Prisma.Decimal;
-  totalAmount: Prisma.Decimal;
+  baseAmount: Decimal;
+  gstAmount: Decimal;
+  totalAmount: Decimal;
 }
 
 /**
@@ -28,7 +28,7 @@ export function calculateGstAmounts({
   isGstInclusive,
 }: {
   amountEntered: MoneyInput;
-  gstRate?: number | string | Prisma.Decimal | null;
+  gstRate?: MoneyInput | null;
   isGstInclusive: boolean;
 }): GstCalculationResult {
   const entered = roundHalfUp2(amountEntered ?? 0);

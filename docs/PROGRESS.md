@@ -26,7 +26,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 **Phase 1 exit criteria (checked 2026-12-11):** all money Decimal ✅ · two orgs isolated by tests on real Postgres with RLS ✅ · audit log live ✅ (dev; production after Supabase setup) · permissions enforced server-side ✅ · docs + ADRs 0001–0003 ✅. **Still open before Phase 2:** P1-T7 slice (needs your OK: auth change), Supabase production setup (yours).
 
 ## Phase 2 — Domain correctness (weeks 6–8)
-- [ ] P2-T1 Domain layer extraction (`lib/domain/*`)
+- [~] P2-T1 Domain layer extraction (`lib/domain/*`) — part 1 done 2026-12-11 (gst, receivables aging/risk, lint guard); part 2: payables, cashflow, dashboard/GST service formulas
 - [ ] P2-T2 Ledger upgrade: receipts, allocations, adjustments, credit notes **[HUMAN GATE]**
 - [ ] P2-T3 Computed status (remove stored OVERDUE)
 - [ ] P2-T4 Party fields: GSTIN, credit limit, Udyam/MSE data, COLLECTOR row scoping
@@ -88,6 +88,15 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-11: P2-T1 Domain layer, part 1
+**What you get:** the business rules are now in one place with tests, and the dashboard uses India time.
+- GST calculation, "is it overdue", aging buckets and customer risk now live in `lib/domain/` as plain functions with 21 new tests. Old copies deleted.
+- **Bug fixed:** the dashboard decided "overdue" with the server's clock (UTC), so from midnight to 5:30 am India time, bills due yesterday didn't count as overdue. Now uses the India date.
+- **Bug fixed:** aging-bucket and top-overdue-customer totals were added as floating-point numbers (could be off by paise). Now exact.
+- Guard: the linter refuses database or framework code inside `lib/domain/`.
+- Still to do in P2-T1 part 2: payables and cash-flow formulas from the dashboard and GST services (many will change in P2-T6 anyway). Invoice/vendor/customer list pages still have their own overdue check (P2-T3 replaces them).
+- Docs: `docs/domain/receivables.md` (worked examples), README.
 
 ### 2026-12-11: Phase 1 exit check (docs only)
 - New ADR 0003 "Overdue is computed, never stored" (planned in Part B2, required by the Phase 1 exit criteria). Found the overdue rule copied in 5 places using server time instead of India time; fix scheduled in P2-T3.

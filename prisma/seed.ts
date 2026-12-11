@@ -3,7 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { Pool } from 'pg'
 import dotenv from 'dotenv'
 import bcrypt from 'bcrypt'
-import { calculateGstAmounts } from '../lib/utils/invoice'
+import { calculateGstAmounts } from '../lib/domain/gst/calculate'
 import { d, zero, sub } from '../lib/money'
 
 dotenv.config()

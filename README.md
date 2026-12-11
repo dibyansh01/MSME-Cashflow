@@ -238,7 +238,7 @@ Both layers are verified against a real PostgreSQL database by `npm run test:int
 
 ### GST Calculation Model (Inclusive vs Exclusive)
 
-The application implements standard Indian GST compliance arithmetic via `lib/utils/invoice.ts`:
+The application implements standard Indian GST compliance arithmetic via `lib/domain/gst/calculate.ts`:
 
 #### Case 1: GST Exclusive Billing (`isGstInclusive = false`)
 $$\text{GST Amount} = \text{Amount Entered} \times \left( \frac{\text{GST Rate}}{100} \right)$$
@@ -288,7 +288,7 @@ $$\text{GST Credit Pending} = \sum_{\text{unpaid vendor bills}} \text{VendorInvo
 
 ### Customer Risk Scoring & Broken Promises Algorithm
 
-Located in `lib/analytics/customerRisk.ts`, every client is dynamically classified into risk tiers:
+The rule lives in `lib/domain/receivables/risk.ts` (pure; data loaded by `lib/services/customerRiskService.ts`). "Today" is the India date. Every client is dynamically classified into risk tiers:
 
 ```mermaid
 flowchart TD
@@ -311,7 +311,7 @@ flowchart TD
 
 ### Debt Aging Buckets & Automated Reminder Engine
 
-- **Aging Buckets:** Evaluated via `lib/utils/aging.ts`:
+- **Aging Buckets:** Evaluated via `lib/domain/receivables/aging.ts` (days overdue counted against the India date; see [docs/domain/receivables.md](docs/domain/receivables.md)):
   - `CURRENT`: Due Date $\ge$ Today ($\text{Days Overdue} \le 0$).
   - `0-30 Days`: $\text{Days Overdue} \in [1, 30]$.
   - `31-60 Days`: $\text{Days Overdue} \in [31, 60]$.

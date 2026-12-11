@@ -3,7 +3,7 @@
 import { authorize } from '@/lib/auth/guard'
 import { withTenantTransaction } from '@/lib/db/tenant'
 import { writeAudit } from '@/lib/audit'
-import { calculateGstAmounts } from '@/lib/utils/invoice'
+import { calculateGstAmounts } from '@/lib/domain/gst/calculate'
 import { d, roundHalfUp2, sub, gt, isZero, isPositive, MoneyError, Decimal } from '@/lib/money'
 import { revalidatePath } from 'next/cache'
 import { logger, errorMeta } from '@/lib/logger'

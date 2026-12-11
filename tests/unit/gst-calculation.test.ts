@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { calculateGstAmounts } from "@/lib/utils/invoice";
+import { calculateGstAmounts } from "@/lib/domain/gst/calculate";
 import { eq, add } from "@/lib/money";
 
-describe("GST Calculation Logic (lib/utils/invoice)", () => {
+describe("GST Calculation Logic (lib/domain/gst/calculate)", () => {
   it("calculates GST exclusive amounts correctly (1000 + 18%)", () => {
     const result = calculateGstAmounts({
       amountEntered: 1000,
