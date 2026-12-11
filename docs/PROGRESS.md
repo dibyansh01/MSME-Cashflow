@@ -97,6 +97,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - **Database:** new table via migration `20261211140000_login_rate_limit` (rollback tested). Run it on Supabase with the others.
 - Tests: 7 unit + 9 against a real database (lockout, 15-minute window, per-network limit, hashes only, role change, removal). Checked end to end on a production build.
 - Decision record: ADR 0011. Your choices from the plan: 7 days, 5 minutes, no email service.
+- **Cross-review (Sonnet): no blockers.** Fixed: many guesses sent at the same instant could all get through the 5-attempt limit; now at most 5 do. Internal error details are no longer shown in the login URL.
 
 ### 2026-12-11: P2-T1 part 2 — dashboard GST and cash-flow formulas
 **What you get:** no visible change (checked: 120 figures on the dashboard and cash-flow pages identical before and after); the formulas now have proper tests.

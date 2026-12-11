@@ -27,8 +27,8 @@ export const authOptions: NextAuthOptions = {
              * 2. Finds user by email in the database.
              * 3. Compares provided password with stored hash.
              * 4. Returns user object if successful.
-             * Rate limited (P1-T7a): too many recent failures for the email or IP → refused
-             * before the password is checked.
+             * Rate limited (P1-T7a): every attempt is first recorded as a failure, then counted,
+             * so parallel guesses can't all slip under the limit; a correct password clears it.
              */
             async authorize(credentials, req) {
                 try {
@@ -40,6 +40,7 @@ export const authOptions: NextAuthOptions = {
                     const emailHash = loginKey('email', credentials.email, secret)
                     const ip = clientIp(req?.headers)
                     const ipHash = ip ? loginKey('ip', ip, secret) : null
+                    await recordFailure(emailHash, ipHash)
                     if (isLoginBlocked(await countRecentFailures(emailHash, ipHash))) {
                         throw new Error('TOO_MANY_ATTEMPTS')
                     }
@@ -47,7 +48,6 @@ export const authOptions: NextAuthOptions = {
                     const user = await findUserWithMembershipsByEmail(credentials.email)
 
                     if (!user) {
-                        await recordFailure(emailHash, ipHash)
                         throw new Error('USER_NOT_FOUND')
                     }
 
@@ -57,7 +57,6 @@ export const authOptions: NextAuthOptions = {
                     )
 
                     if (!isValid) {
-                        await recordFailure(emailHash, ipHash)
                         throw new Error('INVALID_PASSWORD')
                     }
                     await clearFailures(emailHash)
@@ -81,7 +80,9 @@ export const authOptions: NextAuthOptions = {
                     // Log only known reason codes, so no other error text (which could hold input) is logged.
                     const reason = err instanceof Error && SIGN_IN_REASONS.has(err.message) ? err.message : 'UNEXPECTED'
                     logger.warn('auth.sign_in_rejected', { reason })
-                    throw err // IMPORTANT: rethrow so NextAuth can pass error
+                    if (reason === 'UNEXPECTED') logger.error('auth.sign_in_error', errorMeta(err))
+                    // NextAuth puts the message in the redirect URL: only known codes go out.
+                    throw new Error(reason)
                 }
             }
 

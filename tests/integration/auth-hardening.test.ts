@@ -67,6 +67,24 @@ describe("login rate limit (real DB, app role)", () => {
     expect(await reason(signIn(PASSWORD))).toBe("TOO_MANY_ATTEMPTS");
   });
 
+  it("10 parallel wrong guesses: at most 5 reach the password check (no check-then-act race)", async () => {
+    const results = await Promise.all(Array.from({ length: 10 }, () => reason(signIn("wrong"))));
+    expect(results.filter((r) => r === "INVALID_PASSWORD").length).toBeLessThanOrEqual(5);
+    expect(results.filter((r) => r === "TOO_MANY_ATTEMPTS").length).toBeGreaterThanOrEqual(5);
+    expect(await reason(signIn(PASSWORD))).toBe("TOO_MANY_ATTEMPTS");
+  });
+
+  it("unexpected errors reach the client only as UNEXPECTED (no raw error text)", async () => {
+    // reason: an object that throws when read forces an internal error inside authorize
+    const bad = {
+      get email(): string {
+        throw new Error("secret detail");
+      },
+      password: "x",
+    };
+    await expect(provider.options.authorize(bad, { headers: {} })).rejects.toThrow(/^UNEXPECTED$/);
+  });
+
   it("failures older than 15 minutes don't count", async () => {
     for (let i = 0; i < 5; i++) await reason(signIn("wrong"));
     await owner.query(

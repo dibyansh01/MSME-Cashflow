@@ -10,12 +10,12 @@ import {
 import { applyMembership, needsRecheck, ROLE_RECHECK_MS } from "@/lib/auth/session-refresh";
 
 describe("login rate limit", () => {
-  it("blocks at 5 failures per email or 20 per IP, not before", () => {
+  it("counts include the current attempt: the 6th per email / 21st per IP is refused", () => {
     expect(MAX_FAILURES_PER_EMAIL).toBe(5);
     expect(MAX_FAILURES_PER_IP).toBe(20);
-    expect(isLoginBlocked({ emailFailures: 4, ipFailures: 19 })).toBe(false);
-    expect(isLoginBlocked({ emailFailures: 5, ipFailures: 0 })).toBe(true);
-    expect(isLoginBlocked({ emailFailures: 0, ipFailures: 20 })).toBe(true);
+    expect(isLoginBlocked({ emailFailures: 5, ipFailures: 20 })).toBe(false);
+    expect(isLoginBlocked({ emailFailures: 6, ipFailures: 0 })).toBe(true);
+    expect(isLoginBlocked({ emailFailures: 0, ipFailures: 21 })).toBe(true);
   });
 
   it("hashes are keyed, case-insensitive for email, and separate per kind", () => {

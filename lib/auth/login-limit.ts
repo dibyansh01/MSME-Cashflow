@@ -1,9 +1,12 @@
 /**
  * Login rate limiting (P1-T7a). Decisions are pure; storage is in lib/db/login-failures.ts.
  *
- * A sign-in is refused without checking the password when, in the last 15 minutes, there
- * were ≥ 5 failures for that email or ≥ 20 failures from that IP. A successful sign-in clears
- * the email's failures. Emails and IPs are stored only as keyed hashes (HMAC-SHA256 with
+ * Each attempt is recorded as a failure *before* the password is checked, then the recent
+ * failures (including this one) are counted: more than 5 for the email or more than 20 from
+ * the IP in 15 minutes → refused without checking the password. Recording first means
+ * parallel guesses can't all pass the check. A correct password clears the email's failures.
+ * IP = first X-Forwarded-For entry, which Vercel sets; behind other proxies it can be spoofed
+ * (the per-email limit still holds). Emails and IPs are stored only as keyed hashes (HMAC-SHA256 with
  * NEXTAUTH_SECRET), so the table holds no readable personal data.
  */
 import { createHmac } from "node:crypto";
@@ -12,8 +15,9 @@ export const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 export const MAX_FAILURES_PER_EMAIL = 5;
 export const MAX_FAILURES_PER_IP = 20;
 
+/** Counts include the attempt being made: the 6th attempt for an email is the first refused. */
 export function isLoginBlocked(counts: { emailFailures: number; ipFailures: number }): boolean {
-  return counts.emailFailures >= MAX_FAILURES_PER_EMAIL || counts.ipFailures >= MAX_FAILURES_PER_IP;
+  return counts.emailFailures > MAX_FAILURES_PER_EMAIL || counts.ipFailures > MAX_FAILURES_PER_IP;
 }
 
 /** Keyed hash of an email or IP. Emails are compared case-insensitively. */

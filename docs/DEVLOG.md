@@ -8,6 +8,7 @@
 - Integration tests call the real credentials `authorize` and `jwt`/`session` callbacks as the app role. One test first failed because `now()` in a `timestamp without time zone` column is local (IST) time; shifted relative to the stored value instead. Worth remembering: DB `now()` ≠ Prisma's UTC writes on this machine.
 - E2E on production build: 5 wrong → `TOO_MANY_ATTEMPTS` even with the right password; other users unaffected; logs show reason codes only.
 - BACKLOG: user-not-found vs wrong-password messages reveal accounts (needs a wording decision); secret rotation note.
+- Cross-review (Sonnet): no blockers. Fixed the real issue it found: count-then-insert let parallel guesses all pass; now insert-then-count (at most 5 per window even in parallel; test with 10 concurrent). Also: unknown errors sent to the browser as `UNEXPECTED` only (NextAuth echoes the message in the URL); membership lookup memoised per request; ADR states per-request cost, XFF trust, revoked-stays-revoked.
 
 ## 2026-12-11 — P2-T1 part 2: dashboard formulas
 - Branch: `feat/P2-T1-domain-part2`. Pure refactor; behaviour kept on purpose (P2-T6 changes the metrics, with compliance wording).

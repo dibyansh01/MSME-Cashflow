@@ -9,8 +9,9 @@ Sessions are NextAuth JWTs carrying the role and organization. Before this chang
 
 ## Decision
 - **7-day sessions** (`session.maxAge`).
-- **Membership re-check every 5 minutes** in the `jwt` callback (`lib/auth/session-refresh.ts`): one indexed lookup of `Membership (organizationId, userId)`. A role change is applied; a missing membership marks the token revoked and the session gets no organization, so every existing guard treats it as signed out. If the database can't be reached, the token is kept and re-checked on the next request (the data calls would fail anyway).
-- **Login rate limit** in the credentials `authorize` (`lib/auth/login-limit.ts`): refuse before checking the password when, in the last 15 minutes, there are ≥ 5 failures for the email or ≥ 20 from the IP (first `X-Forwarded-For` address). Success clears the email's failures. Failures (unknown email or wrong password) are stored in Postgres table `LoginFailure` as HMAC-SHA256 hashes keyed with `NEXTAUTH_SECRET`; rows older than a day are deleted on each new failure.
+- **Membership re-check every 5 minutes** in the `jwt` callback (`lib/auth/session-refresh.ts`): an indexed lookup of `Membership (organizationId, userId)`. Server Components can't rewrite the session cookie, so once a token is over 5 minutes old the lookup repeats on each request (memoised per request with React `cache`) until the browser refreshes the cookie via `/api/auth/session` (page load or window focus). One primary-key read per request is acceptable at this scale. A role change is applied; a missing membership marks the token revoked and the session gets no organization, so every existing guard treats it as signed out. If the database can't be reached, the token is kept and re-checked on the next request (the data calls would fail anyway).
+- **Login rate limit** in the credentials `authorize` (`lib/auth/login-limit.ts`): every attempt is **recorded as a failure first**, then counted; if the email has more than 5 (or the IP more than 20) in the last 15 minutes, it is refused without checking the password. Recording first closes the check-then-act race (parallel guesses can't all pass; integration-tested with 10 in parallel). A correct password clears the email's failures. IP = first `X-Forwarded-For` address, which Vercel sets; behind a proxy that appends to that header it can be spoofed — the per-email limit still holds, the per-IP limit doesn't.
+- Unknown errors inside `authorize` reach the browser only as `UNEXPECTED` (NextAuth puts the error message in the redirect URL). Failures (unknown email or wrong password) are stored in Postgres table `LoginFailure` as HMAC-SHA256 hashes keyed with `NEXTAUTH_SECRET`; rows older than a day are deleted on each new failure.
 
 ### Alternatives considered
 - *Database sessions (NextAuth adapter):* instant revocation, but a DB read on every request and a larger auth change. The 5-minute window is acceptable for an owner-run firm.
@@ -22,6 +23,7 @@ Sessions are NextAuth JWTs carrying the role and organization. Before this chang
 No new dependencies (`node:crypto`). One small table; at most a few thousand rows a day under attack, pruned daily.
 
 ## Consequences
+- A revoked session stays signed out even if the person is added back; they sign in again.
 - Removed users lose access within 5 minutes; role changes too.
 - A shared office IP (many staff behind one router) could hit the 20-per-IP limit only with 20 wrong passwords in 15 minutes.
 - Rotating `NEXTAUTH_SECRET` signs everyone out and resets failure counts.
