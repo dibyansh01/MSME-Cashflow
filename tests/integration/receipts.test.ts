@@ -7,6 +7,7 @@ import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getServerSession, type Session } from "next-auth";
 import { applyOnAccount, recordReceipt } from "@/app/receipts/actions";
+import { addPayment } from "@/app/invoices/[id]/payment/actions";
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -203,6 +204,72 @@ describe("one receipt, several invoices", () => {
   });
 });
 
+describe("review follow-ups", () => {
+  it("a stale cached balance doesn't make oldest first skip an invoice", async () => {
+    const c = await newCustomer();
+    const a = await newInvoice(c, "1000.00", "2026-11-01");
+    // Cache wrongly says paid; the ledger has nothing against it.
+    await owner.query(
+      `UPDATE "Invoice" SET "outstandingAmount" = 0, status = 'PAID' WHERE id = $1`,
+      [a]
+    );
+    const res = await receive(c, "400", "OLDEST_FIRST");
+    expect(res.success).toBe(true);
+    expect(await invoice(a)).toEqual({ paid: "400.00", outstanding: "600.00", status: "PARTIAL" });
+  });
+
+  it("Indian comma format is read exactly; a future date or blank typed amounts are refused", async () => {
+    const c = await newCustomer();
+    const a = await newInvoice(c, "150000.00", "2026-11-01");
+    const ok = await receive(c, "1,50,000", "MANUAL", { [`alloc:${a}`]: "1,50,000.00" });
+    expect(ok.success).toBe(true);
+    expect((await invoice(a)).status).toBe("PAID");
+    const future = await receive(c, "10", "ON_ACCOUNT", { receivedOn: "2099-01-01" });
+    expect(future.error).toMatch(/can't be in the future/);
+    await newInvoice(c, "100.00", "2026-11-05");
+    const blank = await receive(c, "10", "MANUAL");
+    expect(blank.error).toMatch(/at least one invoice/);
+    const noOpen = await receive(await newCustomer(), "10", "OLDEST_FIRST");
+    expect(noOpen.error).toMatch(/no unpaid invoices/);
+    expect(await receiptCount(c)).toBe(1);
+  });
+
+  it("applying an advance writes allocation and invoice audit rows", async () => {
+    const c = await newCustomer();
+    const receiptId = (await receive(c, "500", "ON_ACCOUNT")).receiptId!;
+    const a = await newInvoice(c, "300.00", "2026-11-01");
+    const b = await newInvoice(c, "300.00", "2026-11-02");
+    expect((await applyOnAccount({}, form({ receiptId, mode: "OLDEST_FIRST" }))).success).toBe(
+      true
+    );
+    const { rows } = await owner.query(
+      `SELECT entity, count(*)::int AS n FROM "AuditLog"
+        WHERE "organizationId" = $1 AND ("entityId" IN ($2, $3) OR (entity = 'ReceiptAllocation' AND after->>'receiptId' = $4))
+        GROUP BY entity ORDER BY entity`,
+      [org, a, b, receiptId]
+    );
+    expect(Object.fromEntries(rows.map((r) => [r.entity, r.n]))).toEqual({
+      Invoice: 2,
+      ReceiptAllocation: 2,
+    });
+  });
+
+  it("the single-invoice payment and a multi-invoice receipt at the same moment never overpay", async () => {
+    const c = await newCustomer();
+    const a = await newInvoice(c, "1000.00", "2026-11-01");
+    const results = await Promise.all([
+      addPayment(
+        null,
+        form({ invoiceId: a, amount: "800", method: "UPI", paymentDate: "2026-12-05" })
+      ),
+      receive(c, "800", "OLDEST_FIRST"),
+    ]);
+    expect(results.filter((r) => r && "success" in r && r.success)).toHaveLength(2);
+    expect(await invoice(a)).toEqual({ paid: "1000.00", outstanding: "0.00", status: "PAID" });
+    expect(await cacheMatchesLedger()).toBe(0);
+  });
+});
+
 describe("money on account (advances)", () => {
   it("an advance is kept whole, then applied oldest first when invoices exist", async () => {
     const c = await newCustomer();
@@ -214,7 +281,7 @@ describe("money on account (advances)", () => {
 
     // Nothing to apply yet
     const early = await applyOnAccount({}, form({ receiptId, mode: "OLDEST_FIRST" }));
-    expect(early.error).toMatch(/Nothing to apply/);
+    expect(early.error).toMatch(/no unpaid invoices/);
 
     const first = await newInvoice(c, "1200.00", "2026-12-01");
     const second = await newInvoice(c, "2500.00", "2026-12-20");

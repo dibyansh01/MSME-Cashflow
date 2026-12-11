@@ -99,8 +99,9 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - **Apply an advance later** from the receipt page.
 - Sales can record receipts. As decided, reversals, adjustments and credit notes will be Owner/Accounts only.
 - **No database change.**
+- The dashboard's "Payment Collected" card now says it includes advances, and opens Receipts.
 - **Tests:**
-  - 12 unit and 8 against a real database, covering oldest first, typed amounts, advances, the other customer's invoice, the other company, Collector/Viewer refused, two people applying the same advance at the same moment (only one succeeds), and two receipts at the same moment (no overpayment);
+  - 12 unit and 12 against a real database, covering oldest first, typed amounts, advances, the other customer's invoice, the other company, Collector/Viewer refused, two people applying the same advance at the same moment (only one succeeds), and two receipts at the same moment (no overpayment), an out-of-date stored balance;
   - checked on a production build: all receipt pages 200 and no server errors.
 - **Next:**
   - P2-T2c: TDS, discount and write-off adjustments and credit notes;

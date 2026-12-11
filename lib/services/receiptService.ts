@@ -66,6 +66,36 @@ export async function readLedgerTotals(
   };
 }
 
+/** Ledger sums for several invoices in three grouped queries (instead of three per invoice). */
+async function readLedgerTotalsMany(
+  tx: Tx,
+  bills: readonly { id: string; invoiceAmount: unknown; gstAmount: unknown }[]
+): Promise<Map<string, LedgerTotals>> {
+  const ids = bills.map((b) => b.id);
+  const where = { invoiceId: { in: ids } };
+  const by = { by: ["invoiceId"], _sum: { amount: true }, where } as const;
+  const [allocated, adjusted, credited] = await Promise.all([
+    tx.receiptAllocation.groupBy(by),
+    tx.adjustment.groupBy(by),
+    tx.creditNote.groupBy(by),
+  ]);
+  const index = (rows: { invoiceId: string; _sum: { amount: unknown } }[]) =>
+    new Map(rows.map((r) => [r.invoiceId, sum(r)]));
+  const [a, j, c] = [index(allocated), index(adjusted), index(credited)];
+  return new Map(
+    bills.map((b) => [
+      b.id,
+      {
+        invoiceAmount: d(String(b.invoiceAmount)),
+        gstAmount: b.gstAmount == null ? null : d(String(b.gstAmount)),
+        allocated: a.get(b.id) ?? zero(),
+        adjusted: j.get(b.id) ?? zero(),
+        credited: c.get(b.id) ?? zero(),
+      },
+    ])
+  );
+}
+
 /** Record a receipt from the invoice's customer and allocate all of it to that invoice. */
 export async function recordReceiptForInvoice(tx: Tx, input: ReceiptInput): Promise<RecordReceiptResult> {
   await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${input.invoiceId} FOR UPDATE`;
@@ -177,16 +207,16 @@ async function planAllocations(
     await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ANY(${ids}::text[]) ORDER BY id FOR UPDATE`;
     bills = await tx.invoice.findMany({ where: { id: { in: ids } } });
   } else {
-    await tx.$queryRaw`SELECT id FROM "Invoice" WHERE "customerId" = ${customerId} AND "outstandingAmount" > 0 ORDER BY id FOR UPDATE`;
-    bills = await tx.invoice.findMany({ where: { customerId, outstandingAmount: { gt: 0 } } });
+    // All the customer's invoices, not only those whose cached balance is > 0: which ones are
+    // open is decided from the ledger, so a stale cache can't make an invoice be skipped.
+    await tx.$queryRaw`SELECT id FROM "Invoice" WHERE "customerId" = ${customerId} ORDER BY id FOR UPDATE`;
+    bills = await tx.invoice.findMany({ where: { customerId } });
   }
 
-  const totals = new Map<string, LedgerTotals>();
+  const totals = await readLedgerTotalsMany(tx, bills);
   const open: OpenInvoice[] = [];
   for (const bill of bills) {
-    const t = await readLedgerTotals(tx, bill);
-    const balance = invoiceBalance(t);
-    totals.set(bill.id, t);
+    const balance = invoiceBalance(totals.get(bill.id)!);
     open.push({
       id: bill.id,
       customerId: bill.customerId,
@@ -197,6 +227,8 @@ async function planAllocations(
   }
 
   const lines = "lines" in request ? request.lines : suggestAllocation(available, open);
+  // Oldest first that finds nothing to pay must not quietly turn the money into an advance.
+  if (!("lines" in request) && lines.length === 0) return { ok: false, error: { code: "NOTHING_TO_APPLY" } };
   const check = checkAllocation(available, lines, open, customerId);
   if (!check.ok) return check;
 

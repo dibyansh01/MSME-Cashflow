@@ -28,7 +28,10 @@ type InvoiceRow = {
   outstandingAmount: Decimal;
 };
 
-/** A customer's unpaid invoices, oldest due first (the order money is applied in). */
+/**
+ * A customer's unpaid invoices, oldest due first (the order money is applied in), for display.
+ * Uses the cached balance; the receipt service re-reads every balance from the ledger.
+ */
 export async function openInvoiceRows(db: Db, customerId: string): Promise<OpenInvoiceRow[]> {
   const today = todayIST();
   const rows = await db.invoice.findMany({
@@ -47,7 +50,10 @@ export async function openInvoiceRows(db: Db, customerId: string): Promise<OpenI
   }));
 }
 
-/** Money held on account across the company's receipts, optionally for one customer. */
+/**
+ * Money held on account across the company's receipts, optionally for one customer.
+ * Opening receipts are included but always fully allocated, so they add nothing.
+ */
 export async function totalOnAccount(db: Db, customerId?: string): Promise<Decimal> {
   const where = customerId ? { customerId } : {};
   const [received, allocated] = await Promise.all([

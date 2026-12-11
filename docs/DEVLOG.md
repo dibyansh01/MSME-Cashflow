@@ -5,6 +5,13 @@
 - Split P2-T2's remaining screens into three parts to stay under ~400 lines: b (this: several invoices + on account), c (adjustments/credit notes, Owner/Accounts only), and reversal (needs an owner decision, probably a migration).
 - Pure rules are in `lib/domain/receivables/allocation.ts`: oldest first by due date, then invoice date, then id, so the order is deterministic; checks for over-applying an invoice or the receipt. The service locks the receipt first, then the invoices in id order, so there's no deadlock cycle. Balances are read from the ledger, never the cache.
 - "Oldest first" is worked out on the server: the browser does no money maths and no Decimal library is shipped to the client.
+- Cross-review (Sonnet), no blockers. Fixed:
+  - Oldest first now locks every invoice of the customer and decides which are open from the ledger, using grouped sums. A stale cache can no longer skip an invoice; tested by corrupting the cache.
+  - Typed-amounts mode with every box blank, and oldest first with no unpaid invoices, are refused instead of silently becoming an advance.
+  - Future receipt dates are refused.
+  - The on-account list is capped at 1,000 rows.
+  - The dashboard "Payment Collected" card now says it includes advances and links to Receipts.
+  - New tests: Indian comma amounts, audit rows when applying an advance, and the single-invoice and multi-invoice paths racing.
 - Integration tests race two people applying the same advance (only one succeeds) and two oldest-first receipts on the same invoices (no overpay; the second one's money stays on account).
 
 ## 2026-12-11 — P1-T7c: passwords [HUMAN GATE]

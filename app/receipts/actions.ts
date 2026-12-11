@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { authorize, type Authorized } from '@/lib/auth/guard'
 import { withTenantTransaction } from '@/lib/db/tenant'
 import { d, formatINR, MoneyError, type Decimal } from '@/lib/money'
-import { parseDateOnly } from '@/lib/utils/date'
+import { parseDateOnly, todayIST } from '@/lib/utils/date'
 import type { AllocationLine } from '@/lib/domain/receivables/allocation'
 import {
   allocateReceipt,
@@ -86,7 +86,7 @@ async function explain(error: ReceiptError, db: Authorized['db']): Promise<strin
     case 'NOTHING_ON_ACCOUNT':
       return 'This receipt has nothing left on account.'
     case 'NOTHING_TO_APPLY':
-      return 'Nothing to apply: this customer has no unpaid invoices, or no amounts were entered.'
+      return 'This customer has no unpaid invoices to apply the money to.'
     case 'NOT_POSITIVE':
       return `The amount for invoice ${await invoiceNo(error.invoiceId)} must be greater than zero.`
     case 'MORE_THAN_2_DECIMALS':
@@ -130,6 +130,8 @@ export async function recordReceipt(_prev: ReceiptFormState, formData: FormData)
   if (!amount) return { error: 'Enter a valid amount (at most 2 decimals).' }
   const receivedOn = parseDateOnly(parsed.data.receivedOn)
   if (!receivedOn) return { error: 'Choose the date the money was received' }
+  if (receivedOn > todayIST()) return { error: "The date can't be in the future." }
+  if (receivedOn.getUTCFullYear() < 2000) return { error: 'Check the year of the date.' }
 
   let allocation: AllocationRequest
   if (mode === 'OLDEST_FIRST') allocation = { oldestFirst: true }
@@ -137,6 +139,9 @@ export async function recordReceipt(_prev: ReceiptFormState, formData: FormData)
   else {
     const m = manualLines(formData)
     if (!m.ok) return { error: m.error }
+    if (m.lines.length === 0) {
+      return { error: 'Enter an amount for at least one invoice, or choose "Keep it all on account".' }
+    }
     allocation = { lines: m.lines }
   }
 

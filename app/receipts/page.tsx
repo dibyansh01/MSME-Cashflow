@@ -7,6 +7,8 @@ import { receiptOnAccount, totalOnAccount } from '@/lib/services/receiptReads'
 
 const METHOD: Record<string, string> = { BANK: 'Bank', UPI: 'UPI', CHEQUE: 'Cheque', CASH: 'Cash', OTHER: 'Other' }
 const SHOWN = 100
+/** Upper bound for the on-account view, filtered after loading (BACKLOG: filter in SQL). */
+const ON_ACCOUNT_SCAN = 1000
 
 type Row = {
   id: string
@@ -32,7 +34,7 @@ export default async function ReceiptsPage({
     db.receipt.findMany({
       where: { isOpening: false },
       orderBy: [{ receivedOn: 'desc' }, { createdAt: 'desc' }],
-      take: onlyOnAccount ? undefined : SHOWN,
+      take: onlyOnAccount ? ON_ACCOUNT_SCAN : SHOWN,
       select: {
         id: true,
         amount: true,

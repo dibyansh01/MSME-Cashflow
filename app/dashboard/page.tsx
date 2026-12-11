@@ -71,8 +71,8 @@ export default async function DashboardPage({
           title="Payment Collected"
           value={`₹${data.snapshot.totalCollected.toLocaleString()}`}
           color="success"
-          subtext="Total cash received"
-          href="/invoices?status=PAID"
+          subtext="Cash received, incl. advances on account"
+          href="/receipts"
         />
         <StatCard
           title="Total Outstanding"
