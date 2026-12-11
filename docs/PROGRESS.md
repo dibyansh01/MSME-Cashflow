@@ -32,7 +32,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [~] P2-T4 Party fields: GSTIN, credit limit, Udyam/MSE data, COLLECTOR row scoping — **part a done** 2026-12-11 (fields, edit pages; migration `20261211210000_party_fields`); part b (assign customers to a Collector, who then sees only those) waits for your OK: it changes who can see what
 - [x] P2-T5 Customer-level promise-to-pay: done 2026-12-11. Part a: promises, computed status, follow-up link, `/promises`. Part b: customer risk from the broken-promise share.
 - [~] P2-T6 Fix metrics: **part a done** 2026-12-11 (rename Net Cash, GST on unpaid sales C6, remove GST credit pending and rate mix, demote leakage). ITC 180-day clock waits for CA approval of rule R6 and moves to P4-T4.
-- [-] P2-T7 Separate UI task (folded into each task's own PR)
+- [-] P2-T7 Separate UI task (folded into each task's own PR). **P2-T7a** (2026-12-11): customer page and money on account in the customer list, closing the P2-T2b backlog item.
 
 ## Pilot script (throwaway; brought forward 2026-12-10: start right after P1-T5 or in parallel)
 - [x] PX-T1 `tools/pilot/` script: Tally export → one-page Weekly Cash Plan PDF (3 days max) (merged into dev 2026-12-11; cross-reviewed by Sonnet, no blockers)
@@ -88,6 +88,22 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-11: P2-T7a Customer page
+**What you get:** one page per customer with everything you need before you call them.
+- Click a name in **Customers** to see:
+  - **Owes:** red when over their credit limit.
+  - **Overdue.**
+  - **On account:** money paid but not yet applied.
+  - **Net:** what they really owe.
+  - **Risk**, with broken promises shown as "2 of 5".
+  - Their unpaid invoices, promises and last 10 receipts.
+- **Buttons:** Record receipt and Log a promise. Hindi labels are shown on the key figures.
+- The customer list now shows what each customer owes, and the amount on account when there is one.
+- **No database change.**
+- **Tests:**
+  - 4 unit tests covering net, paid ahead, the credit-limit edges, and paise.
+  - 1 test against a real database covering one customer's risk and on-account amounts, with another company's data hidden.
 
 ### 2026-12-11: P2-T6a Dashboard figures corrected
 **What you get:** the dashboard no longer overstates or mislabels money.

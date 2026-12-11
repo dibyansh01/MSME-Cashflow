@@ -161,7 +161,8 @@ flowchart TD
 
 ### 4. Customers & Invoicing (Cash-In)
 - **Routes:** `/customers`, `/customers/new`, `/invoices`, `/invoices/new`, `/invoices/[id]`
-- **Customer Directory:** Track clients, contact emails, phone numbers, geographic locations, and default credit terms (15, 30, 45, 60 days).
+- **Customer Directory:** Track clients, contact emails, phone numbers, geographic locations, and default credit terms (15, 30, 45, 60 days). The list shows what each customer owes and any money on account.
+- **Customer page (`/customers/[id]`):** what the customer owes, overdue, on account and net (marked when over their credit limit), plus risk, unpaid invoices, promises and recent receipts. It has buttons to record a receipt or log a promise.
 - **Dynamic Invoicing Engine:**
   - Automatically calculates maturity `dueDate` based on customer `creditTerms`.
   - Supports both **GST Exclusive** (`Base + GST`) and **GST Inclusive** (`Base / (1 + Rate)`) calculations.

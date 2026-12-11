@@ -1,6 +1,12 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-11 — P2-T7a: customer page
+- The credit limit is compared with owes, not net. Money on account isn't committed to this customer's invoices until it's applied, so netting it would hide a breach.
+- `onAccountByCustomer` reuses `totalOnAccount`, running two aggregates per customer for a page of 10. That's simple and tenant-scoped. If the list page size grows, replace it with a grouped query.
+- `getCustomerRiskSummary(orgId, customerId?)` is shared by the dashboard and the customer page, so the risk badge is the same in both places.
+- Sections are hidden by permission: money needs `invoice:view` and promises need `followup:view`. The page itself needs `customer:view`.
+
 ## 2026-12-11 — P2-T6a: metric fixes (no CA-gated parts)
 - Split P2-T6. The ITC 180-day clock needs rule R6 (compliance-rules.md, CA review pending), and AGENTS.md forbids showing an unapproved rule. That part moves to P4-T4, which already has the CA gate.
 - C6 "uncollected share" = GST in unpaid sales ÷ GST on sales, over the same period's invoices. It is capped at 1 and is 0 when there's no GST, so there is no division by zero. Rounding happens only at display.

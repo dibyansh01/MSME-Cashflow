@@ -48,6 +48,21 @@ Overdue examples: invoices due 07 Oct (₹1, 61 days) → HIGH; due 08 Oct (60 d
 
 Thresholds (60 days, 2 broken, 50%, 180 days) are fixed for now (BACKLOG: make them org settings). Behaviour metrics (P4-T2) will replace this rule.
 
+## Customer position (P2-T7a)
+Code: `lib/domain/receivables/position.ts` (`customerPosition`). Shown on the customer page and in the customer list.
+```
+owes      = Σ outstanding on the customer's invoices
+onAccount = Σ receipts − Σ their allocations (money received, not applied)
+net       = owes − onAccount            (negative = paid ahead)
+overLimit = credit limit set and owes > limit   (equal is not over)
+```
+The limit is compared with **owes**, not net, because money on account may still be refunded or applied elsewhere.
+
+**Example:**
+- Two invoices with ₹1,00,000 and ₹50,000 outstanding give owes of ₹1,50,000.
+- ₹20,000 on account gives a net of ₹1,30,000.
+- With a limit of ₹1,25,000 the customer is **over limit** (1,50,000 > 1,25,000), even though the net is closer to the limit.
+
 ## Invoice balance from the ledger (P2-T2a, ADR 0012)
 Code: `lib/domain/receivables/ledger.ts` (`invoiceBalance`, `applyAllocation`); writes: `lib/services/receiptService.ts`.
 

@@ -31,7 +31,7 @@
 - [medium] Vendor payments still use `VendorPayment` + `settlePayment`; move them to the ledger design of ADR 0012 (payments, allocations, vendor credit notes) — decided 2026-12-11 (customer side first)
 - [low] `addPayment` / `createInvoice` read FormData without zod (pre-existing); validate at the boundary when P2-T2b reworks the receipt form — found during P2-T2a
 - [low] Drop deprecated `PaymentEntry` (and `settlePayment` once vendors move) one release after P2-T2a — planned
-- [medium] Money on account isn't netted against what a customer owes: customer list, risk and follow-ups use invoice outstanding only. Show "owes ₹X, ₹Y on account" per customer (P2-T7 UI) — found in P2-T2b
+- [done 2026-12-11, P2-T7a: customer page and list; follow-up queue still uses invoice balance] [medium] Money on account isn't netted against what a customer owes: customer list, risk and follow-ups use invoice outstanding only. Show "owes ₹X, ₹Y on account" per customer (P2-T7 UI) — found in P2-T2b
 - [low] `/receipts` shows the latest 100 (the "with money on account" view shows all). Add pagination/date filter when a company has more receipts — found in P2-T2b
 - [medium] A write-off makes an invoice PAID with `paidAmount` below the total. Any report or filter that treats PAID as "collected" (e.g. exports filtered by status) should use receipts instead. Review when P2-T6 fixes the metrics — found in P2-T2c review
 - [low] Double-clicking Save on an adjustment after a success could save it twice (no idempotency key). Add a per-form token if it happens in practice — found in P2-T2c review

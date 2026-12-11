@@ -8,6 +8,18 @@
 - **Segment:** your own grouping (Distributor, Retail, Export…). Names you've used before are suggested.
 - **Credit days:** days they get to pay after the invoice date.
 
+## Customer page / ग्राहक का पेज
+Click a customer's name in **Customers** to open their page:
+- **Owes / बकाया:** total still owed on their invoices. It turns red with **Over credit limit** when it's more than the limit you set.
+- **Overdue / देय तिथि पार:** the part that is past its due date.
+- **On account / अग्रिम:** money they paid that isn't applied to an invoice yet. Apply it from the receipt.
+- **Net / शुद्ध बकाया:** owes minus on account. A negative net means they have paid ahead.
+- **Risk / जोखिम:** High, Medium or Low, with broken promises shown as "2 of 5" (see [Promises](promises.md)).
+- **Lists:** unpaid invoices (oldest due first), promises, and the last 10 receipts.
+- **Buttons:** Record receipt, Log a promise, and Edit, if your role allows them.
+
+The customer list also shows **Owes** for each customer, plus the amount on account when there is one.
+
 ## Vendor details
 - **GSTIN:** as above.
 - **MSME details / एमएसएमई जानकारी:** Udyam number and category (Micro / Small / Medium / not MSME) as printed on the vendor's Udyam certificate; whether you have a **written agreement** on payment terms, and the **payment days** in it (only with a written agreement).

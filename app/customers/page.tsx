@@ -10,9 +10,13 @@ import { Filter } from '@/app/components/ui/Filter'
 import { ActiveFilters } from '@/app/components/ui/ActiveFilters'
 import {
   add,
+  formatINR,
   isPositive,
   zero,
+  type Decimal,
 } from '@/lib/money'
+import { customerPosition } from '@/lib/domain/receivables/position'
+import { onAccountByCustomer } from '@/lib/services/receiptReads'
 import { isOverdue as isBillOverdue } from '@/lib/domain/receivables/aging'
 import { todayIST } from '@/lib/utils/date'
 
@@ -150,6 +154,11 @@ export default async function CustomersPage({
   ])
 
   const totalPages = Math.ceil(totalCount / pageSize)
+  // Money columns follow the same permission as the customer page's figures.
+  const seesMoney = can(auth.role, 'invoice:view')
+  const onAccount = seesMoney
+    ? await onAccountByCustomer(db, customers.map((c: { id: string }) => c.id))
+    : new Map<string, Decimal>()
 
   // Map distinct data to filter options
   const locationOptions = locationsData
@@ -226,6 +235,7 @@ export default async function CustomersPage({
             <tr>
               <th className="text-left p-3 font-medium text-muted-foreground">Name</th>
               <th className="text-left p-3 font-medium text-muted-foreground">Payment Status</th>
+              {seesMoney && <th className="text-right p-3 font-medium text-muted-foreground">Owes / बकाया</th>}
               <th className="text-left p-3 font-medium text-muted-foreground">Phone</th>
               <th className="text-left p-3 font-medium text-muted-foreground">Location</th>
               <th className="text-left p-3 font-medium text-muted-foreground">Email</th>
@@ -238,7 +248,7 @@ export default async function CustomersPage({
               <tr key={c.id} className="hover:bg-muted/50 transition-colors">
                 <td className="p-3 font-medium">
                   <Link
-                    href={`/invoices?q=${encodeURIComponent(c.name)}`}
+                    href={`/customers/${c.id}`}
                     className="text-primary hover:underline"
                   >
                     {c.name}
@@ -285,6 +295,28 @@ export default async function CustomersPage({
                     return <Badge variant="success">Paid</Badge>
                   })()}
                 </td>
+                {seesMoney && (
+                <td className="p-3 text-right whitespace-nowrap">
+                  {(() => {
+                    const pos = customerPosition({
+                      outstanding: (c.invoices || []).map((inv: { outstandingAmount: Decimal }) => inv.outstandingAmount),
+                      onAccount: onAccount.get(c.id) ?? zero(),
+                      creditLimit: c.creditLimit,
+                    })
+                    return (
+                      <>
+                        <div className={pos.overLimit ? 'font-medium text-red-600 dark:text-red-400' : ''}>
+                          {formatINR(pos.owes)}
+                        </div>
+                        {isPositive(pos.onAccount) && (
+                          <div className="text-xs text-muted-foreground">{formatINR(pos.onAccount)} on account</div>
+                        )}
+                        {pos.overLimit && <div className="text-xs text-red-600 dark:text-red-400">Over credit limit</div>}
+                      </>
+                    )
+                  })()}
+                </td>
+                )}
                 <td className="p-3">{c.phone || '-'}</td>
                 <td className="p-3">{c.location || '-'}</td>
                 <td className="p-3">{c.email || '-'}</td>
@@ -298,7 +330,7 @@ export default async function CustomersPage({
             ))}
             {customers.length === 0 && (
               <tr>
-                <td className="p-8 text-center text-muted-foreground" colSpan={7}>
+                <td className="p-8 text-center text-muted-foreground" colSpan={seesMoney ? 8 : 7}>
                   No customers found
                 </td>
               </tr>
