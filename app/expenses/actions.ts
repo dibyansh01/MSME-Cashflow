@@ -12,6 +12,7 @@ import {
   Decimal,
 } from '@/lib/money'
 import { revalidatePath } from 'next/cache'
+import { logger, errorMeta } from '@/lib/logger'
 
 export type ExpenseFormState = {
   error?: string
@@ -96,7 +97,7 @@ export async function createExpense(
     revalidatePath('/expenses')
     return { success: true }
   } catch (error) {
-    console.error('Create Expense Error:', error)
+    logger.error('createExpense failed', errorMeta(error))
     return { error: 'Failed to create expense. Please try again.' }
   }
 }

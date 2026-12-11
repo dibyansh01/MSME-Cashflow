@@ -13,8 +13,9 @@ AGENTS.md rule 8: every financial mutation writes an audit row (who, what, befor
 - **Append-only at the database:** the app role `cashflow_app` has `INSERT` and `SELECT` only; `UPDATE`/`DELETE`/`TRUNCATE` are revoked in the migration. Only the owner role (migrations) could alter history.
 - Money in `before`/`after` is stored as exact decimal strings (`Decimal.toFixed()`), never JS numbers.
 - `actorId` has no foreign key, so history survives a user being removed.
+- Deleting an **Organization** (owner role only; no app feature does this) cascades to its audit rows. Intended: removing a tenant removes its data. Append-only applies to the app, not to tenant offboarding.
 - Payment FKs changed `CASCADE` → `RESTRICT` so a bill with payments can't be deleted (and its payments vanish) without an audit trail.
-- A static test (`tests/unit/audit-guard.test.ts`) fails if a money-model write in `app/` or `lib/` lacks a matching `writeAudit` or doesn't run on a transaction client.
+- A static test (`tests/unit/audit-guard.test.ts`) catches the common mistakes: a `<client>.<moneyModel>.<write>(` call in `app/` or `lib/` that isn't on `tx`, or a file with fewer `writeAudit` calls than money writes. It is regex-based: it won't see writes through a destructured delegate or raw SQL, so reviews still check new money code.
 
 ### Alternatives considered
 - *Prisma client extension that audits every write automatically:* invisible at the call site, can't see the actor without threading it through, hard to capture a meaningful `before`, and `createMany`/nested writes bypass it. Rejected for now; the static guard gives the same coverage with explicit code.

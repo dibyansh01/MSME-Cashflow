@@ -17,3 +17,5 @@
 - [low] Sidebar is empty for a moment while the session loads — found during P1-T5 cross-review
 - [low] Audit log retention/archival policy (rows grow ~1–3 per money action); decide before a customer passes ~1M rows — found during P1-T6
 - [medium] No way to reverse a payment; with payment FKs now `RESTRICT`, deleting a paid bill needs a reversal flow (audited `DELETE`/reversal entry) — fold into P2-T2 — found during P1-T6
+- [low] Payment actions don't zod-validate `method`/`reference`/`notes` (free text, length unbounded) — found during P1-T6 cross-review
+- [low] Bills whose opening paid amount was overwritten by a payment before P1-T6 have wrong `paidAmount`; check pilot/production data once (`paidAmount` ≠ Σ payments and no opening amount expected) — found during P1-T6 cross-review

@@ -1,12 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { settlePayment } from "@/lib/domain/settlement";
-import { d } from "@/lib/money";
+import { add, d, zero } from "@/lib/money";
 
 const s = (inv: string, gst: string | null, existing: string[], amount: string) =>
   settlePayment({
     invoiceAmount: d(inv),
     gstAmount: gst === null ? null : d(gst),
-    existingPayments: existing.map(d),
+    paidSoFar: existing.reduce((acc, p) => add(acc, d(p)), zero()),
     amount: d(amount),
   });
 
@@ -62,5 +62,19 @@ describe("settlePayment (shared by customer receipts and vendor payments)", () =
     const r = s("100.00", null, ["100.00"], "0.01");
     expect(r.ok).toBe(false);
     expect(!r.ok && r.outstanding.toFixed(2)).toBe("0.00");
+  });
+
+  // Regression (P1-T6 cross-review): a bill created with an opening "already paid" amount has
+  // no payment row; settlement must start from the stored paidAmount, not Σ payment rows.
+  it("counts an amount marked paid at creation: total 1000, opening 400, paying 700 is refused", () => {
+    const r = s("1000.00", null, ["400.00"], "700.00");
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.outstanding.toFixed(2)).toBe("600.00");
+  });
+
+  it("after an opening 400 of 1000, paying 600 → PAID with paidAmount 1000", () => {
+    const r = s("1000.00", null, ["400.00"], "600.00");
+    expect(r.ok && r.newStatus).toBe("PAID");
+    expect(r.ok && r.newTotalPaid.toFixed(2)).toBe("1000.00");
   });
 });

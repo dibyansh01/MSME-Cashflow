@@ -4,7 +4,8 @@
  * receipt/allocation ledger in P2-T2.
  *
  *   total        = invoiceAmount + gstAmount
- *   newPaid      = Σ existing payments + amount
+ *   newPaid      = paidSoFar + amount    (paidSoFar = the bill's stored paidAmount,
+ *                                         which includes any amount marked paid at creation)
  *   outstanding  = total − newPaid          (refused if negative)
  *   status       = PAID if outstanding = 0, PARTIAL if newPaid > 0, else UNPAID
  */
@@ -19,11 +20,12 @@ export type SettlementResult =
 export function settlePayment(input: {
   invoiceAmount: Decimal;
   gstAmount: Decimal | null;
-  existingPayments: readonly Decimal[];
+  /** The bill's stored `paidAmount` (opening amount at creation + every payment since). */
+  paidSoFar: Decimal;
   amount: Decimal;
 }): SettlementResult {
   const total = add(input.invoiceAmount, input.gstAmount ?? zero());
-  const paidSoFar = input.existingPayments.reduce((acc, p) => add(acc, p), zero());
+  const paidSoFar = input.paidSoFar;
   const newTotalPaid = add(paidSoFar, input.amount);
   if (gt(newTotalPaid, total)) {
     return { ok: false, error: "EXCEEDS_OUTSTANDING", outstanding: sub(total, paidSoFar) };

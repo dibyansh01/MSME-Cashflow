@@ -2,6 +2,7 @@
 
 import { authorize } from '@/lib/auth/guard'
 import { revalidatePath } from 'next/cache'
+import { logger, errorMeta } from '@/lib/logger'
 
 export type FollowupFormState = {
   error?: string
@@ -61,7 +62,7 @@ export async function createFollowUpAction(
 
     return { success: true }
   } catch (err) {
-    console.error('Create follow-up error:', err)
+    logger.error('createFollowUpAction failed', errorMeta(err))
     return { error: 'Failed to create follow-up.' }
   }
 }

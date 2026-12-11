@@ -9,6 +9,7 @@
 - `/audit` page (Owner only, new permission `audit:view`), sidebar "System" group.
 - Tests: 305 unit, 56 integration. Guard test proven to fail when a `writeAudit` is removed. E2E on production build: OWNER 200, ACCOUNTS → /no-access, signed out → /login.
 - Logged to BACKLOG: audit retention; payment reversal flow needed now that deletes are restricted.
+- Cross-review (Sonnet): no blockers. Applied: settlement starts from stored `paidAmount` (opening paid amount was being dropped — pre-existing bug), `console.error` → `logger.error` + `errorMeta` (name/code only) in 4 actions, try/catch on payment transactions, ADR 0003 states org-delete purge and guard limits. BACKLOG: zod for payment free-text fields; one-off data check for bills hit by the old bug.
 
 ## 2026-12-10 — P1-T5: Permissions (merged into dev)
 - Branch: `feat/P1-T5-permissions`. Owner asked to proceed autonomously.

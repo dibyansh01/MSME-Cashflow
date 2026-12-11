@@ -94,6 +94,8 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - **New page:** sidebar → System → **Audit Log** (Owner only). Accounts, Sales, Collector and Viewer are sent to "no access".
 - **Bug fixed:** two people recording a payment on the same bill at once could take it below zero. The bill is now locked while a payment is saved; the second one is refused with the correct balance.
 - **Safer deletes:** a bill that has payments can no longer be deleted (its payments used to disappear with it).
+- **Bug fixed (found in cross-review):** an invoice or vendor bill entered as part-paid forgot the opening paid amount at the next payment. Fixed, with a regression test.
+- **Cross-review (Sonnet): no blockers.** Also applied: errors logged without customer data, payment failures show a plain message, ADR wording made exact.
 - **Database:** migration `20261211080000_audit_log`; rollback tested; runbook updated. Run it on Supabase with the rest when you do the production setup.
 - **Tests:** 305 unit, 56 integration (incl. two simultaneous payments, app role can't edit/delete audit rows, other company can't see them). Verified on a production build: Owner opens `/audit`, Accounts is refused, signed-out goes to login.
 - Files: `prisma/schema.prisma`, migration, `lib/audit.ts`, `lib/domain/settlement.ts`, 5 money actions, `app/audit/page.tsx`, `components/Sidebar.tsx`, `lib/auth/permissions.ts`, `lib/db/tenant.ts`, `lib/db/users.ts`, `lib/utils/date.ts`, tests, docs (ADR 0003, `docs/domain/settlement.md`, runbook, data model, roles, API, README).

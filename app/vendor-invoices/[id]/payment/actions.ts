@@ -6,6 +6,7 @@ import { d, roundHalfUp2, isPositive, formatINR, MoneyError, Decimal } from '@/l
 import { settlePayment } from '@/lib/domain/settlement'
 import { writeAudit } from '@/lib/audit'
 import { revalidatePath } from 'next/cache'
+import { logger, errorMeta } from '@/lib/logger'
 
 export async function addVendorPayment(
   prevState: { error?: string } | null,
@@ -48,12 +49,13 @@ export async function addVendorPayment(
   // Everything below runs in one transaction: the bill row is locked first, so two
   // payments recorded at the same moment are applied one after the other and can never
   // overpay. The payment, the bill update and both audit rows commit or roll back together.
-  const result = await withTenantTransaction(orgId, async (tx) => {
+  let result: { error: string } | null
+  try {
+    result = await withTenantTransaction(orgId, async (tx) => {
     await tx.$queryRaw`SELECT id FROM "VendorInvoice" WHERE id = ${vendorInvoiceId} FOR UPDATE`
 
     const bill = await tx.vendorInvoice.findUnique({
       where: { id: vendorInvoiceId },
-      include: { payments: { select: { amount: true } } },
     })
     if (!bill) {
       return { error: 'Vendor Invoice not found' }
@@ -62,7 +64,9 @@ export async function addVendorPayment(
     const settlement = settlePayment({
       invoiceAmount: bill.invoiceAmount,
       gstAmount: bill.gstAmount,
-      existingPayments: bill.payments.map((p: { amount: Decimal }) => p.amount),
+      // reason: paidAmount, not Σ payments: it includes any amount marked paid when the
+      // bill was created, which has no payment row
+      paidSoFar: bill.paidAmount,
       amount,
     })
     if (!settlement.ok) {
@@ -89,8 +93,7 @@ export async function addVendorPayment(
       after: payment,
     })
 
-    // reason: drop the payments include so the audit snapshot is the bill row only
-    const { payments: _payments, ...before } = bill
+    const before = bill
     const updated = await tx.vendorInvoice.update({
       where: { id: vendorInvoiceId },
       data: {
@@ -110,6 +113,10 @@ export async function addVendorPayment(
 
     return null
   })
+  } catch (e) {
+    logger.error('addVendorPayment failed', errorMeta(e))
+    return { error: 'Could not record the payment. Please try again.' }
+  }
 
   if (result) {
     return result

@@ -75,3 +75,13 @@ export const logger = {
   warn: (message: string, meta?: Record<string, unknown>) => output("warn", message, meta),
   error: (message: string, meta?: Record<string, unknown>) => output("error", message, meta),
 };
+
+/**
+ * Safe metadata for a caught error: its class name and driver code (e.g. Prisma "P2003",
+ * Postgres "40P01") only. Never the message, which can contain row values.
+ */
+export function errorMeta(e: unknown): { errorName: string; errorCode?: string } {
+  const errorName = e instanceof Error ? e.name : typeof e;
+  const code = (e as { code?: unknown } | null)?.code;
+  return typeof code === "string" ? { errorName, errorCode: code } : { errorName };
+}

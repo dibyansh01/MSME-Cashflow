@@ -8,6 +8,8 @@
   - `lib/audit.ts` (`writeAudit`, exact decimal strings for money), `lib/domain/settlement.ts` (payment rule, see `docs/domain/settlement.md`), ADR 0003.
 ### Fixed
 - **Two people paying the same bill at the same moment could overpay it.** Payments now lock the bill and check the balance inside the transaction.
+- **A bill created as part-paid lost its opening paid amount on the next payment** (and could then be overpaid). Settlement now starts from the bill's stored paid amount.
+- Server-action errors are logged through `lib/logger.ts` with the error code only (no row data); payment failures return a plain "Could not record the payment" message instead of a crash.
 ### Changed
 - Deleting an invoice or vendor bill no longer silently deletes its payments: the database refuses while payments exist (`ON DELETE RESTRICT`).
 ### Security

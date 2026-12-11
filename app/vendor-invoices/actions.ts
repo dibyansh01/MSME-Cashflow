@@ -15,6 +15,7 @@ import {
   Decimal,
 } from '@/lib/money'
 import { revalidatePath } from 'next/cache'
+import { logger, errorMeta } from '@/lib/logger'
 
 export type VendorInvoiceFormState = {
   message?: string
@@ -123,7 +124,7 @@ export async function createVendorInvoice(prevState: VendorInvoiceFormState, for
     revalidatePath('/vendor-invoices')
     return { success: true, message: 'Vendor Invoice created successfully' }
   } catch (e) {
-    console.error(e)
+    logger.error('createVendorInvoice failed', errorMeta(e))
     return { error: 'Failed to create vendor invoice' }
   }
 }
