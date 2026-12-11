@@ -23,7 +23,7 @@ A customer payment was a `PaymentEntry` tied to exactly one invoice. Real receip
 - No new dependencies. Four tables, one enum, one service, one pure domain module.
 
 ## Consequences
-- Multi-invoice receipts, advances, TDS/discount/short-pay/write-offs and credit notes become possible. **P2-T2b (done):** one receipt across several invoices (oldest first or typed amounts), money kept on account and applied later (`/receipts`). Adjustment and credit-note screens follow in P2-T2c; reversing a receipt needs a decision (BACKLOG).
+- Multi-invoice receipts, advances, TDS/discount/short-pay/write-offs and credit notes become possible. **P2-T2b (done):** one receipt across several invoices (oldest first or typed amounts), money kept on account and applied later (`/receipts`). **P2-T2c (done):** adjustment and credit-note screens on the invoice (`/invoices/[id]/adjust`, Owner/Accounts, permission `receipt:adjust`); reversing a receipt needs a decision (BACKLOG).
 - Customer-level balances (customer list, risk) still read invoice outstanding only; money on account is shown on `/receipts`, not netted against what a customer owes (BACKLOG).
 - The cache must only ever be written through the receipt service; the static audit guard lists the service as a money writer, and the integration test checks cache = ledger.
 - Rolling back after adjustments or credit notes exist is refused (the old version can't represent them); receipts recorded after the deploy are copied back to `PaymentEntry` by the rollback script.

@@ -11,6 +11,7 @@
  */
 import {
   applyAllocation,
+  applyEntry,
   invoiceBalance,
   type ApplyResult,
   type InvoiceBalance,
@@ -307,4 +308,97 @@ export async function allocateReceipt(
   if (plan.steps.length === 0) return { ok: false, error: { code: "NOTHING_TO_APPLY" } };
   for (const step of plan.steps) await writeAllocation(tx, receipt.id, step, input.actorId);
   return { ok: true, receiptId: receipt.id, allocated: plan.total, onAccount: plan.unallocated, invoices: plan.steps.length };
+}
+
+// ── P2-T2c: adjustments and credit notes ─────────────────────────────────────────────────
+
+export const ADJUSTMENT_TYPES = ["TDS", "DISCOUNT", "SHORT_PAY", "WRITE_OFF"] as const;
+export type AdjustmentType = (typeof ADJUSTMENT_TYPES)[number];
+
+export type SettlementResult =
+  | ApplyResult
+  | { ok: false; error: "INVOICE_NOT_FOUND" | "CREDIT_NOTE_NO_TAKEN" };
+
+/**
+ * Shared path for non-cash settlements: lock the invoice, read its balance from the ledger,
+ * check the entry fits, write (and audit) the row, update the cached balance and audit that.
+ */
+async function settle(
+  tx: Tx,
+  invoiceId: string,
+  kind: "adjusted" | "credited",
+  amount: Decimal,
+  actorId: string,
+  /** Creates the adjustment or credit note and audits it. */
+  write: (bill: { id: string; customerId: string }) => Promise<void>
+): Promise<SettlementResult> {
+  await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${invoiceId} FOR UPDATE`;
+  const bill = await tx.invoice.findUnique({ where: { id: invoiceId } });
+  if (!bill) return { ok: false, error: "INVOICE_NOT_FOUND" };
+
+  const result = applyEntry(await readLedgerTotals(tx, bill), kind, amount);
+  if (!result.ok) return result;
+
+  await write(bill);
+  const updated = await tx.invoice.update({
+    where: { id: bill.id },
+    data: { paidAmount: result.paidAmount, outstandingAmount: result.outstanding, status: result.status },
+  });
+  await writeAudit(tx, { actorId, entity: "Invoice", entityId: bill.id, action: "UPDATE", before: bill, after: updated });
+  return result;
+}
+
+/** TDS, discount, short payment or write-off against one invoice. Not cash: paidAmount is unchanged. */
+export async function recordAdjustment(
+  tx: Tx,
+  input: {
+    invoiceId: string;
+    type: AdjustmentType;
+    amount: Decimal;
+    adjustedOn: Date;
+    notes?: string | null;
+    actorId: string;
+  }
+): Promise<SettlementResult> {
+  return settle(tx, input.invoiceId, "adjusted", input.amount, input.actorId, async (bill) => {
+    const row = await tx.adjustment.create({
+      data: {
+        invoiceId: bill.id,
+        type: input.type,
+        amount: input.amount,
+        adjustedOn: input.adjustedOn,
+        notes: input.notes ?? null,
+      },
+    });
+    await writeAudit(tx, { actorId: input.actorId, entity: "Adjustment", entityId: row.id, action: "CREATE", after: row });
+  });
+}
+
+/** A credit note issued to the invoice's customer against that invoice. Numbers are unique per company. */
+export async function recordCreditNote(
+  tx: Tx,
+  input: {
+    invoiceId: string;
+    creditNoteNo: string;
+    amount: Decimal;
+    issuedOn: Date;
+    notes?: string | null;
+    actorId: string;
+  }
+): Promise<SettlementResult> {
+  const taken = await tx.creditNote.findFirst({ where: { creditNoteNo: input.creditNoteNo }, select: { id: true } });
+  if (taken) return { ok: false, error: "CREDIT_NOTE_NO_TAKEN" };
+  return settle(tx, input.invoiceId, "credited", input.amount, input.actorId, async (bill) => {
+    const row = await tx.creditNote.create({
+      data: {
+        customerId: bill.customerId,
+        invoiceId: bill.id,
+        creditNoteNo: input.creditNoteNo,
+        issuedOn: input.issuedOn,
+        amount: input.amount,
+        notes: input.notes ?? null,
+      },
+    });
+    await writeAudit(tx, { actorId: input.actorId, entity: "CreditNote", entityId: row.id, action: "CREATE", after: row });
+  });
 }

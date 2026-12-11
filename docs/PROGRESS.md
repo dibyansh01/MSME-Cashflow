@@ -27,7 +27,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 
 ## Phase 2 — Domain correctness (weeks 6–8)
 - [x] P2-T1 Domain layer extraction (`lib/domain/*`) (2026-12-11: gst, receivables, cashflow period, dashboard GST figures, lint guard; `gstAnalyticsService` rate-mix/trend left for P2-T6, which removes/reworks it)
-- [~] P2-T2 Ledger upgrade: receipts, allocations, adjustments, credit notes **[HUMAN GATE]** — part a 2026-12-11 (ledger tables, history moved, payments write receipts; migration `20261211170000_receipt_ledger`, ADR 0012); **part b done** 2026-12-11 (one receipt across several invoices, advances on account, `/receipts`; no migration); part c: adjustment and credit-note screens (Owner/Accounts); reversal: waiting for your decision
+- [~] P2-T2 Ledger upgrade: receipts, allocations, adjustments, credit notes **[HUMAN GATE]** — part a 2026-12-11 (ledger tables, history moved, payments write receipts; migration `20261211170000_receipt_ledger`, ADR 0012); **part b done** 2026-12-11 (one receipt across several invoices, advances on account, `/receipts`; no migration); **part c done** 2026-12-11 (TDS/discount/short-pay/write-off adjustments and credit notes, Owner/Accounts); reversal: waiting for your decision
 - [x] P2-T3 Computed status (remove stored OVERDUE) — part 1 2026-12-11 (one overdue rule, India date, everywhere); part 2 2026-12-11 (status enum `PaymentStatus` without OVERDUE, migration `20261211150000_payment_status_enum`)
 - [ ] P2-T4 Party fields: GSTIN, credit limit, Udyam/MSE data, COLLECTOR row scoping
 - [ ] P2-T5 Customer-level promise-to-pay
@@ -88,6 +88,17 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-11: P2-T2c TDS, discounts, write-offs and credit notes
+**What you get:** when a customer deducts TDS, takes a discount, short-pays, or you give a credit note or write off the rest, the invoice shows the right balance instead of staying "partly paid" forever.
+- On an invoice: **TDS / discount / write-off / credit note** (Owner and Accounts only).
+- They lower what's owed but aren't cash, so "Collected" on the dashboard doesn't change.
+- Every entry is listed on the invoice and in the Audit Log. Credit note numbers can't repeat within your company, even if two people save at the same moment.
+- The app records amounts only; it doesn't decide tax treatment (no rule added to compliance-rules).
+- **No database change.**
+- **Tests:**
+  - 4 unit and 6 against a real database, covering TDS clearing a bill, write-off limits, a credit note followed by a receipt, a duplicate number at the same moment, the other company's invoice, and Sales/Collector/Viewer refused;
+  - checked on a production build.
 
 ### 2026-12-11: P2-T2b Receipts for several invoices, and advances
 **What you get:** a customer's single NEFT payment for several bills can be recorded once, and an advance can be kept and used later.

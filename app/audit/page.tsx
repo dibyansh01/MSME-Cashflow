@@ -53,6 +53,10 @@ const FIELD_LABELS: Record<string, string> = {
   paymentMode: 'Mode',
   dueDate: 'Due date',
   receivedOn: 'Received on',
+  type: 'Type',
+  adjustedOn: 'Date',
+  creditNoteNo: 'Credit note no.',
+  issuedOn: 'Issued on',
 }
 
 function show(field: string, value: AuditJson | undefined): string {

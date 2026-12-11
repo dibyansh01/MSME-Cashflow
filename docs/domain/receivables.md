@@ -71,3 +71,13 @@ Outstanding used in these checks comes from the ledger (`invoiceBalance`), after
 4. Typing ₹1,000 for C after step 3 is refused: "Invoice C has only ₹0.00 outstanding" (C is no longer listed as open).
 
 Money on account is **cash collected** (it counts in "Collected" on the dashboard for its date) but it does not reduce any invoice's outstanding until it is applied.
+
+## Adjustments and credit notes (P2-T2c)
+Code: `applyEntry` in `lib/domain/receivables/ledger.ts`; writes: `recordAdjustment` / `recordCreditNote` in `lib/services/receiptService.ts`. Permission `receipt:adjust` (Owner, Accounts).
+
+- **Adjustment types:** `TDS` (deducted by the customer), `DISCOUNT` (allowed), `SHORT_PAY` (short payment accepted), `WRITE_OFF` (won't be collected). Each adds to *settled*, not to *paidAmount*: it is not cash and never appears in "Collected".
+- **Credit note:** number (unique per company), date, amount as on the document, against one invoice of that customer.
+- Same checks as receipts: amount > 0, ≤ 2 decimals, not more than the outstanding from the ledger; date not in the future.
+- The app records amounts for cash planning only. It doesn't work out TDS, GST on credit notes or the tax treatment of write-offs; those rules aren't in `compliance-rules.md`.
+
+**Worked example.** Invoice ₹11,800, customer pays ₹10,620 by NEFT and deducts ₹1,180 TDS. Record the receipt (paid 10,620, outstanding 1,180, PARTIAL), then a TDS adjustment of 1,180 → outstanding 0, **PAID**; *paidAmount* stays 10,620 and "Collected" shows 10,620.

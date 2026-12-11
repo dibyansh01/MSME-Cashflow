@@ -21,4 +21,11 @@ Whatever is not applied stays **on account** (एडवांस). Nothing is ev
 - The top of the Receipts page shows the total held on account for all customers.
 - Money on account counts as **collected** on the dashboard on the day it was received, but the customer's invoices still show as unpaid until you apply it.
 - A payment for a single invoice can still be recorded from the invoice (**+ Add Payment**).
-- Mistakes: a receipt can't be edited or reversed yet (coming next). Tell your Owner. Every receipt is in the Audit Log.
+- Mistakes: a receipt can't be edited or reversed yet. Tell your Owner. Every receipt is in the Audit Log.
+
+## TDS, discount, write-off, credit note / TDS, छूट, बट्टे खाते, क्रेडिट नोट
+Owner and Accounts only. Open the invoice → **TDS / discount / write-off / credit note**.
+- **Adjustment:** choose what it is (TDS deducted by the customer, discount allowed, short payment accepted, or write off), the amount and the date. It lowers what is owed on the invoice but is **not cash**: it is not counted as collected.
+- **Credit note:** its number, amount (as on the credit note) and date. Each number can be used once in your company.
+- You can't enter more than the invoice's outstanding. The invoice page lists every adjustment and credit note, and each one is in the Audit Log.
+- The app only records the amount for cash planning. It doesn't decide tax treatment; ask your CA about TDS certificates, GST on credit notes or bad-debt write-offs.

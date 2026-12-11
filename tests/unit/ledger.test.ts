@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   applyAllocation,
+  applyEntry,
   invoiceBalance,
   type LedgerTotals,
 } from "@/lib/domain/receivables/ledger";
@@ -96,5 +97,38 @@ describe("applyAllocation", () => {
       t = { ...t, allocated: r.paidAmount };
     }
     expect(invoiceBalance(t)).toMatchObject({ ok: true, status: "PAID" });
+  });
+});
+
+describe("applyEntry (P2-T2c: adjustments and credit notes)", () => {
+  it("TDS adjustment lowers outstanding but not paidAmount (cash only)", () => {
+    const r = applyEntry(base({ allocated: d("10620") }), "adjusted", d("1180"));
+    expect(r.ok && r.outstanding.toFixed(2)).toBe("0.00");
+    expect(r.ok && r.status).toBe("PAID");
+    expect(r.ok && r.paidAmount.toFixed(2)).toBe("10620.00");
+  });
+
+  it("credit note on an unpaid invoice makes it PARTIAL", () => {
+    const r = applyEntry(base(), "credited", d("1180"));
+    expect(r.ok && r.outstanding.toFixed(2)).toBe("10620.00");
+    expect(r.ok && r.status).toBe("PARTIAL");
+  });
+
+  it("write-off of the exact rest → PAID; one paisa more is refused with the outstanding", () => {
+    const current = base({ allocated: d("5000") });
+    expect(applyEntry(current, "adjusted", d("6800")).ok).toBe(true);
+    const r = applyEntry(current, "adjusted", d("6800.01"));
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toBe("EXCEEDS_OUTSTANDING");
+    expect(!r.ok && r.outstanding.toFixed(2)).toBe("6800.00");
+  });
+
+  it("zero, negative and 3 decimals are refused for every kind", () => {
+    for (const kind of ["allocated", "adjusted", "credited"] as const) {
+      expect(applyEntry(base(), kind, d("0")).ok).toBe(false);
+      expect(applyEntry(base(), kind, d("-1")).ok).toBe(false);
+      const r = applyEntry(base(), kind, d("1.005"));
+      expect(!r.ok && r.error).toBe("MORE_THAN_2_DECIMALS");
+    }
   });
 });
