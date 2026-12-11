@@ -416,3 +416,18 @@ BEGIN
 END $$;
 DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211170000_receipt_ledger';
 ```
+
+## 2026-12-11: `20261211190000_password_change_flags` (Task `P1-T7c`) [HUMAN GATE]
+
+- **Objective:** two columns on `User`: `mustChangePassword` (temporary password set by an Owner) and `passwordChangedAt` (ends sessions signed in before a password change).
+- **Safety assessment:** adds columns only. Existing users get `false` / `NULL`, so nobody is locked out or signed out by the migration. The app role's existing table grants on `User` cover the new columns.
+- **Verified:** applied on a seeded database; rollback → re-apply tested; no schema drift; integration tests as the app role.
+- **Deploy order:** migration first, then this app version (sign-in reads the new columns). The previous app version works with the columns present.
+
+### Rollback SQL
+```sql
+-- Rollback 20261211190000_password_change_flags
+-- Deploy the previous app version first (this version reads the columns at sign-in).
+ALTER TABLE "User" DROP COLUMN "mustChangePassword", DROP COLUMN "passwordChangedAt";
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211190000_password_change_flags';
+```

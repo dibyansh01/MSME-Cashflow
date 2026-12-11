@@ -9,6 +9,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { getServerSession } from "next-auth";
 import { addTeamMember, changeTeamRole, removeTeamMember } from "@/app/settings/team/actions";
 import { changePassword } from "@/app/settings/password/actions";
+import { findSessionAccount } from "@/lib/db/users";
+import { applyAccount } from "@/lib/auth/session-refresh";
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -28,13 +30,25 @@ const form = (fields: Record<string, string>) => {
   for (const [k, v] of Object.entries(fields)) f.set(k, v);
   return f;
 };
-function signedInAs(userId: string, role: string, organizationId: string) {
+function signedInAs(
+  userId: string,
+  role: string,
+  organizationId: string,
+  mustChangePassword = false
+) {
   // reason: minimal NextAuth session double
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   vi.mocked(getServerSession).mockResolvedValue({
-    user: { id: userId, role, organizationId },
+    user: { id: userId, role, organizationId, mustChangePassword },
   } as any);
 }
+const flagsOf = async (userId: string) =>
+  (
+    await owner.query(
+      `SELECT "mustChangePassword", "passwordChangedAt" FROM "User" WHERE id = $1`,
+      [userId]
+    )
+  ).rows[0];
 async function addUser(id: string, email: string, password = "old-password") {
   await owner.query(`INSERT INTO "User" (id, name, email, password) VALUES ($1, $2, $3, $4)`, [
     id,
@@ -96,6 +110,7 @@ describe("add a person", () => {
     expect(res.success).toBe(true);
     const { rows } = await owner.query(`SELECT id, password FROM "User" WHERE email = $1`, [email]);
     expect(await bcrypt.compare("temp-pass-1", rows[0].password)).toBe(true);
+    expect((await flagsOf(rows[0].id)).mustChangePassword).toBe(true); // P1-T7c
     expect(await roleOf(rows[0].id, orgA)).toBe("COLLECTOR");
     const audit = await owner.query(
       `SELECT "actorId", action, after::text AS after FROM "AuditLog" WHERE "organizationId" = $1 AND entity = 'Membership'`,
@@ -120,6 +135,7 @@ describe("add a person", () => {
     expect(await roleOf(memberB, orgA)).toBe("VIEWER");
     const { rows } = await owner.query(`SELECT password FROM "User" WHERE id = $1`, [memberB]);
     expect(await bcrypt.compare("old-password", rows[0].password)).toBe(true);
+    expect((await flagsOf(memberB)).mustChangePassword).toBe(false); // their own password stays valid
     expect(await roleOf(memberB, orgB)).toBe("SALES"); // their other company is untouched
   });
 
@@ -245,5 +261,49 @@ describe("change password", () => {
     expect(ok.success).toBe(true);
     const { rows } = await owner.query(`SELECT password FROM "User" WHERE id = $1`, [memberB]);
     expect(await bcrypt.compare("brand-new-1", rows[0].password)).toBe(true);
+    expect((await flagsOf(memberB)).passwordChangedAt).not.toBeNull(); // ends older sessions
+  });
+});
+
+describe("temporary password (P1-T7c)", () => {
+  it("only Change password works until the person chooses their own; then the flag clears", async () => {
+    const email = `temp-${tag}@example.test`;
+    createdEmails.push(email);
+    await addTeamMember(
+      {},
+      form({ name: "Temp Person", email, role: "ACCOUNTS", password: "temp-pass-9" })
+    );
+    const { rows } = await owner.query(`SELECT id FROM "User" WHERE email = $1`, [email]);
+    const id = rows[0].id;
+    expect((await flagsOf(id)).mustChangePassword).toBe(true);
+
+    signedInAs(id, "ACCOUNTS", orgA, true);
+    const refused = await changeTeamRole({}, form({ userId: ownerA, role: "OWNER" }));
+    expect(refused.error).toMatch(/Choose your own password first/);
+
+    const ok = await changePassword(
+      {},
+      form({ current: "temp-pass-9", next: "my-own-pass-1", confirm: "my-own-pass-1" })
+    );
+    expect(ok.success).toBe(true);
+    const after = await flagsOf(id);
+    expect(after.mustChangePassword).toBe(false);
+    expect(after.passwordChangedAt).not.toBeNull();
+  });
+
+  it("the session re-check reads the flags and ends sessions signed in before the change", async () => {
+    const account = await findSessionAccount(memberB, orgB);
+    expect(account?.role).toBe("SALES");
+    expect(account?.passwordChangedAt).toBeInstanceOf(Date);
+    const changedAt = account!.passwordChangedAt!.getTime();
+    const state = { role: "SALES" as const, organizationId: orgB };
+    expect(
+      applyAccount({ ...state, signedInAt: changedAt - 60_000 }, account, changedAt + 1).revoked
+    ).toBe(true);
+    expect(
+      applyAccount({ ...state, signedInAt: changedAt + 1 }, account, changedAt + 2).revoked
+    ).toBeUndefined();
+    expect(applyAccount(state, account, changedAt + 1).revoked).toBe(true); // token from before P1-T7c
+    expect(await findSessionAccount(memberB, `no-such-org-${tag}`)).toBeNull();
   });
 });

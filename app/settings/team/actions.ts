@@ -79,7 +79,11 @@ export async function addTeamMember(_prev: TeamFormState, formData: FormData): P
 
       // An existing account keeps its own password; the temporary one is only for new people.
       const user =
-        existing ?? (await tx.user.create({ data: { name, email, password: passwordHash }, select: { id: true } }))
+        existing ?? (await tx.user.create({
+          // P1-T7c: the temporary password only opens the Change password page.
+          data: { name, email, password: passwordHash, mustChangePassword: true },
+          select: { id: true },
+        }))
       const membership = await tx.membership.create({
         data: { organizationId: auth.orgId, userId: user.id, role },
       })
@@ -97,7 +101,7 @@ export async function addTeamMember(_prev: TeamFormState, formData: FormData): P
     return {
       success: true,
       message:
-        'Added. If they are new, give them the email and temporary password and ask them to change it after signing in (Settings → Change password).',
+        'Added. If they are new, give them the email and temporary password: they will be asked to choose their own password when they first sign in.',
     }
   } catch (e) {
     return fail(e, 'addTeamMember')

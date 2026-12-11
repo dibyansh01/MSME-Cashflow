@@ -1,7 +1,7 @@
 'use client'
 
 import { signIn } from 'next-auth/react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   BarChart3,
   Clock,
@@ -13,11 +13,12 @@ import {
 
 const ERROR_MESSAGE_MAP: Record<string, string> = {
   MISSING_CREDENTIALS: 'Please enter both email and password.',
-  USER_NOT_FOUND: 'No account found with this email.',
-  INVALID_PASSWORD: 'Incorrect password. Please try again.',
+  // The server sends one code for an unknown email and a wrong password (P1-T7c), so the
+  // sign-in form can't be used to test which emails have accounts.
+  INVALID_CREDENTIALS: 'Email or password is incorrect.',
   NO_MEMBERSHIP: "Your account isn't linked to a company yet. Ask your owner to invite you.",
   TOO_MANY_ATTEMPTS: 'Too many failed sign-in attempts. Please wait 15 minutes and try again.',
-  CredentialsSignin: 'Invalid email or password.',
+  CredentialsSignin: 'Email or password is incorrect.',
   default: 'Something went wrong. Please try again.',
 }
 
@@ -27,6 +28,14 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  // After a password change the user is signed out and sent here (P1-T7c).
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('changed') === '1') {
+      setNotice('Password changed. Sign in with your new password.')
+    }
+  }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -146,6 +155,12 @@ export default function LoginPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5">
+              {notice && !error && (
+                <div role="status" className="p-3 bg-green-50 border border-green-200 text-green-700 text-sm rounded-lg">
+                  {notice}
+                </div>
+              )}
+
               {/* Error Message */}
               {error && (
                 <div className="p-3 bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg flex items-start">

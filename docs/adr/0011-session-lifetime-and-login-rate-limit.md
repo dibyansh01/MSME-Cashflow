@@ -24,7 +24,9 @@ No new dependencies (`node:crypto`). One small table; at most a few thousand row
 
 ## Consequences
 - A revoked session stays signed out even if the person is added back; they sign in again.
-- Changing a password does not end other sessions (up to 7 days). Planned fix: `passwordChangedAt` checked in the re-check (BACKLOG).
+- ~~Changing a password does not end other sessions.~~ Fixed in P1-T7c: `User.passwordChangedAt` is checked in the 5-minute re-check; sessions signed in before the change end at their next re-check (about 5 minutes; 5 s allowance for server clock differences; if the database is unreachable the session is kept until a re-check succeeds). The device where the password was changed is signed out at once and signs in again.
+- P1-T7c: an account created by an Owner has `mustChangePassword`; until the person chooses their own password, every page and action except Change password is refused (`authorize()`), and pages redirect to `/settings/password`.
+- P1-T7c: sign-in shows one message for an unknown email and a wrong password ("Email or password is incorrect."); an unknown email does the same bcrypt work as a wrong password, so timing doesn't reveal it either.
 - Removed users lose access within 5 minutes; role changes too.
 - A shared office IP (many staff behind one router) could hit the 20-per-IP limit only with 20 wrong passwords in 15 minutes.
 - Rotating `NEXTAUTH_SECRET` signs everyone out and resets failure counts.

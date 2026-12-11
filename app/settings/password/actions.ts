@@ -4,7 +4,7 @@ import bcrypt from 'bcrypt'
 import { z } from 'zod'
 import { authorize } from '@/lib/auth/guard'
 import { fitsBcrypt } from '@/lib/auth/team'
-import { findPasswordHash, setPasswordHash } from '@/lib/db/users'
+import { findPasswordHash, setOwnPassword } from '@/lib/db/users'
 import { errorMeta, logger } from '@/lib/logger'
 
 export type PasswordFormState = { error?: string; success?: boolean }
@@ -34,7 +34,8 @@ export async function changePassword(_prev: PasswordFormState, formData: FormDat
     if (!hash || !(await bcrypt.compare(parsed.data.current, hash))) {
       return { error: 'Your current password is not correct.' }
     }
-    await setPasswordHash(userId, await bcrypt.hash(parsed.data.next, 10))
+    // Also clears "must change password" and ends this user's other sessions (P1-T7c).
+    await setOwnPassword(userId, await bcrypt.hash(parsed.data.next, 10), new Date())
     logger.info('auth.password_changed')
     return { success: true }
   } catch (e) {
