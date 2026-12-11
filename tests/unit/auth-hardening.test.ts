@@ -7,7 +7,12 @@ import {
   MAX_FAILURES_PER_EMAIL,
   MAX_FAILURES_PER_IP,
 } from "@/lib/auth/login-limit";
-import { applyMembership, needsRecheck, ROLE_RECHECK_MS } from "@/lib/auth/session-refresh";
+import {
+  applyAccount,
+  needsRecheck,
+  ROLE_RECHECK_MS,
+  signedInBeforePasswordChange,
+} from "@/lib/auth/session-refresh";
 
 describe("login rate limit", () => {
   it("counts include the current attempt: the 6th per email / 21st per IP is refused", () => {
@@ -38,6 +43,11 @@ describe("login rate limit", () => {
 describe("session membership re-check", () => {
   const t0 = 1_000_000;
   const state = { role: "SALES" as const, organizationId: "org-1", checkedAt: t0 };
+  const account = (
+    role: "VIEWER" | "SALES",
+    passwordChangedAt: Date | null = null,
+    mustChangePassword = false
+  ) => ({ role, passwordChangedAt, mustChangePassword });
 
   it("re-checks after 5 minutes, not before", () => {
     expect(needsRecheck(state, t0 + ROLE_RECHECK_MS - 1)).toBe(false);
@@ -54,16 +64,52 @@ describe("session membership re-check", () => {
   });
 
   it("role change applies; removal revokes and drops the organization", () => {
-    expect(applyMembership(state, { role: "VIEWER" }, t0 + 1)).toEqual({
+    expect(applyAccount(state, account("VIEWER"), t0 + 1)).toEqual({
       role: "VIEWER",
       organizationId: "org-1",
       checkedAt: t0 + 1,
+      mustChangePassword: false,
     });
-    expect(applyMembership(state, null, t0 + 2)).toEqual({
+    expect(applyAccount(state, null, t0 + 2)).toEqual({
       role: "SALES",
       organizationId: undefined,
       checkedAt: t0 + 2,
       revoked: true,
     });
+  });
+});
+
+describe("password change ends older sessions (P1-T7c)", () => {
+  const t0 = 2_000_000;
+  const state = { role: "SALES" as const, organizationId: "org-1", checkedAt: t0, signedInAt: t0 };
+  const acct = (changedAt: number | null, mustChangePassword = false) => ({
+    role: "SALES" as const,
+    passwordChangedAt: changedAt === null ? null : new Date(changedAt),
+    mustChangePassword,
+  });
+
+  it("a change after sign-in revokes; a change before sign-in (or none) doesn't", () => {
+    expect(applyAccount(state, acct(t0 + 1), t0 + 10).revoked).toBe(true);
+    expect(applyAccount(state, acct(t0 - 1), t0 + 10).revoked).toBeUndefined();
+    expect(applyAccount(state, acct(null), t0 + 10).revoked).toBeUndefined();
+  });
+
+  it("the same millisecond counts as after the change (the new sign-in is kept)", () => {
+    expect(signedInBeforePasswordChange(t0, new Date(t0))).toBe(false);
+  });
+
+  it("sessions from before P1-T7c (no sign-in time) end once the password changes", () => {
+    const { signedInAt: _omit, ...old } = state;
+    void _omit;
+    expect(applyAccount(old, acct(t0), t0 + 10).revoked).toBe(true);
+    expect(applyAccount(old, acct(null), t0 + 10).revoked).toBeUndefined();
+  });
+
+  it("must-change-password follows the account", () => {
+    expect(applyAccount(state, acct(null, true), t0 + 10).mustChangePassword).toBe(true);
+    expect(
+      applyAccount({ ...state, mustChangePassword: true }, acct(null, false), t0 + 10)
+        .mustChangePassword
+    ).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState, useEffect, useRef } from 'react'
+import { signOut } from 'next-auth/react'
 import { changePassword, type PasswordFormState } from './actions'
 
 const input =
@@ -10,7 +11,11 @@ export default function PasswordForm() {
   const [state, action, pending] = useActionState<PasswordFormState, FormData>(changePassword, {})
   const formRef = useRef<HTMLFormElement>(null)
   useEffect(() => {
-    if (state.success) formRef.current?.reset()
+    if (!state.success) return
+    formRef.current?.reset()
+    // A password change ends every session, this one included (P1-T7c): sign in again.
+    const t = setTimeout(() => signOut({ callbackUrl: '/login?changed=1' }), 1500)
+    return () => clearTimeout(t)
   }, [state])
 
   return (
@@ -26,7 +31,7 @@ export default function PasswordForm() {
       )}
       {state.success && (
         <p className="rounded border border-green-300 bg-green-50 p-2 text-sm text-green-800">
-          ✅ Password changed. Use the new one next time you sign in.
+          ✅ Password changed. Signing you out: sign in again with the new password.
         </p>
       )}
       <label className="block text-sm">

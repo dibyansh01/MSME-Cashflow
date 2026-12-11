@@ -20,7 +20,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [x] P1-T4b Tenancy hardening: default-org fallback removed, RLS completed + enforced, real-Postgres cross-tenant tests **[HUMAN GATE]** (merged into dev 2026-12-10; cross-reviewed by Sonnet afterwards, no blockers, follow-ups merged with P1-T5; **Supabase production setup still pending**, see runbook)
 - [x] P1-T5 Permissions map, server-side enforcement, export RBAC, `Role` enum (COLLECTOR row scoping → P2-T4) (merged into dev 2026-12-10; cross-reviewed by Sonnet, no blockers)
 - [x] P1-T6 Audit log (+ payment cascades → `Restrict`) (merged into dev 2026-12-11; cross-reviewed by Sonnet, no blockers)
-- [x] P1-T7 Auth hardening (do only: login rate-limit + invite users now; MFA/password-reset later at P6) **[HUMAN GATE]** — plan approved 2026-12-11; **P1-T7a** (sessions + rate limit) and **P1-T7b** (Owner manages the team, change password) done. MFA/password reset → P6
+- [x] P1-T7 Auth hardening (do only: login rate-limit + invite users now; MFA/password-reset later at P6) **[HUMAN GATE]** — plan approved 2026-12-11; **P1-T7a** (sessions + rate limit) and **P1-T7b** (Owner manages the team, change password) and **P1-T7c** (first-sign-in password change, password change ends other sessions, one sign-in error message) done. MFA/password reset → P6
 - [-] P1-T8 Onboarding shell (minimal empty states only)
 
 **Phase 1 exit criteria (checked 2026-12-11):** all money Decimal ✅ · two orgs isolated by tests on real Postgres with RLS ✅ · audit log live ✅ (dev; production after Supabase setup) · permissions enforced server-side ✅ · docs + ADRs 0001–0003 ✅. **Still open before Phase 2:** P1-T7 slice (needs your OK: auth change), Supabase production setup (yours).
@@ -88,6 +88,15 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-11: P1-T7c Passwords
+**What you get:** a temporary password you give a new staff member only works to set their own password, and changing a password signs out lost or shared devices.
+- **First sign-in:** someone added at Settings → Team sees only **Change password** until they choose their own password. Every other page sends them there, and exports and actions are refused.
+- **Change password** signs you out on this device straight away (sign in with the new password) and on your other devices within 5 minutes.
+- **Sign-in message:** "Email or password is incorrect." for both a wrong email and a wrong password, so nobody can test which emails have accounts.
+- **Still open (BACKLOG, high):** the Owner who creates an account could set its password before the real person does. The full fix is an emailed set-password link, which needs an email service, so I'll ask you before adding one.
+- **Database:** two new columns via migration `20261211190000_password_change_flags`. Existing users aren't affected. Rollback tested. Run it on Supabase after `receipt_ledger`.
+- **Tests:** 6 unit and 2 against a real database. Checked on a production build: a temporary-password user was redirected to Change password from `/`, `/dashboard` and `/invoices`, and the export returned 403.
 
 ### 2026-12-11: P1-T7b Team management
 **What you get:** you can add your staff and your CA yourself, and everyone can change their password.

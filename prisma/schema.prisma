@@ -58,13 +58,18 @@ model Membership {
 
 /// Represents a system user with access credentials
 model User {
-  id        String   @id @default(uuid())
-  name      String
-  email     String   @unique
-  password  String
+  id                 String    @id @default(uuid())
+  name               String
+  email              String    @unique
+  password           String
   /// DEPRECATED (P1-T5): roles live on Membership.role. Unused by the app; column dropped in a later release.
-  role      String?
-  createdAt DateTime @default(now())
+  role               String?
+  /// P1-T7c: set when an Owner creates the account with a temporary password. Until the person
+  /// chooses their own password, every page except Change password is refused.
+  mustChangePassword Boolean   @default(false)
+  /// P1-T7c: when the password last changed. Sessions signed in before this are ended.
+  passwordChangedAt  DateTime?
+  createdAt          DateTime  @default(now())
 
   memberships Membership[]
 }

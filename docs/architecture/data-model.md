@@ -13,6 +13,7 @@ All financial columns in PostgreSQL are typed as `DECIMAL(14,2)` to guarantee ze
 ## Core Entities
 1. **Organization (P1-T3):** Multi-tenant root entity (`id`, `name`, `gstin`, `timezone`, `createdAt`).
 2. **Membership (P1-T3):** User-to-organization join table with role assignment. Unique compound key on `[organizationId, userId]`. Since P1-T5 `role` is the PostgreSQL enum `Role` (`OWNER`, `ACCOUNTS`, `SALES`, `COLLECTOR`, `VIEWER`); permissions per role live in `lib/auth/permissions.ts`.
+   - `User.mustChangePassword` (P1-T7c): set when an Owner creates the account with a temporary password; only Change password works until it is cleared. `User.passwordChangedAt` (P1-T7c): sessions signed in before it are ended at the next 5-minute re-check.
    - `User.role` is **deprecated** (nullable since P1-T5, unused by the app) and will be dropped in a later release.
 3. **Customer:** B2B buyers with credit limit, GSTIN, segment, and assigned collector. Scoped by `organizationId`.
 4. **Vendor:** Suppliers with GSTIN, Udyam number, MSME category, and agreement flags. Scoped by `organizationId`.

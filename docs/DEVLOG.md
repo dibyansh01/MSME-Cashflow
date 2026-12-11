@@ -1,6 +1,12 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-11 — P1-T7c: passwords [HUMAN GATE]
+- Owner decisions: force a password change at first sign-in, end other sessions after a change, and show one sign-in error message. Sales keeps `receipt:record`.
+- Branch `feat/P1-T7c-password-reset`. Two `User` columns. `authorize()` refuses everything except `account:password` while `mustChangePassword` is set, and pages redirect to `/settings/password`. The 5-minute re-check (`applyAccount`) now also reads the flags and revokes sessions whose `signedInAt` is before `passwordChangedAt`. Tokens from before this change have no `signedInAt` and count as older.
+- The device that changes the password signs out on the client and signs in again. If that fails, the re-check revokes it anyway.
+- Squatting is only reduced: whoever signs in first with the temporary password sets the real one. A real fix needs an emailed link. BACKLOG updated, and the user will be asked before adding an email service.
+
 ## 2026-12-11 — P2-T2a: receivables ledger [HUMAN GATE]
 - Owner decisions: keep cached balance (ledger is truth), write-off = PAID + WRITE_OFF adjustment, customer side first.
 - Branch `feat/P2-T2a-ledger`. Tables Receipt/ReceiptAllocation/Adjustment/CreditNote; one service (`lib/services/receiptService.ts`) locks the invoice, recomputes from ledger sums, writes ledger + cache + audit. `addPayment` and `createInvoice` (opening amount) both use it.

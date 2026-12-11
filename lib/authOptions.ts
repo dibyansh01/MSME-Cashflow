@@ -1,9 +1,9 @@
 import { NextAuthOptions } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
-import { findMembershipRole, findUserWithMembershipsByEmail } from '@/lib/db/users'
+import { findSessionAccount, findUserWithMembershipsByEmail } from '@/lib/db/users'
 import { clearFailures, countRecentFailures, recordFailure } from '@/lib/db/login-failures'
 import { clientIp, isLoginBlocked, loginKey } from '@/lib/auth/login-limit'
-import { applyMembership, needsRecheck, SESSION_MAX_AGE_S } from '@/lib/auth/session-refresh'
+import { applyAccount, needsRecheck, SESSION_MAX_AGE_S } from '@/lib/auth/session-refresh'
 import { env } from '@/lib/env'
 import bcrypt from 'bcrypt'
 import { selectActiveMembership } from '@/lib/auth/membership'
@@ -74,6 +74,7 @@ export const authOptions: NextAuthOptions = {
                         email: user.email,
                         role,
                         organizationId,
+                        mustChangePassword: user.mustChangePassword,
                     }
                 } catch (err) {
                     // Log the reason code only; never the email or password.
@@ -95,7 +96,8 @@ export const authOptions: NextAuthOptions = {
     callbacks: {
         // Adds user ID, Role, and Organization ID to the JWT token
         // and re-reads the membership every 5 minutes (P1-T7a): removal or a role change
-        // applies within 5 minutes instead of at the next sign-in.
+        // applies within 5 minutes instead of at the next sign-in. The same re-check ends
+        // sessions signed in before a password change and refreshes "must change password" (P1-T7c).
         async jwt({ token, user }: { token: JWT; user?: User }) {
             const now = Date.now()
             if (user) {
@@ -103,14 +105,16 @@ export const authOptions: NextAuthOptions = {
                 token.role = user.role
                 token.organizationId = user.organizationId
                 token.checkedAt = now
+                token.signedInAt = now
                 token.revoked = false
+                token.mustChangePassword = user.mustChangePassword === true
                 return token
             }
             if (needsRecheck(token, now)) {
                 try {
-                    const membership = await findMembershipRole(token.id, token.organizationId!)
-                    Object.assign(token, applyMembership(token, membership, now))
-                    if (!membership) logger.info('auth.session_revoked')
+                    const account = await findSessionAccount(token.id, token.organizationId!)
+                    Object.assign(token, applyAccount(token, account, now))
+                    if (token.revoked) logger.info('auth.session_revoked')
                 } catch (e) {
                     // Database unreachable: keep the session; it is re-checked on the next request.
                     logger.error('auth.membership_recheck_failed', errorMeta(e))
@@ -125,6 +129,7 @@ export const authOptions: NextAuthOptions = {
                 session.user.role = token.role
                 // A revoked session has no organization, so every guard treats it as signed out.
                 session.user.organizationId = token.revoked ? undefined : token.organizationId
+                session.user.mustChangePassword = token.mustChangePassword === true
             }
             return session
         },

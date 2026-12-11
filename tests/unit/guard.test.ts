@@ -1,7 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import { authorize, requirePagePermission, SESSION_EXPIRED_MESSAGE } from "@/lib/auth/guard";
+import {
+  authorize,
+  MUST_CHANGE_PASSWORD_MESSAGE,
+  requirePagePermission,
+  SESSION_EXPIRED_MESSAGE,
+} from "@/lib/auth/guard";
 import { DENIED_MESSAGE } from "@/lib/auth/permissions";
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
@@ -81,5 +86,31 @@ describe("requirePagePermission (pages)", () => {
     vi.mocked(getServerSession).mockResolvedValue(session("VIEWER"));
     const r = await requirePagePermission("expense:view");
     expect(r.ok).toBe(true);
+  });
+});
+
+describe("temporary password (P1-T7c)", () => {
+  // reason: test double for a NextAuth session on a temporary password
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const temp = (role: string): any => ({
+    user: { id: "u1", role, organizationId: "org-1", mustChangePassword: true },
+  });
+
+  it("refuses everything except changing the password, even for an Owner", async () => {
+    vi.mocked(getServerSession).mockResolvedValue(temp("OWNER"));
+    expect(await authorize("invoice:view")).toEqual({
+      ok: false,
+      status: 403,
+      error: MUST_CHANGE_PASSWORD_MESSAGE,
+      mustChangePassword: true,
+    });
+    expect((await authorize("account:password")).ok).toBe(true);
+  });
+
+  it("pages send the user to Change password", async () => {
+    vi.mocked(getServerSession).mockResolvedValue(temp("SALES"));
+    await expect(requirePagePermission("dashboard:view")).rejects.toThrow(
+      "REDIRECT:/settings/password"
+    );
   });
 });
