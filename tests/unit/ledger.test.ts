@@ -75,6 +75,14 @@ describe("applyAllocation", () => {
     expect(!r.ok && r.outstanding.toFixed(2)).toBe("700.00");
   });
 
+  it("refuses amounts with more than 2 decimals (no silent rounding)", () => {
+    expect(applyAllocation(base(), d("10.005"))).toMatchObject({
+      ok: false,
+      error: "MORE_THAN_2_DECIMALS",
+    });
+    expect(applyAllocation(base(), d("10.50")).ok).toBe(true);
+  });
+
   it("refuses zero and negative amounts", () => {
     expect(applyAllocation(base(), zero())).toMatchObject({ ok: false, error: "NOT_POSITIVE" });
     expect(applyAllocation(base(), d("-1"))).toMatchObject({ ok: false, error: "NOT_POSITIVE" });

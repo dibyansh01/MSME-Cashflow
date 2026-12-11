@@ -6,6 +6,7 @@
 - Branch `feat/P2-T2a-ledger`. Tables Receipt/ReceiptAllocation/Adjustment/CreditNote; one service (`lib/services/receiptService.ts`) locks the invoice, recomputes from ledger sums, writes ledger + cache + audit. `addPayment` and `createInvoice` (opening amount) both use it.
 - Migration moves PaymentEntry → Receipt (same id) + allocation; uncovered paidAmount → opening receipt. Pre-check caught a row I had damaged in the P2-T3 enum test (paid set to 0 with payments) — the check works on real-looking data.
 - Rollback script copies receipts recorded after deploy back to PaymentEntry and refuses if adjustments/credit notes exist; tested round trip.
+- Cross-review fixes: extra pre-checks (payment ≤ 0, paidAmount > total; both tested), stale-cache query in runbook, ledger refuses >2 decimals, zod on the payment form (mode list, empty text → null), guard test that only the receipt service updates an invoice, cross-company "not found" test.
 
 ## 2026-12-11 — P2-T3 part 2: status enum [HUMAN GATE]
 - Branch: `feat/P2-T3-status-enum`. `Invoice.status`/`VendorInvoice.status` → enum `PaymentStatus` (UNPAID/PARTIAL/PAID). Migration hand-written: Prisma's diff would drop and re-add the columns; we cast in place (keeps data and indexes).

@@ -44,7 +44,7 @@ status       = PAID if outstanding = 0, PARTIAL if settled > 0, else UNPAID
 **Worked example.** Invoice ₹10,000 + 18% GST = **₹11,800**.
 1. Customer pays ₹5,000 → paid 5,000, outstanding 6,800, PARTIAL.
 2. Credit note ₹1,180 → settled 6,180, outstanding **5,620**, PARTIAL (paidAmount stays 5,000).
-3. Customer pays ₹5,520 and deducts ₹100 TDS (amounts as entered) → settled 11,800, outstanding 0, **PAID**.
+3. Customer pays ₹5,520 in cash, and a ₹100 TDS adjustment is recorded (amount as entered) → settled 5,000 + 1,180 + 5,520 + 100 = 11,800, outstanding 0, **PAID**.
 4. Trying to record ₹0.01 more is refused: "Payment exceeds outstanding balance. Outstanding is ₹0.00".
 
 **Write-off:** an adjustment of type `WRITE_OFF` for the rest; the invoice becomes PAID and the adjustment shows why. No tax treatment is implied.

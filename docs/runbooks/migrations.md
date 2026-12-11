@@ -357,19 +357,25 @@ DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211150000_paymen
 
 - **Objective:** receivables ledger (ADR 0012): new tables `Receipt`, `ReceiptAllocation`, `Adjustment`, `CreditNote` (+ enum `AdjustmentType`); existing payments moved into it; `PaymentEntry` becomes read-only history.
 - **Steps (one transaction):**
-  1. Pre-check: stops with `receipt_ledger: payments exceed paidAmount on invoices: …` (nothing changed) if any invoice's payments add up to more than its `paidAmount`.
+  1. Pre-checks (stop with a `receipt_ledger: …` message listing ids; nothing changed): payments adding up to more than an invoice's `paidAmount`; a payment ≤ 0; `paidAmount` above the invoice total.
   2. Create tables, positive-amount CHECKs, RLS policies, indexes, `RESTRICT` foreign keys.
   3. Each `PaymentEntry` → `Receipt` (same id) + one allocation. `paidAmount − Σ payments > 0` → opening receipt (`isOpening`, dated the invoice date).
   4. Verify: every invoice's allocations = its `paidAmount`, else stop.
   5. Grants: app role read/write on the ledger; `INSERT, UPDATE` on `PaymentEntry` revoked; Supabase `anon`/`authenticated` get nothing.
 - **Does not change** any invoice amount, paid amount, outstanding or status.
-- **Verified locally (seeded DB, 103 invoices, 34 payments):** abort on bad data (no tables created); receipts total = invoices' paid total to the paisa (₹7,83,878.18); 2 opening receipts dated the invoice date; same ids kept; 0 mismatches; RLS on; grants as above; no drift; rollback (with a receipt recorded after deploy, copied back) → re-apply; unit (400) + integration (96) tests; app smoke test.
+- **Verified locally (seeded DB, 103 invoices, 34 payments):** abort on bad data (no tables created); receipts total = invoices' paid total to the paisa (₹7,83,878.18); 2 opening receipts dated the invoice date; same ids kept; 0 mismatches; RLS on; grants as above; no drift; rollback (with a receipt recorded after deploy, copied back) → re-apply; unit (402) + integration (98) tests; each pre-check tested; app smoke test.
 - **Before deploying (Supabase SQL editor)** — expect no rows:
   ```sql
   SELECT i.id, i."paidAmount", sum(p.amount) AS payments
     FROM "Invoice" i JOIN "PaymentEntry" p ON p."invoiceId" = i.id
    GROUP BY i.id, i."paidAmount" HAVING sum(p.amount) > i."paidAmount";
   ```
+- **Also before deploying — stale cached balances** (not fatal; the next receipt on such an invoice recomputes it from the ledger, so review them first):
+  ```sql
+  SELECT id, "invoiceAmount", "gstAmount", "paidAmount", "outstandingAmount", status FROM "Invoice"
+   WHERE "outstandingAmount" <> "invoiceAmount" + COALESCE("gstAmount", 0) - "paidAmount";
+  ```
+- **If it fails:** the whole migration rolls back. Fix the listed rows, `npx prisma migrate resolve --rolled-back 20261211170000_receipt_ledger`, deploy again.
 - **Deploy order:** migration and this app version together (the previous version writes `PaymentEntry`, which the migration makes read-only: recording a payment on the old version fails until the new one is live). Run off-peak.
 - **After deploy, any time** — cache matches ledger (expect 0):
   ```sql
@@ -393,7 +399,9 @@ END $$;
 INSERT INTO "PaymentEntry" ("id", "organizationId", "invoiceId", "amount", "paymentDate", "method", "reference", "notes", "createdAt")
 SELECT a.id, a."organizationId", a."invoiceId", a.amount, r."receivedOn", r.method, r.reference, r.notes, r."createdAt"
 FROM "ReceiptAllocation" a JOIN "Receipt" r ON r.id = a."receiptId"
-WHERE NOT r."isOpening" AND NOT EXISTS (SELECT 1 FROM "PaymentEntry" p WHERE p.id = r.id);
+WHERE NOT r."isOpening" AND NOT EXISTS (SELECT 1 FROM "PaymentEntry" p WHERE p.id IN (r.id, a.id));
+-- Lost on rollback: unallocated (on-account) parts of receipts (none until P2-T2b); opening receipts
+-- live on only as Invoice.paidAmount, as before the migration.
 -- 3. Drop the ledger and give the app back write access to PaymentEntry.
 DROP TABLE "ReceiptAllocation";
 DROP TABLE "Adjustment";

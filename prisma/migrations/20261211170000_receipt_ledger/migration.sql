@@ -6,7 +6,8 @@
 -- 2. Every PaymentEntry becomes one Receipt (same id) with one allocation to its invoice.
 --    The part of Invoice.paidAmount not covered by payments (amount marked paid when the
 --    invoice was entered) becomes an opening receipt (isOpening = true), dated the invoice date.
--- 3. Aborts (nothing changed) if any invoice's payments add up to more than its paidAmount.
+-- 3. Aborts (nothing changed) if any invoice's payments add up to more than its paidAmount,
+--    any payment is <= 0, or any paidAmount exceeds the invoice total.
 -- 4. Verifies Σ allocations = paidAmount for every invoice.
 -- 5. PaymentEntry becomes read-only history for the app role (deprecated; dropped after one release).
 -- Invoice.paidAmount / outstandingAmount / status are NOT changed by this migration.
@@ -21,6 +22,19 @@ BEGIN
   ) i;
   IF bad IS NOT NULL THEN
     RAISE EXCEPTION 'receipt_ledger: payments exceed paidAmount on invoices: %. Fix these rows, then re-run.', bad;
+  END IF;
+  SELECT string_agg(id, ', ') INTO bad FROM (
+    SELECT id FROM "PaymentEntry" WHERE amount <= 0 LIMIT 20
+  ) p;
+  IF bad IS NOT NULL THEN
+    RAISE EXCEPTION 'receipt_ledger: payments with zero or negative amount: %. Fix these rows, then re-run.', bad;
+  END IF;
+  -- paidAmount above the total would make every later receipt refused (ledger over-settled).
+  SELECT string_agg(id, ', ') INTO bad FROM (
+    SELECT id FROM "Invoice" WHERE "paidAmount" > "invoiceAmount" + COALESCE("gstAmount", 0) LIMIT 20
+  ) i;
+  IF bad IS NOT NULL THEN
+    RAISE EXCEPTION 'receipt_ledger: paidAmount exceeds invoice total on invoices: %. Fix these rows, then re-run.', bad;
   END IF;
 END $$;
 

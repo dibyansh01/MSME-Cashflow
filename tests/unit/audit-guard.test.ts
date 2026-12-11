@@ -44,6 +44,13 @@ describe("money writes are audited", () => {
     );
   });
 
+  it("only the receipt service updates an invoice's cached balance (ADR 0012)", () => {
+    const updaters = files
+      .filter((f) => /\.invoice\.(update|updateMany|upsert)\(/.test(fs.readFileSync(f, "utf8")))
+      .map((f) => path.relative(ROOT, f));
+    expect(updaters).toEqual(["lib/services/receiptService.ts"]);
+  });
+
   it.each(writers.map((w) => [w.file, w] as const))("%s writes only through tx", (_f, w) => {
     const clients = w.writes.map((m) => m[1]);
     expect(clients.every((c) => c === "tx")).toBe(true);

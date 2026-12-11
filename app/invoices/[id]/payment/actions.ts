@@ -6,6 +6,23 @@ import { d, roundHalfUp2, isPositive, formatINR, MoneyError, Decimal } from '@/l
 import { recordReceiptForInvoice } from '@/lib/services/receiptService'
 import { revalidatePath } from 'next/cache'
 import { logger, errorMeta } from '@/lib/logger'
+import { z } from 'zod'
+
+const optionalText = z
+  .string()
+  .trim()
+  .max(500)
+  .optional()
+  .transform((v) => (v ? v : null))
+
+const PaymentInput = z.object({
+  invoiceId: z.string().min(1, 'Invoice ID is required'),
+  amount: z.string().trim().min(1, 'Please enter a valid payment amount'),
+  method: z.enum(['CASH', 'UPI', 'BANK', 'CHEQUE', 'OTHER'], { message: 'Choose a payment mode' }),
+  reference: optionalText,
+  notes: optionalText,
+  paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Please select a valid payment date'),
+})
 
 export async function addPayment(
   prevState: { error?: string } | null,
@@ -14,12 +31,12 @@ export async function addPayment(
   const auth = await authorize('receipt:record')
   if (!auth.ok) return { error: auth.error }
 
-  const invoiceId = formData.get('invoiceId') as string
-  const amountStr = formData.get('amount') as string
-  const method = formData.get('method') as string
-  const reference = formData.get('reference') as string
-  const notes = formData.get('notes') as string
-  const paymentDateStr = formData.get('paymentDate') as string
+  const parsed = PaymentInput.safeParse(Object.fromEntries(formData))
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? 'Please check the payment details' }
+  }
+  const { invoiceId, amount: amountStr, method, reference, notes, paymentDate: paymentDateStr } =
+    parsed.data
 
   let amount: Decimal
   try {
@@ -35,9 +52,6 @@ export async function addPayment(
   }
 
   const paymentDate = new Date(paymentDateStr)
-  if (!invoiceId) {
-    return { error: 'Invoice ID is required' }
-  }
   if (isNaN(paymentDate.getTime())) {
     return { error: 'Please select a valid payment date' }
   }
@@ -67,6 +81,9 @@ export async function addPayment(
 
   if (!result.ok) {
     if (result.error === 'INVOICE_NOT_FOUND') return { error: 'Invoice not found' }
+    if (result.error !== 'EXCEEDS_OUTSTANDING') {
+      return { error: 'Please enter a valid payment amount greater than zero' }
+    }
     return {
       error: `Payment exceeds outstanding balance. Outstanding is ${formatINR(result.outstanding)}`,
     }

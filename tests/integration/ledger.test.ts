@@ -166,6 +166,47 @@ describe("receipts ledger", () => {
   });
 });
 
+describe("tenancy", () => {
+  it("an invoice of another company is 'not found' and nothing is written", async () => {
+    const otherOrg = `it-ledger-other-${randomUUID()}`;
+    const otherCust = `it-ledger-ocust-${randomUUID()}`;
+    const otherInv = `it-ledger-oinv-${randomUUID()}`;
+    await owner.query(`INSERT INTO "Organization" (id, name) VALUES ($1, 'Other')`, [otherOrg]);
+    await owner.query(
+      `INSERT INTO "Customer" (id, "organizationId", name) VALUES ($1, $2, 'Other c')`,
+      [otherCust, otherOrg]
+    );
+    await owner.query(
+      `INSERT INTO "Invoice" (id, "organizationId", "customerId", "invoiceNo", "invoiceDate", "dueDate",
+         "invoiceAmount", "outstandingAmount", status)
+       VALUES ($1, $2, $3, 'O-1', now(), now(), 100, 100, 'UNPAID')`,
+      [otherInv, otherOrg, otherCust]
+    );
+    try {
+      expect(await pay(otherInv, "10.00")).toEqual({ error: "Invoice not found" });
+      const { rows } = await owner.query(
+        `SELECT (SELECT count(*)::int FROM "ReceiptAllocation" WHERE "invoiceId" = $1) AS a,
+                (SELECT "paidAmount"::text FROM "Invoice" WHERE id = $1) AS paid`,
+        [otherInv]
+      );
+      expect(rows[0]).toEqual({ a: 0, paid: "0.00" });
+    } finally {
+      await owner.query(`DELETE FROM "Invoice" WHERE id = $1`, [otherInv]);
+      await owner.query(`DELETE FROM "Customer" WHERE id = $1`, [otherCust]);
+      await owner.query(`DELETE FROM "Organization" WHERE id = $1`, [otherOrg]);
+    }
+  });
+
+  it("refuses a payment mode outside the list", async () => {
+    const inv = await newInvoice("10.00");
+    const res = await addPayment(
+      null,
+      form({ invoiceId: inv, amount: "1.00", method: "BITCOIN", paymentDate: "2026-12-05" })
+    );
+    expect(res).toEqual({ error: "Choose a payment mode" });
+  });
+});
+
 describe("database rules", () => {
   async function asApp<T>(fn: (db: Client) => Promise<T>): Promise<T> {
     const db = new Client({ connectionString: APP_URL });
