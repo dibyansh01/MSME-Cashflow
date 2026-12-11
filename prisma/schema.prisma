@@ -14,17 +14,21 @@ model Organization {
   timezone  String   @default("Asia/Kolkata")
   createdAt DateTime @default(now())
 
-  memberships       Membership[]
-  customers         Customer[]
-  invoices          Invoice[]
-  followUps         FollowUp[]
-  paymentEntries    PaymentEntry[]
-  vendors           Vendor[]
-  expenseCategories ExpenseCategory[]
-  expenses          Expense[]
-  vendorInvoices    VendorInvoice[]
-  vendorPayments    VendorPayment[]
-  auditLogs         AuditLog[]
+  memberships        Membership[]
+  customers          Customer[]
+  invoices           Invoice[]
+  followUps          FollowUp[]
+  paymentEntries     PaymentEntry[]
+  receipts           Receipt[]
+  receiptAllocations ReceiptAllocation[]
+  adjustments        Adjustment[]
+  creditNotes        CreditNote[]
+  vendors            Vendor[]
+  expenseCategories  ExpenseCategory[]
+  expenses           Expense[]
+  vendorInvoices     VendorInvoice[]
+  vendorPayments     VendorPayment[]
+  auditLogs          AuditLog[]
 }
 
 /// Organization-level role; permissions per role are defined in lib/auth/permissions.ts
@@ -94,6 +98,8 @@ model Customer {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   invoices     Invoice[]
+  receipts     Receipt[]
+  creditNotes  CreditNote[]
 
   @@index([organizationId])
   @@index([organizationId, name])
@@ -113,17 +119,23 @@ model Invoice {
   gstRate        Float? // GST rate (e.g. 5, 12, 18)
   isGstInclusive Boolean  @default(false)
 
+  /// Cash settled: Σ receipt allocations (ADR 0012). Kept in step with the ledger in the same transaction.
   paidAmount        Decimal @default(0) @db.Decimal(14, 2)
-  outstandingAmount Decimal @db.Decimal(14, 2) // Base amount + GST - paidAmount
+  /// total − allocations − adjustments − credit notes (ADR 0012). Cached; the ledger is the source of truth.
+  outstandingAmount Decimal @db.Decimal(14, 2)
 
   /// Payment state only. Overdue is computed from dueDate, never stored (ADR 0003).
   status    PaymentStatus
   createdAt DateTime      @default(now())
 
-  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  customer     Customer       @relation(fields: [customerId], references: [id])
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer     Customer            @relation(fields: [customerId], references: [id])
   followUps    FollowUp[]
+  /// Deprecated (P2-T2a): read-only history, replaced by receipt allocations. Delete after one release.
   payments     PaymentEntry[]
+  allocations  ReceiptAllocation[]
+  adjustments  Adjustment[]
+  creditNotes  CreditNote[]
 
   @@index([organizationId])
   @@index([organizationId, customerId])
@@ -339,4 +351,91 @@ model AuditLog {
 
   @@index([organizationId, at])
   @@index([organizationId, entity, entityId])
+}
+
+/// ======================================================
+/// ============ RECEIVABLES LEDGER (P2-T2, ADR 0012) =====
+/// ======================================================
+
+/// Money received from a customer. Allocated to one or more invoices; any rest is on account.
+model Receipt {
+  id             String   @id @default(uuid())
+  organizationId String
+  customerId     String
+  amount         Decimal  @db.Decimal(14, 2)
+  receivedOn     DateTime // calendar date, 00:00 UTC
+  method         String // CASH, UPI, BANK, CHEQUE, OTHER
+  reference      String?
+  notes          String?
+  /// Amount already paid when the invoice was entered (no real receipt date). Not counted as a collection.
+  isOpening      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer     Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  allocations  ReceiptAllocation[]
+
+  @@index([organizationId, receivedOn])
+  @@index([organizationId, customerId])
+}
+
+/// Part of a receipt applied to one invoice.
+model ReceiptAllocation {
+  id             String   @id @default(uuid())
+  organizationId String
+  receiptId      String
+  invoiceId      String
+  amount         Decimal  @db.Decimal(14, 2)
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  receipt      Receipt      @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  invoice      Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, invoiceId])
+  @@index([receiptId])
+}
+
+/// Non-cash reduction of an invoice balance. Recorded only; no tax treatment is implied (compliance-rules.md).
+model Adjustment {
+  id             String         @id @default(uuid())
+  organizationId String
+  invoiceId      String
+  type           AdjustmentType
+  amount         Decimal        @db.Decimal(14, 2)
+  adjustedOn     DateTime // calendar date, 00:00 UTC
+  notes          String?
+  createdAt      DateTime       @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invoice      Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, invoiceId])
+}
+
+enum AdjustmentType {
+  TDS
+  DISCOUNT
+  SHORT_PAY
+  WRITE_OFF
+}
+
+/// Credit note against an invoice (amount incl. GST). GST treatment is not modelled here.
+model CreditNote {
+  id             String   @id @default(uuid())
+  organizationId String
+  customerId     String
+  invoiceId      String
+  creditNoteNo   String
+  issuedOn       DateTime // calendar date, 00:00 UTC
+  amount         Decimal  @db.Decimal(14, 2)
+  notes          String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer     Customer     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  invoice      Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, creditNoteNo])
+  @@index([organizationId, invoiceId])
 }

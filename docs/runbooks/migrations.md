@@ -352,3 +352,59 @@ ALTER TABLE "VendorInvoice" ALTER COLUMN "status" TYPE TEXT USING "status"::text
 DROP TYPE "PaymentStatus";
 DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211150000_payment_status_enum';
 ```
+
+## 2026-12-11: `20261211170000_receipt_ledger` (Task `P2-T2a`) [HUMAN GATE]
+
+- **Objective:** receivables ledger (ADR 0012): new tables `Receipt`, `ReceiptAllocation`, `Adjustment`, `CreditNote` (+ enum `AdjustmentType`); existing payments moved into it; `PaymentEntry` becomes read-only history.
+- **Steps (one transaction):**
+  1. Pre-check: stops with `receipt_ledger: payments exceed paidAmount on invoices: …` (nothing changed) if any invoice's payments add up to more than its `paidAmount`.
+  2. Create tables, positive-amount CHECKs, RLS policies, indexes, `RESTRICT` foreign keys.
+  3. Each `PaymentEntry` → `Receipt` (same id) + one allocation. `paidAmount − Σ payments > 0` → opening receipt (`isOpening`, dated the invoice date).
+  4. Verify: every invoice's allocations = its `paidAmount`, else stop.
+  5. Grants: app role read/write on the ledger; `INSERT, UPDATE` on `PaymentEntry` revoked; Supabase `anon`/`authenticated` get nothing.
+- **Does not change** any invoice amount, paid amount, outstanding or status.
+- **Verified locally (seeded DB, 103 invoices, 34 payments):** abort on bad data (no tables created); receipts total = invoices' paid total to the paisa (₹7,83,878.18); 2 opening receipts dated the invoice date; same ids kept; 0 mismatches; RLS on; grants as above; no drift; rollback (with a receipt recorded after deploy, copied back) → re-apply; unit (400) + integration (96) tests; app smoke test.
+- **Before deploying (Supabase SQL editor)** — expect no rows:
+  ```sql
+  SELECT i.id, i."paidAmount", sum(p.amount) AS payments
+    FROM "Invoice" i JOIN "PaymentEntry" p ON p."invoiceId" = i.id
+   GROUP BY i.id, i."paidAmount" HAVING sum(p.amount) > i."paidAmount";
+  ```
+- **Deploy order:** migration and this app version together (the previous version writes `PaymentEntry`, which the migration makes read-only: recording a payment on the old version fails until the new one is live). Run off-peak.
+- **After deploy, any time** — cache matches ledger (expect 0):
+  ```sql
+  SELECT count(*) FROM "Invoice" i
+   WHERE i."paidAmount" <> COALESCE((SELECT sum(amount) FROM "ReceiptAllocation" a WHERE a."invoiceId" = i.id), 0);
+  ```
+
+### Rollback SQL
+```sql
+-- Rollback 20261211170000_receipt_ledger
+-- Run atomically: psql -v ON_ERROR_STOP=1 --single-transaction -f rollback.sql
+-- Deploy the previous app version first (this version writes receipts, not PaymentEntry).
+-- 1. Stop if adjustments or credit notes exist: the old app cannot represent them.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM "Adjustment") OR EXISTS (SELECT 1 FROM "CreditNote") THEN
+    RAISE EXCEPTION 'rollback: adjustments or credit notes exist; the previous version cannot show them';
+  END IF;
+END $$;
+-- 2. Copy receipts recorded after the migration back to PaymentEntry (opening amounts stay in paidAmount only).
+INSERT INTO "PaymentEntry" ("id", "organizationId", "invoiceId", "amount", "paymentDate", "method", "reference", "notes", "createdAt")
+SELECT a.id, a."organizationId", a."invoiceId", a.amount, r."receivedOn", r.method, r.reference, r.notes, r."createdAt"
+FROM "ReceiptAllocation" a JOIN "Receipt" r ON r.id = a."receiptId"
+WHERE NOT r."isOpening" AND NOT EXISTS (SELECT 1 FROM "PaymentEntry" p WHERE p.id = r.id);
+-- 3. Drop the ledger and give the app back write access to PaymentEntry.
+DROP TABLE "ReceiptAllocation";
+DROP TABLE "Adjustment";
+DROP TABLE "CreditNote";
+DROP TABLE "Receipt";
+DROP TYPE "AdjustmentType";
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cashflow_app') THEN
+    GRANT INSERT, UPDATE ON TABLE "PaymentEntry" TO cashflow_app;
+  END IF;
+END $$;
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211170000_receipt_ledger';
+```

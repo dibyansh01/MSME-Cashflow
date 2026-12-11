@@ -11,3 +11,4 @@ This directory documents all significant architectural and technical choices for
 - 0004–0009: reserved by DEVELOPMENT_PLAN Part B2 (ledger, import, jobs, messaging, AI, compliance rules).
 - **[0010-append-only-audit-log.md](0010-append-only-audit-log.md)**: Append-only audit log written in the same transaction; payment FKs `RESTRICT`.
 - **[0011-session-lifetime-and-login-rate-limit.md](0011-session-lifetime-and-login-rate-limit.md)**: 7-day sessions, membership re-check every 5 minutes, Postgres-backed login rate limit.
+- **[0012-receivables-ledger.md](0012-receivables-ledger.md)**: receipts, allocations, adjustments and credit notes; cached invoice balance kept in step by one service; write-off = PAID + adjustment.

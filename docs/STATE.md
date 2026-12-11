@@ -1,11 +1,11 @@
 # STATE.md — shared memory between conversations
 *Updated by `/end-of-day`. Read at the start of every conversation.*
 
-- **Current phase / task:** Phase 2 migrations (P2-T3 done; P2-T2 ledger next)
+- **Current phase / task:** Phase 2 — P2-T2a ledger done (branch, review), P2-T2b screens next
 - **Done:** Phase 0 complete (P0-T1..P0-T5); P1-T1 canonical money helpers & ADR 0002 (merged); P1-T2 Decimal migration (merged into dev); P1-T3 Tenancy foundation & ADR 0001 (merged 2026-10-22); P1-T4 Tenant data access & cross-tenant tests (merged 2026-10-25); P1-T4b Tenancy hardening (merged into dev 2026-12-10); P1-T5 Permissions (merged into dev 2026-12-10); P1-T6 Audit log (merged into dev 2026-12-11); PX-T1 pilot script (merged into dev 2026-12-11); P2-T1 domain layer, P1-T7 sessions/login limit/team (2026-12-11), P2-T3 computed status incl. `PaymentStatus` enum (2026-12-11)
 - **In progress (branch):** —
 - **Blocked / waiting on me:** Supabase production setup for P1-T4b (runbook) before next production deploy; switch local `.env` to two URLs; collect 5 real Tally/Busy exports (then run `npm run pilot:plan`, see tools/pilot/README.md); CA review of compliance-rules.md; book customer conversations (H1)
-- **Decisions made:** ADR 0000 (Vitest, Zod, Prettier); ADR 0001 (Two-tier tenancy: Prisma Client Extension + PostgreSQL RLS); ADR 0002 (Prisma.Decimal money representation, banking rounding, zero-loss allocation, P1-T2 migration roadmap); ADR 0003 (overdue computed, never stored; implement in P2-T3); ADR 0010 (append-only audit log, payment FKs RESTRICT); 2026-12-10 plan revisions A–F (DEVELOPMENT_PLAN Part H1)
+- **Decisions made:** ADR 0000 (Vitest, Zod, Prettier); ADR 0001 (Two-tier tenancy: Prisma Client Extension + PostgreSQL RLS); ADR 0002 (Prisma.Decimal money representation, banking rounding, zero-loss allocation, P1-T2 migration roadmap); ADR 0003 (overdue computed, never stored; implement in P2-T3); ADR 0010 (append-only audit log, payment FKs RESTRICT); ADR 0011 (sessions, login limit); ADR 0012 (receivables ledger, cached balance); 2026-12-10 plan revisions A–F (DEVELOPMENT_PLAN Part H1)
 - **Open questions:** (1) Should SALES keep `receipt:record`? (2) Sign-in error wording: keep one message for "no such user" and "wrong password"? (3) BACKLOG [high] account squatting: OK to add `mustChangePassword` (migration) before inviting outside users?
-- **Next 3 tasks:** P2-T2 ledger (receipts/allocations — migration, money) → P2-T4 party fields → P2-T5 promises. Supabase: apply migrations audit_log, login_rate_limit, payment_status_enum (runbook; run the pre-check query first).
+- **Next 3 tasks:** P2-T2b (multi-invoice receipts, advances, adjustments/credit notes, reversal) → P2-T4 party fields → P2-T5 promises. Supabase: apply migrations audit_log, login_rate_limit, payment_status_enum, receipt_ledger in order (runbook; run each pre-check query first; deploy receipt_ledger together with the app).
 

@@ -4,7 +4,8 @@ import { authorize } from '@/lib/auth/guard'
 import { withTenantTransaction } from '@/lib/db/tenant'
 import { writeAudit } from '@/lib/audit'
 import { calculateGstAmounts } from '@/lib/domain/gst/calculate'
-import { d, roundHalfUp2, sub, gt, isZero, isPositive, MoneyError, Decimal } from '@/lib/money'
+import { d, roundHalfUp2, gt, isPositive, zero, MoneyError, Decimal } from '@/lib/money'
+import { recordReceiptForInvoice } from '@/lib/services/receiptService'
 import { revalidatePath } from 'next/cache'
 import { logger, errorMeta } from '@/lib/logger'
 
@@ -67,7 +68,6 @@ export async function createInvoice(prevState: InvoiceFormState, formData: FormD
     return { error: 'Paid amount cannot be greater than total invoice amount' }
   }
 
-  const outstandingAmount = sub(totalAmount, paidAmount)
   const invoiceDate = new Date(invoiceDateStr)
 
   try {
@@ -85,10 +85,6 @@ export async function createInvoice(prevState: InvoiceFormState, formData: FormD
     const dueDate = new Date(invoiceDate)
     dueDate.setDate(dueDate.getDate() + creditDays)
 
-    let status: 'UNPAID' | 'PARTIAL' | 'PAID' = 'UNPAID'
-    if (isZero(outstandingAmount)) status = 'PAID'
-    else if (isPositive(paidAmount)) status = 'PARTIAL'
-
     await withTenantTransaction(auth.orgId, async (tx) => {
       const created = await tx.invoice.create({
         data: {
@@ -100,9 +96,9 @@ export async function createInvoice(prevState: InvoiceFormState, formData: FormD
           gstRate,
           gstAmount,
           isGstInclusive,
-          paidAmount,
-          outstandingAmount,
-          status,
+          paidAmount: zero(),
+          outstandingAmount: totalAmount,
+          status: 'UNPAID',
         },
       })
       await writeAudit(tx, {
@@ -112,6 +108,20 @@ export async function createInvoice(prevState: InvoiceFormState, formData: FormD
         action: 'CREATE',
         after: created,
       })
+      // An amount already paid when the invoice is entered goes through the ledger as an
+      // opening receipt (ADR 0012), which also updates paidAmount/outstanding/status.
+      if (isPositive(paidAmount)) {
+        const r = await recordReceiptForInvoice(tx, {
+          invoiceId: created.id,
+          amount: paidAmount,
+          receivedOn: invoiceDate,
+          method: 'OTHER',
+          notes: 'Paid before the invoice was entered',
+          isOpening: true,
+          actorId: auth.session.user.id,
+        })
+        if (!r.ok) throw new Error(`opening receipt refused: ${r.error}`)
+      }
     })
 
     revalidatePath('/invoices')

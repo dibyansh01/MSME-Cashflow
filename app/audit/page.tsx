@@ -9,7 +9,11 @@ import { formatINR } from '@/lib/money'
 
 const ENTITY_LABELS: Record<AuditedEntity, string> = {
   Invoice: 'Sales invoice',
-  PaymentEntry: 'Payment received',
+  PaymentEntry: 'Payment received (old)',
+  Receipt: 'Receipt',
+  ReceiptAllocation: 'Receipt applied to invoice',
+  Adjustment: 'Invoice adjustment',
+  CreditNote: 'Credit note',
   VendorInvoice: 'Vendor bill',
   VendorPayment: 'Vendor payment',
   Expense: 'Expense',
@@ -48,6 +52,7 @@ const FIELD_LABELS: Record<string, string> = {
   method: 'Mode',
   paymentMode: 'Mode',
   dueDate: 'Due date',
+  receivedOn: 'Received on',
 }
 
 function show(field: string, value: AuditJson | undefined): string {

@@ -8,7 +8,11 @@ import { Decimal } from "@/lib/money";
 /** Models whose changes are audited. */
 export const AUDITED_ENTITIES = [
   "Invoice",
-  "PaymentEntry",
+  "PaymentEntry", // deprecated (P2-T2a): history only
+  "Receipt",
+  "ReceiptAllocation",
+  "Adjustment",
+  "CreditNote",
   "VendorInvoice",
   "VendorPayment",
   "Expense",

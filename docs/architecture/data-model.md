@@ -17,7 +17,14 @@ All financial columns in PostgreSQL are typed as `DECIMAL(14,2)` to guarantee ze
 3. **Customer:** B2B buyers with credit limit, GSTIN, segment, and assigned collector. Scoped by `organizationId`.
 4. **Vendor:** Suppliers with GSTIN, Udyam number, MSME category, and agreement flags. Scoped by `organizationId`.
 5. **Invoice:** Sales invoices with `Decimal(14,2)` money amounts. `status` is the enum `PaymentStatus` (`UNPAID`/`PARTIAL`/`PAID`, same on `VendorInvoice`); overdue is computed from `dueDate`, never stored (ADR 0003). Scoped by `organizationId`.
-6. **Receipt & ReceiptAllocation:** Cash receipts allocated across multiple invoices.
+6. **Receivables ledger (P2-T2a, ADR 0012):**
+   - **Receipt:** money received from a customer (`customerId`, `amount`, `receivedOn`, `method`, `reference`, `notes`, `isOpening`). `isOpening` = amount already paid when the invoice was entered; not a collection.
+   - **ReceiptAllocation:** part of a receipt applied to one invoice (`receiptId`, `invoiceId`, `amount`). Unallocated rest of a receipt = on account.
+   - **Adjustment:** non-cash reduction (`type` enum `AdjustmentType`: `TDS`, `DISCOUNT`, `SHORT_PAY`, `WRITE_OFF`; `amount`, `adjustedOn`).
+   - **CreditNote:** `creditNoteNo` (unique per org), `customerId`, `invoiceId`, `issuedOn`, `amount` (incl. GST).
+   - All amounts `> 0` (CHECK constraints); RLS; invoice/customer/receipt references are `RESTRICT`.
+   - `Invoice.paidAmount` = Σ allocations, `outstandingAmount` = total − allocations − adjustments − credit notes: cached columns written only by `lib/services/receiptService.ts`.
+   - **`PaymentEntry` is deprecated:** read-only history (app role: `SELECT`, `DELETE` only); every row was copied to `Receipt` with the same id. Dropped after one release.
 7. **Promise:** Customer commitment to pay by a specified date.
 8. **Commitment:** Fixed outflows for salary, rent, EMI, and tax.
 9. **WeeklyPlan:** Persisted weekly cash outlook snapshots.
@@ -28,7 +35,12 @@ All financial columns in PostgreSQL are typed as `DECIMAL(14,2)` to guarantee ze
 ```mermaid
 erDiagram
   Organization ||--o{ AuditLog : has
-  Invoice ||--o{ PaymentEntry : "RESTRICT"
+  Invoice ||--o{ PaymentEntry : "deprecated"
+  Customer ||--o{ Receipt : "RESTRICT"
+  Receipt ||--o{ ReceiptAllocation : "RESTRICT"
+  Invoice ||--o{ ReceiptAllocation : "RESTRICT"
+  Invoice ||--o{ Adjustment : "RESTRICT"
+  Invoice ||--o{ CreditNote : "RESTRICT"
   VendorInvoice ||--o{ VendorPayment : "RESTRICT"
 ```
 
@@ -38,6 +50,7 @@ Every tenant-scoped table has an index starting with `organizationId` to ensure 
 - `Invoice`: `[organizationId]`, `[organizationId, customerId]`, `[organizationId, dueDate]`, `[organizationId, status]`
 - `FollowUp`: `[organizationId]`, `[organizationId, invoiceId]`
 - `PaymentEntry`: `[organizationId]`, `[organizationId, invoiceId]`
+- `Receipt`: `[organizationId, receivedOn]`, `[organizationId, customerId]`; `ReceiptAllocation`: `[organizationId, invoiceId]`, `[receiptId]`; `Adjustment`, `CreditNote`: `[organizationId, invoiceId]`
 - `Vendor`: `[organizationId]`, `[organizationId, name]`
 - `ExpenseCategory`: `[organizationId]`, `[organizationId, name]` (unique)
 - `Expense`: `[organizationId]`, `[organizationId, expenseDate]`

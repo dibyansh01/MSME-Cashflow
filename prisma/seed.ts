@@ -89,7 +89,11 @@ async function main() {
     console.log('Cleaning up old data...');
     // Cash In
     await prisma.followUp.deleteMany({});
-    await prisma.paymentEntry.deleteMany({});
+    await prisma.receiptAllocation.deleteMany({});
+    await prisma.adjustment.deleteMany({});
+    await prisma.creditNote.deleteMany({});
+    await prisma.receipt.deleteMany({});
+    await prisma.paymentEntry.deleteMany({}); // deprecated history (P2-T2a)
     await prisma.invoice.deleteMany({});
     await prisma.customer.deleteMany({});
 
@@ -229,16 +233,20 @@ async function main() {
             invoiceCount++;
 
             if (paidAmount.greaterThan(0)) {
-                await prisma.paymentEntry.create({
+                // Receipt + one allocation (ledger, ADR 0012)
+                const receipt = await prisma.receipt.create({
                     data: {
                         organizationId: orgId,
-                        invoiceId: invoice.id,
+                        customerId: customer.id,
                         amount: paidAmount,
-                        paymentDate: addDays(invoiceDate, getRandomInt(1, 10)),
+                        receivedOn: addDays(invoiceDate, getRandomInt(1, 10)),
                         method: getRandomElement(['UPI', 'BANK', 'CASH', 'CHEQUE']),
                         reference: `REF-${getRandomInt(10000, 99999)}`,
                         notes: "Seed payment"
                     }
+                });
+                await prisma.receiptAllocation.create({
+                    data: { organizationId: orgId, receiptId: receipt.id, invoiceId: invoice.id, amount: paidAmount }
                 });
             }
 

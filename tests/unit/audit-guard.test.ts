@@ -7,7 +7,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = path.resolve(__dirname, "../..");
-const MONEY_MODELS = "invoice|paymentEntry|vendorInvoice|vendorPayment|expense";
+const MONEY_MODELS =
+  "invoice|paymentEntry|receipt|receiptAllocation|adjustment|creditNote|vendorInvoice|vendorPayment|expense";
 const WRITE =
   "create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany";
 const anyWrite = new RegExp(`\\b(\\w+)\\.(${MONEY_MODELS})\\.(${WRITE})\\(`, "g");
@@ -35,8 +36,8 @@ describe("money writes are audited", () => {
     expect(writers.map((w) => w.file).sort()).toEqual(
       [
         "app/expenses/actions.ts",
-        "app/invoices/[id]/payment/actions.ts",
         "app/invoices/actions.ts",
+        "lib/services/receiptService.ts",
         "app/vendor-invoices/[id]/payment/actions.ts",
         "app/vendor-invoices/actions.ts",
       ].sort()

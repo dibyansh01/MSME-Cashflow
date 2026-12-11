@@ -19,6 +19,10 @@ type OrgFixture = {
   invoiceId: string;
   followUpId: string;
   paymentId: string;
+  receiptId: string;
+  allocationId: string;
+  adjustmentId: string;
+  creditNoteId: string;
   vendorId: string;
   categoryId: string;
   expenseId: string;
@@ -35,6 +39,10 @@ function makeIds(label: string): OrgFixture {
     invoiceId: id(),
     followUpId: id(),
     paymentId: id(),
+    receiptId: id(),
+    allocationId: id(),
+    adjustmentId: id(),
+    creditNoteId: id(),
     vendorId: id(),
     categoryId: id(),
     expenseId: id(),
@@ -53,6 +61,10 @@ const DELEGATES: Record<(typeof TENANT_MODELS)[number], string> = {
   Invoice: "invoice",
   FollowUp: "followUp",
   PaymentEntry: "paymentEntry",
+  Receipt: "receipt",
+  ReceiptAllocation: "receiptAllocation",
+  Adjustment: "adjustment",
+  CreditNote: "creditNote",
   Vendor: "vendor",
   ExpenseCategory: "expenseCategory",
   Expense: "expense",
@@ -83,6 +95,26 @@ async function seedOrg(db: Client, f: OrgFixture, name: string) {
     `INSERT INTO "PaymentEntry" (id, "organizationId", "invoiceId", amount, method)
      VALUES ($1, $2, $3, 100.00, 'UPI')`,
     [f.paymentId, f.orgId, f.invoiceId]
+  );
+  await db.query(
+    `INSERT INTO "Receipt" (id, "organizationId", "customerId", amount, "receivedOn", method)
+     VALUES ($1, $2, $3, 100.00, now(), 'UPI')`,
+    [f.receiptId, f.orgId, f.customerId]
+  );
+  await db.query(
+    `INSERT INTO "ReceiptAllocation" (id, "organizationId", "receiptId", "invoiceId", amount)
+     VALUES ($1, $2, $3, $4, 100.00)`,
+    [f.allocationId, f.orgId, f.receiptId, f.invoiceId]
+  );
+  await db.query(
+    `INSERT INTO "Adjustment" (id, "organizationId", "invoiceId", type, amount, "adjustedOn")
+     VALUES ($1, $2, $3, 'DISCOUNT', 10.00, now())`,
+    [f.adjustmentId, f.orgId, f.invoiceId]
+  );
+  await db.query(
+    `INSERT INTO "CreditNote" (id, "organizationId", "customerId", "invoiceId", "creditNoteNo", "issuedOn", amount)
+     VALUES ($1, $2, $3, $4, 'CN-1', now(), 20.00)`,
+    [f.creditNoteId, f.orgId, f.customerId, f.invoiceId]
   );
   await db.query(`INSERT INTO "Vendor" (id, "organizationId", name) VALUES ($1, $2, $3)`, [
     f.vendorId,
@@ -125,6 +157,10 @@ async function removeOrg(db: Client, orgId: string) {
     "Expense",
     "ExpenseCategory",
     "Vendor",
+    "ReceiptAllocation",
+    "Receipt",
+    "Adjustment",
+    "CreditNote",
     "PaymentEntry",
     "FollowUp",
     "Invoice",
@@ -341,18 +377,24 @@ describe("Tenant client as cashflow_app (both layers, as the app runs)", () => {
 });
 
 describe("withTenantTransaction writes (regression: P1-T3 transactions threw `$extends is not a function`)", () => {
-  it("creates a payment and updates its invoice atomically for Org A", async () => {
+  it("creates a receipt and updates its invoice atomically for Org A", async () => {
     const paymentId = `it-pay-${randomUUID()}`;
     await withTenantTransaction(A.orgId, async (tx) => {
-      await tx.paymentEntry.create({
-        data: { id: paymentId, invoiceId: A.invoiceId, amount: "50.00", method: "CASH" },
+      await tx.receipt.create({
+        data: {
+          id: paymentId,
+          customerId: A.customerId,
+          amount: "50.00",
+          method: "CASH",
+          receivedOn: new Date(),
+        },
       });
       await tx.invoice.update({ where: { id: A.invoiceId }, data: { paidAmount: "150.00" } });
     });
     const { rows } = await owner.query(
-      `SELECT p."organizationId" AS org, i."paidAmount"::text AS paid
-         FROM "PaymentEntry" p JOIN "Invoice" i ON i.id = p."invoiceId" WHERE p.id = $1`,
-      [paymentId]
+      `SELECT r."organizationId" AS org, i."paidAmount"::text AS paid
+         FROM "Receipt" r JOIN "Invoice" i ON i.id = $2 WHERE r.id = $1`,
+      [paymentId, A.invoiceId]
     );
     expect(rows).toEqual([{ org: A.orgId, paid: "150.00" }]);
   });
@@ -361,16 +403,21 @@ describe("withTenantTransaction writes (regression: P1-T3 transactions threw `$e
     const paymentId = `it-pay-${randomUUID()}`;
     await expect(
       withTenantTransaction(A.orgId, async (tx) => {
-        await tx.paymentEntry.create({
-          data: { id: paymentId, invoiceId: A.invoiceId, amount: "10.00", method: "CASH" },
+        await tx.receipt.create({
+          data: {
+            id: paymentId,
+            customerId: A.customerId,
+            amount: "10.00",
+            method: "CASH",
+            receivedOn: new Date(),
+          },
         });
         await tx.invoice.update({ where: { id: B.invoiceId }, data: { paidAmount: "999.00" } });
       })
     ).rejects.toThrow();
-    const { rows } = await owner.query(
-      `SELECT count(*)::int AS n FROM "PaymentEntry" WHERE id = $1`,
-      [paymentId]
-    );
+    const { rows } = await owner.query(`SELECT count(*)::int AS n FROM "Receipt" WHERE id = $1`, [
+      paymentId,
+    ]);
     expect(rows[0].n).toBe(0);
   });
 });
