@@ -65,14 +65,17 @@ export function findHeader(
     const cells = rows[r].map(norm);
     const cols: Partial<Record<Field, number>> = {};
     for (const field of Object.keys(ALIASES) as Field[]) {
-      // exact alias match first, then "starts with" (e.g. "Pending Amount (Rs.)")
-      let idx = cells.findIndex((c) => (ALIASES[field] as readonly string[]).includes(c));
-      if (idx < 0) {
-        idx = cells.findIndex(
-          (c) => c && (ALIASES[field] as readonly string[]).some((a) => c.startsWith(a))
-        );
+      // Aliases are in priority order ("pending amount" beats a bare "amount" column).
+      // For each alias: exact match first, then "starts with" (e.g. "Pending Amount (Rs.)").
+      const taken = Object.values(cols);
+      for (const alias of ALIASES[field] as readonly string[]) {
+        let idx = cells.findIndex((c, i) => c === alias && !taken.includes(i));
+        if (idx < 0) idx = cells.findIndex((c, i) => c.startsWith(alias) && !taken.includes(i));
+        if (idx >= 0) {
+          cols[field] = idx;
+          break;
+        }
       }
-      if (idx >= 0 && !Object.values(cols).includes(idx)) cols[field] = idx;
     }
     if (cols.party !== undefined && cols.amount !== undefined) return { row: r, cols };
   }
@@ -103,11 +106,23 @@ export function parseAmount(raw: Cell, kind: BillKind): Decimal | null {
   }
 }
 
-function parseDateCell(c: Cell): Date | null {
+/** null = empty cell; "invalid" = something is there but it isn't a date we can read. */
+function parseDateCell(c: Cell): Date | null | "invalid" {
   if (c instanceof Date) return dateOnlyFromCell(c);
-  if (typeof c === "string" && c.trim()) return parseDateOnly(c);
+  if (typeof c === "string" && c.trim()) return parseDateOnly(c) ?? "invalid";
   return null;
 }
+
+/** "56", "56 days", "56 Days" → 56; empty → null; anything else → "invalid". */
+function parseOverdue(c: Cell): number | null | "invalid" {
+  if (typeof c !== "string" || !c.trim()) return null;
+  const m = c.trim().match(/^(-?\d+)(\s*days?)?$/i);
+  return m ? Number(m[1]) : "invalid";
+}
+
+/** Summary rows in Tally/Busy reports that are not bills. */
+const NOT_A_BILL =
+  /^((grand|sub)\s*total|total|opening\s+balance|closing\s+balance|carried\s+forward|brought\s+forward|c\/f|b\/f)\b/i;
 
 export function parseBills(
   rows: Cell[][],
@@ -133,7 +148,7 @@ export function parseBills(
     const partyCell = get(row, "party");
     const party = typeof partyCell === "string" ? partyCell.trim() : "";
     if (!party && row.every((c) => c === null || (typeof c === "string" && !c.trim()))) continue;
-    if (/^(grand\s+)?total\b/i.test(party) || /^total\b/i.test(norm(row[0] ?? null))) continue;
+    if (NOT_A_BILL.test(party) || NOT_A_BILL.test(norm(row[0] ?? null))) continue;
     if (!party) {
       skipped.push({ row: lineNo, reason: "no party name" });
       continue;
@@ -149,24 +164,33 @@ export function parseBills(
       continue;
     }
 
+    // A cell that has something we can't read is an error, never a silent fallback.
     const billDate = parseDateCell(get(row, "billDate"));
     const due = parseDateCell(get(row, "dueDate"));
-    const overdueRaw = get(row, "overdue");
-    const overdue =
-      typeof overdueRaw === "string" && /^-?\d+$/.test(overdueRaw.trim())
-        ? Number(overdueRaw.trim())
-        : null;
+    const overdue = parseOverdue(get(row, "overdue"));
+    const unreadable = [
+      due === "invalid" && "due date",
+      billDate === "invalid" && "bill date",
+      overdue === "invalid" && "overdue days",
+    ].filter(Boolean);
+    if (unreadable.length) {
+      skipped.push({
+        row: lineNo,
+        reason: `can't read the ${unreadable.join(", ")} (use dd-mm-yyyy); bill NOT counted`,
+      });
+      continue;
+    }
 
     let dueDate: Date;
     let dueFrom: Bill["dueFrom"];
-    if (due) {
+    if (due instanceof Date) {
       dueDate = due;
       dueFrom = "due column";
     } else if (overdue !== null) {
       dueDate = addDays(opts.asOf, -overdue);
       dueFrom = "overdue days";
     } else if (billDate) {
-      dueDate = addDays(billDate, opts.defaultCreditDays);
+      dueDate = addDays(billDate as Date, opts.defaultCreditDays);
       dueFrom = "bill date + credit days";
     } else {
       skipped.push({ row: lineNo, reason: "no due date, overdue days or bill date" });
@@ -177,7 +201,7 @@ export function parseBills(
     bills.push({
       party,
       ref: typeof refCell === "string" ? refCell.trim() : "",
-      billDate,
+      billDate: billDate instanceof Date ? billDate : null,
       dueDate,
       amount,
       dueFrom,

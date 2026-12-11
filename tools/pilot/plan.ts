@@ -21,6 +21,8 @@ export type PlanOptions = {
   minDaysForOverdue: number;
   /** Balance below this is a shortfall. Default 0. */
   safetyBalance: Decimal;
+  /** Only for the assumptions text: credit days used when a bill had no due date. */
+  defaultCreditDays: number;
 };
 
 export const DEFAULT_OPTIONS: PlanOptions = {
@@ -28,6 +30,7 @@ export const DEFAULT_OPTIONS: PlanOptions = {
   conservativeLagDays: 30,
   minDaysForOverdue: 7,
   safetyBalance: zero(),
+  defaultCreditDays: 30,
 };
 
 export type Week = {
@@ -56,6 +59,16 @@ export type PayItem = {
   daysOverdue: number;
 };
 
+export type More = { count: number; amount: Decimal };
+
+export const CHASE_ROWS = 10;
+export const PAY_ROWS = 12;
+
+const moreOf = (amounts: Decimal[]): More => ({
+  count: amounts.length,
+  amount: amounts.reduce((s, a) => add(s, a), zero()),
+});
+
 export type Shortfall = { weekIndex: number; weekStart: Date; amount: Decimal } | null;
 
 export type PilotPlan = {
@@ -65,7 +78,10 @@ export type PilotPlan = {
   shortfall: Shortfall;
   shortfallConservative: Shortfall;
   chase: ChaseItem[];
+  /** Rows not shown in the PDF tables (still in every total). */
+  chaseMore: More;
   pay: PayItem[];
+  payMore: More;
   totals: {
     receivables: Decimal;
     receivablesOverdue: Decimal;
@@ -218,17 +234,18 @@ export function buildPilotPlan(input: {
     }
     byParty.set(bill.party, item);
   }
-  const chase = [...byParty.values()]
+  const allChase = [...byParty.values()]
     .filter((p) => gt(p.overdue, 0))
     .sort((a, b) =>
       gt(a.score, b.score) ? -1 : gt(b.score, a.score) ? 1 : a.party.localeCompare(b.party)
     )
-    .slice(0, 10)
     .map(({ score: _score, ...rest }) => rest);
+  const chase = allChase.slice(0, CHASE_ROWS);
+  const chaseMore = moreOf(allChase.slice(CHASE_ROWS).map((c) => c.overdue));
 
   // Pay list (D7 §4, without legal clocks): overdue or due in the next 14 days.
   const payBy = addDays(asOf, 14);
-  const pay = input.payables
+  const allPay = input.payables
     .filter((b) => b.dueDate <= payBy)
     .map((b) => ({
       party: b.party,
@@ -237,17 +254,29 @@ export function buildPilotPlan(input: {
       amount: b.amount,
       daysOverdue: Math.max(diffDays(b.dueDate, asOf), 0),
     }))
-    .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime() || (gte(a.amount, b.amount) ? -1 : 1))
-    .slice(0, 12);
+    .sort(
+      (a, b) => a.dueDate.getTime() - b.dueDate.getTime() || (gte(a.amount, b.amount) ? -1 : 1)
+    );
+  const pay = allPay.slice(0, PAY_ROWS);
+  const payMore = moreOf(allPay.slice(PAY_ROWS).map((p) => p.amount));
+
+  const estimatedDue = [...input.receivables, ...input.payables].filter(
+    (b) => b.dueFrom === "bill date + credit days"
+  ).length;
 
   const assumptions = [
-    `Customers pay ${opt.lagDays} days after the due date (conservative: ${opt.conservativeLagDays} days). No payment history was used.`,
+    `Customers pay ${opt.lagDays} days after the due date; "pay slowly" uses ${opt.conservativeLagDays} days (a fixed stand-in until payment history is available).`,
     `Overdue invoices are expected no sooner than ${opt.minDaysForOverdue} days from ${formatDateOnly(asOf)}; none are written off.`,
     "Vendor bills are paid on their due date; overdue bills in week 1.",
     input.commitments.length
       ? `Fixed monthly payments: ${input.commitments.map((c) => c.name).join(", ")}.`
       : "No fixed monthly payments (salary, rent, EMI) were given; the plan leaves them out.",
     "Advances, on-account amounts and credit balances are not counted.",
+    ...(estimatedDue
+      ? [
+          `${estimatedDue} bill(s) had no due date; due date taken as bill date + ${opt.defaultCreditDays} days.`,
+        ]
+      : []),
     "Only bills open today are counted. New sales and purchases after today are not, so later weeks look tighter than they will be.",
   ];
 
@@ -258,7 +287,9 @@ export function buildPilotPlan(input: {
     shortfall: findShortfall(weeks, "closing", opt.safetyBalance),
     shortfallConservative: findShortfall(weeks, "closingConservative", opt.safetyBalance),
     chase,
+    chaseMore,
     pay,
+    payMore,
     totals: {
       receivables,
       receivablesOverdue,

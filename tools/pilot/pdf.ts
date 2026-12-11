@@ -153,6 +153,9 @@ export function renderPlanPdf(plan: PilotPlan, businessName: string): Uint8Array
     body: plan.chase.length
       ? plan.chase.map((c) => [c.party, rs(c.overdue), `${c.oldestDaysOverdue} d`, rs(c.totalOpen)])
       : [["No overdue invoices", "", "", ""]],
+    foot: plan.chaseMore.count
+      ? [[`+${plan.chaseMore.count} more customers`, rs(plan.chaseMore.amount), "", ""]]
+      : undefined,
     columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } },
   });
   autoTable(doc, {
@@ -169,6 +172,9 @@ export function renderPlanPdf(plan: PilotPlan, businessName: string): Uint8Array
           rs(p.amount),
         ])
       : [["Nothing due in the next 14 days", "", "", ""]],
+    foot: plan.payMore.count
+      ? [[`+${plan.payMore.count} more bills`, "", "", rs(plan.payMore.amount)]]
+      : undefined,
     columnStyles: { 3: { halign: "right" } },
     didParseCell: (data) => {
       if (

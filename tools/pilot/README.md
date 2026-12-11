@@ -37,21 +37,23 @@ Try it now with the sample data: `npm run pilot:plan -- --name "Sample" --bank 3
 | Flag | Default | Meaning |
 |---|---|---|
 | `--name` | (required) | Business name on the plan |
-| `--bank` | (required) | Bank balance today, e.g. `450000` or `4,50,000.00` |
+| `--bank` | (required) | Bank balance today, e.g. `450000` or `4,50,000.00`. Overdrawn / cash-credit account: write it with `=`, e.g. `--bank=-50000` |
 | `--receivables` | (required) | Bills Receivable export, `.xlsx` or `.csv` (`.xls`: open and save as `.xlsx`) |
 | `--payables` | none | Bills Payable export |
 | `--commitments` | none | CSV with columns `name,amount,day` (day of month 1–31; 31 = month end) |
 | `--as-of` | today (India) | Plan date, `dd-mm-yyyy` or `yyyy-mm-dd` |
 | `--lag` | 15 | Days after due date customers usually pay |
-| `--slow-lag` | 30 | Same, for the "pay slowly" dots |
+| `--slow-lag` | 30 | Same, for the "pay slowly" dots (must be ≥ `--lag`) |
 | `--credit-days` | 30 | Used when a row has no due date and no overdue days: due = bill date + this |
 | `--out` | `weekly-plan-<name>-<date>.pdf` | Output file |
 
 ## What the file reader accepts
-- Header row anywhere in the first 20 rows, found by name: party (`Party's Name`, `Party`, `Customer`, `Vendor`, `Particulars` …), amount (`Pending Amount`, `Balance`, `Outstanding`, `Amount` …), and optionally `Date`, `Ref. No.`, `Due on`, `Overdue by days`.
+- Header row anywhere in the first 20 rows, found by name: party (`Party's Name`, `Party`, `Customer`, `Vendor`, `Particulars` …), amount (`Pending Amount`, `Balance`, `Outstanding`, `Amount` …, in that order of preference, so `Pending Amount` wins over an original `Amount` column), and optionally `Date`, `Ref. No.`, `Due on`, `Overdue by days` (`56` or `56 days`).
 - Indian amounts (`1,23,456.78`), with `Dr`/`Cr`. Receivables: `Dr` counts, `Cr` (advance) is skipped. Payables: the reverse.
-- Dates `dd-mm-yyyy`, `dd/mm/yy`, `1-Apr-26`, `yyyy-mm-dd`, or Excel date cells. US `mm/dd` is rejected, not guessed.
-- `Total` / `Grand Total` rows are ignored.
+- Dates `dd-mm-yyyy`, `dd/mm/yy`, `1-Apr-26`, `yyyy-mm-dd`, or Excel date cells. Numeric dates are always read **day first** (Indian order): `05/12/2026` is 5 December. A date that can't be read (e.g. `Dec 5 2026`, `12/13/2026`) makes the row **skipped with a reason**, never silently estimated.
+- `Total`, `Sub Total`, `Grand Total`, `Opening Balance`, `Closing Balance`, `Carried/Brought Forward` rows are ignored.
+- Not supported yet: separate Debit and Credit columns with no balance column, or a header split over two rows. Both stop with "Couldn't find the header row"; re-export with a single Pending Amount column.
+- The tables show the top 10 customers and 12 bills; a "+N more" row gives the rest. Totals always include everything.
 
 ## How the numbers are worked out (simplified spec D4)
 - Week 1 starts on the Monday of the plan date; 13 weeks.

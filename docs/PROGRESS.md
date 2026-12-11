@@ -33,7 +33,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [-] P2-T7 Separate UI task (folded into each task's own PR)
 
 ## Pilot script (throwaway; brought forward 2026-12-10: start right after P1-T5 or in parallel)
-- [x] PX-T1 `tools/pilot/` script: Tally export → one-page Weekly Cash Plan PDF (3 days max) (2026-12-11)
+- [x] PX-T1 `tools/pilot/` script: Tally export → one-page Weekly Cash Plan PDF (3 days max) (merged into dev 2026-12-11; cross-reviewed by Sonnet, no blockers)
 
 ## Phase 3 — Import pipeline (weeks 9–11)
 - [ ] P3-T1 Import framework (staging, mapping, preview, commit, rollback)
@@ -93,7 +93,8 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - Step-by-step for each pilot firm, and how the numbers are worked out: `tools/pilot/README.md`. Try it with the sample files in `tools/pilot/fixtures/`.
 - Deliberately left out: 43B(h) and GST ITC deadlines (not CA-approved yet), new sales after today (the plan says so).
 - Customer files go in `tools/pilot/data/`, which git ignores.
-- Tests: 16 new (parsing Tally formats, plan maths with a hand-worked example, empty data). 323 unit in total.
+- Tests: 21 new (parsing Tally formats, plan maths with a hand-worked example, empty data, review regressions). 328 unit in total.
+- **Cross-review (Sonnet): no blockers.** Fixed: wrong amount column when a sheet has both Amount and Pending Amount; unreadable dates now skip the row with a reason instead of being guessed; balance/sub-total rows ignored; tables say "+N more" with the amount.
 - **Your part:** collect real exports from pilot firms; run the script each Monday; log opens/actions/₹ collected for the week-12 decision.
 
 ### 2026-12-11: P1-T6 Audit log

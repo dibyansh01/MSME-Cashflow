@@ -247,3 +247,82 @@ describe("pilot plan (spec D4b, simplified)", () => {
     expect(Buffer.from(pdf.slice(0, 5)).toString()).toBe("%PDF-");
   });
 });
+
+describe("pilot parser: cross-review regressions", () => {
+  const asOf = day("2026-12-07");
+  const opts = { kind: "receivable" as const, asOf, defaultCreditDays: 30 };
+
+  it("prefers Pending Amount over an earlier original Amount column", () => {
+    const rows = [
+      ["Party", "Amount", "Pending Amount", "Due on"],
+      ["Gupta", "90,000.00", "50,000.00 Dr", "10-12-2026"],
+    ];
+    const r = parseBills(rows, opts);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.bills[0].amount.toFixed(2)).toBe("50000.00");
+  });
+
+  it("skips a row whose date can't be read instead of estimating it", () => {
+    const rows = [
+      ["Party", "Pending Amount", "Due on", "Date", "Overdue by days"],
+      ["US date", "100", "12/13/2026", "01-11-2026", null],
+      ["Words", "100", "Dec 5 2026", null, null],
+      ["Bad overdue", "100", null, null, "about a week"],
+      ["Days suffix", "100", null, null, "56 days"],
+    ];
+    const r = parseBills(rows, opts);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.bills.map((b) => [b.party, iso(b.dueDate)])).toEqual([["Days suffix", "2026-10-12"]]);
+    expect(r.skipped.map((s) => s.row)).toEqual([2, 3, 4]);
+    expect(r.skipped[0].reason).toMatch(/can't read the due date/);
+  });
+
+  it("ignores opening/closing balance and sub-total rows even when they carry dates", () => {
+    const rows = [
+      ["Date", "Party's Name", "Pending Amount", "Due on"],
+      ["01-04-2026", "Opening Balance", "5,00,000.00 Dr", "01-04-2026"],
+      ["01-11-2026", "Gupta", "1,000.00 Dr", "01-12-2026"],
+      [null, "Sub Total", "5,01,000.00 Dr", "01-12-2026"],
+      [null, "Closing Balance", "5,01,000.00 Dr", "01-12-2026"],
+    ];
+    const r = parseBills(rows, opts);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.bills.map((b) => b.party)).toEqual(["Gupta"]);
+  });
+
+  it("commitments: negative or non-numeric amounts are refused with the row number", () => {
+    expect(() =>
+      parseCommitments([
+        ["name", "amount", "day"],
+        ["Refund", "-500", "3"],
+      ])
+    ).toThrow(/row 2: amount must be above zero/);
+    expect(() =>
+      parseCommitments([
+        ["name", "amount", "day"],
+        ["Rent", "lots", "3"],
+      ])
+    ).toThrow(/row 2: amount is not a number/);
+  });
+
+  it("plan: hidden rows are summed, and estimated due dates are stated", () => {
+    const many = Array.from({ length: 15 }, (_, i) => ({
+      ...bill(`V${String(i).padStart(2, "0")}`, "2026-12-01", "100.00"),
+    }));
+    const est: Bill = { ...bill("Est", "2026-12-20", "50.00"), dueFrom: "bill date + credit days" };
+    const plan = buildPilotPlan({
+      asOf,
+      bankBalance: d("0"),
+      receivables: [...many, est],
+      payables: many,
+      commitments: [],
+    });
+    expect(plan.chase).toHaveLength(10);
+    expect(plan.chaseMore.count).toBe(5);
+    expect(plan.chaseMore.amount.toFixed(2)).toBe("500.00");
+    expect(plan.pay).toHaveLength(12);
+    expect(plan.payMore.count).toBe(3);
+    expect(plan.payMore.amount.toFixed(2)).toBe("300.00");
+    expect(plan.assumptions.join(" ")).toMatch(/1 bill\(s\) had no due date; .* \+ 30 days/);
+  });
+});

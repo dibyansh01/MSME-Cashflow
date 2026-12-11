@@ -9,6 +9,7 @@
 - Added an explicit "new sales not included" assumption after the sample plan showed later weeks always going negative.
 - No real Tally export available yet; fixtures are synthetic, built to Tally's Bills Receivable layout. **Risk:** real exports may differ (merged headers, separate Dr/Cr columns). First real file will tell.
 - Tests: 16 unit. Verified CSV and xlsx (date and formula cells) end to end; checked the PDF renders on one page.
+- Cross-review (Sonnet): no blockers. Fixed the two silent-wrong-number risks: header matching now honours alias priority (`Pending Amount` beats an original `Amount` column), and an unreadable date/overdue cell skips the row with a reason instead of falling back to an estimate. Also: opening/closing balance and sub-total rows ignored, "+N more" rows with amounts under each table, estimated due dates stated in assumptions, commitments reject negative amounts, `--slow-lag ≥ --lag`, `--bank=-50000` documented for overdrafts, extra gitignore patterns. 21 pilot tests.
 
 ## 2026-12-11 — P1-T6: Audit log [HUMAN GATE]
 - Branch: `feat/P1-T6-audit-log`. Owner asked to proceed autonomously through the plan.

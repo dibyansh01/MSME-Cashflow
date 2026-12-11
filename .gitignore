@@ -46,3 +46,5 @@ next-env.d.ts
 # PX-T1 pilot: real customer exports and generated plans never go in git
 tools/pilot/data/
 weekly-plan-*.pdf
+tools/pilot/**/*.xlsx
+tools/pilot/**/*.xls

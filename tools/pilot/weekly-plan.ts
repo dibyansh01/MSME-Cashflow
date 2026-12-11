@@ -4,12 +4,12 @@
  *
  *   npm run pilot:plan -- --name "Sharma Traders" --bank 450000 \
  *     --receivables receivables.xlsx --payables payables.xlsx [--commitments fixed.csv] \
- *     [--as-of 2026-12-07] [--lag 15] [--slow-lag 30] [--credit-days 30] [--out plan.pdf]
+ *     [--as-of 2026-12-07] [--lag 15] [--slow-lag 30] [--credit-days 30] [--out tools/pilot/data/<firm>/plan.pdf]
  */
 import { writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { d, MoneyError } from "@/lib/money";
+import { d, isPositive, MoneyError } from "@/lib/money";
 import { formatDateOnly, parseDateOnly, todayIST } from "@/lib/utils/date";
 import { parseBills, type Bill, type BillKind, type Cell } from "./parse";
 import { buildPilotPlan, type Commitment } from "./plan";
@@ -35,18 +35,23 @@ const dateArg = z.string().transform((s, ctx) => {
 });
 const days = z.coerce.number().int().min(0).max(365);
 
-const Args = z.object({
-  name: z.string().min(1),
-  bank: money,
-  receivables: z.string().min(1),
-  payables: z.string().min(1).optional(),
-  commitments: z.string().min(1).optional(),
-  "as-of": dateArg.optional(),
-  lag: days.default(15),
-  "slow-lag": days.default(30),
-  "credit-days": days.default(30),
-  out: z.string().optional(),
-});
+const Args = z
+  .object({
+    name: z.string().min(1),
+    bank: money,
+    receivables: z.string().min(1),
+    payables: z.string().min(1).optional(),
+    commitments: z.string().min(1).optional(),
+    "as-of": dateArg.optional(),
+    lag: days.default(15),
+    "slow-lag": days.default(30),
+    "credit-days": days.default(30),
+    out: z.string().optional(),
+  })
+  .refine((a) => a["slow-lag"] >= a.lag, {
+    path: ["slow-lag"],
+    message: "must be at least --lag",
+  });
 
 /** Commitments file: columns name, amount, day (day of month, 1–31). */
 export function parseCommitments(rows: Cell[][]): Commitment[] {
@@ -63,7 +68,16 @@ export function parseCommitments(rows: Cell[][]): Commitment[] {
       if (!Number.isInteger(day) || day < 1 || day > 31) {
         throw new Error(`Commitments row ${i + 2}: day must be 1–31`);
       }
-      return { name: text(r[ni] ?? null), amount: d(text(r[ai] ?? null)), dayOfMonth: day };
+      let amount;
+      try {
+        amount = d(text(r[ai] ?? null));
+      } catch (e) {
+        if (!(e instanceof MoneyError)) throw e;
+        throw new Error(`Commitments row ${i + 2}: amount is not a number`);
+      }
+      if (!isPositive(amount))
+        throw new Error(`Commitments row ${i + 2}: amount must be above zero`);
+      return { name: text(r[ni] ?? null), amount, dayOfMonth: day };
     });
 }
 
@@ -119,7 +133,11 @@ async function main() {
     receivables,
     payables,
     commitments,
-    options: { lagDays: a.lag, conservativeLagDays: a["slow-lag"] },
+    options: {
+      lagDays: a.lag,
+      conservativeLagDays: a["slow-lag"],
+      defaultCreditDays: a["credit-days"],
+    },
   });
   const out =
     a.out ??
