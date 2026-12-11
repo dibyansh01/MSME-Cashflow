@@ -14,6 +14,7 @@
     "format:check": "prettier --check .",
     "format": "prettier --write .",
     "db:seed": "npx --yes tsx prisma/seed.ts",
+    "pilot:plan": "npx --yes tsx tools/pilot/weekly-plan.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

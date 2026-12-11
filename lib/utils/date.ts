@@ -75,3 +75,76 @@ const IST_DATE_TIME = new Intl.DateTimeFormat('en-IN', {
 export function formatDateTimeIST(date: Date): string {
   return IST_DATE_TIME.format(date)
 }
+
+// ---------------------------------------------------------------------------
+// Calendar dates (no time of day). Represented as a Date at 00:00 UTC so that
+// day arithmetic never crosses a timezone boundary. "Today" is the India date.
+// ---------------------------------------------------------------------------
+
+const DAY_MS = 86_400_000
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+
+function utcDay(y: number, m: number, d: number): Date | null {
+  const date = new Date(Date.UTC(y, m - 1, d))
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
+    ? date
+    : null
+}
+
+/** Today's calendar date in India (Asia/Kolkata), at 00:00 UTC. */
+export function todayIST(now: Date = new Date()): Date {
+  const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' })
+    .format(now)
+    .split('-')
+    .map(Number)
+  return utcDay(y, m, d) as Date
+}
+
+/**
+ * Parses a calendar date as Indian exports write it: `dd-mm-yyyy`, `dd/mm/yyyy`, `dd.mm.yy`,
+ * `1-Apr-26`, `01-Apr-2026` (Tally), or ISO `yyyy-mm-dd`. Two-digit years are 20yy.
+ * Returns null for anything else (never guesses mm/dd).
+ */
+export function parseDateOnly(value: string): Date | null {
+  const s = value.trim()
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
+  if (m) return utcDay(+m[1], +m[2], +m[3])
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/)
+  if (m) return utcDay(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1])
+  m = s.match(/^(\d{1,2})[-\s]([A-Za-z]{3})[A-Za-z]*[-\s,]+(\d{2}|\d{4})$/)
+  if (m) {
+    const month = MONTHS.indexOf(m[2].toLowerCase()) + 1
+    if (month === 0) return null
+    return utcDay(m[3].length === 2 ? 2000 + +m[3] : +m[3], month, +m[1])
+  }
+  return null
+}
+
+/** Calendar date from a spreadsheet Date cell (ExcelJS gives 00:00 UTC for date cells). */
+export function dateOnlyFromCell(value: Date): Date {
+  return utcDay(value.getUTCFullYear(), value.getUTCMonth() + 1, value.getUTCDate()) as Date
+}
+
+export function addDays(date: Date, days: number): Date {
+  return new Date(date.getTime() + days * DAY_MS)
+}
+
+/** Whole days from `from` to `to` (negative if `to` is earlier). */
+export function diffDays(from: Date, to: Date): number {
+  return Math.round((to.getTime() - from.getTime()) / DAY_MS)
+}
+
+/** The Monday on or before the given calendar date. */
+export function mondayOf(date: Date): Date {
+  return addDays(date, -((date.getUTCDay() + 6) % 7))
+}
+
+/** "07 Dec 2026" */
+export function formatDateOnly(date: Date): string {
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'UTC',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(date)
+}

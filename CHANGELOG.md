@@ -1,6 +1,9 @@
 # Changelog
 ## [Unreleased]
 ### Added
+- **PX-T1 Pilot script** (`tools/pilot/`, throwaway, not in the app): `npm run pilot:plan` turns Tally/Busy Bills Receivable/Payable exports (`.xlsx`/`.csv`) plus a bank balance into a one-page Weekly Cash Plan PDF: 13-week balance chart with shortfall week, chase list, bills to pay, assumptions, disclaimer. No database. No 43B(h)/ITC deadlines (rules not CA-approved). Operator guide: `tools/pilot/README.md`.
+- Calendar-date helpers in `lib/utils/date.ts` (`todayIST`, `parseDateOnly` for Indian/Tally formats, `mondayOf`, `addDays`, `diffDays`, `formatDateOnly`), reusable by the Phase 3 importer.
+### Added
 - **P1-T6 Audit log** (migration `20261211080000_audit_log`):
   - Every new invoice, vendor bill, expense, customer payment and vendor payment now writes an audit row (who, what, before/after, when) in the same database transaction. If the audit write fails, the change is not saved.
   - Audit rows can't be edited or deleted by the app: the database role only has add/read rights on `AuditLog`.
