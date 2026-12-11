@@ -104,8 +104,8 @@ describe("customers", () => {
     expect((await createCustomer({}, form({ name, creditLimit: "10.005" }))).error).toMatch(
       /Credit limit/
     );
-    expect((await createCustomer({}, form({ name, creditTerms: "400" }))).error).toMatch(
-      /0 to 365/
+    expect((await createCustomer({}, form({ name, creditTerms: "4000" }))).error).toMatch(
+      /0 to 3650/
     );
     expect((await createCustomer({}, form({ name, email: "not-an-email" }))).error).toMatch(
       /valid email/

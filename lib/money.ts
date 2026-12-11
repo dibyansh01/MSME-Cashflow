@@ -274,3 +274,19 @@ export function formatINR(
   // reason: V8 Intl accepts numeric string directly, avoiding IEEE-754 precision loss
   return formatter.format(formattedDecimalStr as unknown as number);
 }
+
+/** Largest amount a DECIMAL(14,2) column holds. */
+export const MAX_STORED_AMOUNT = new Prisma.Decimal("999999999999.99");
+
+/**
+ * Parses an amount typed in a form, exactly (P2-T4a). Accepts digits with Indian or Western
+ * commas and at most 2 decimals ("1,50,000.50", "1500"); refuses signs, exponents ("1e3"),
+ * currency symbols, more than 2 decimals and anything above MAX_STORED_AMOUNT. Never rounds.
+ * Returns null when refused.
+ */
+export function parseAmountInput(raw: string): Prisma.Decimal | null {
+  const s = raw.trim().replace(/,/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+  const v = new Prisma.Decimal(s);
+  return v.greaterThan(MAX_STORED_AMOUNT) ? null : v;
+}

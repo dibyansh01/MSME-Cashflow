@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 import { checkGstin, checkUdyam, MSME_CATEGORIES } from "@/lib/domain/parties/identifiers";
-import { d, isNegative, MoneyError, type Decimal } from "@/lib/money";
+import { parseAmountInput, type Decimal } from "@/lib/money";
 
 const text = (max: number) =>
   z
@@ -14,7 +14,7 @@ const text = (max: number) =>
     .optional()
     .transform((v) => (v ? v : null));
 
-const days = (label: string) =>
+const days = (label: string, max = 365) =>
   z
     .string()
     .trim()
@@ -22,8 +22,11 @@ const days = (label: string) =>
     .transform((v, ctx) => {
       if (!v) return null;
       const n = Number(v);
-      if (!Number.isInteger(n) || n < 0 || n > 365) {
-        ctx.addIssue({ code: "custom", message: `${label}: a whole number of days from 0 to 365` });
+      if (!Number.isInteger(n) || n < 0 || n > max) {
+        ctx.addIssue({
+          code: "custom",
+          message: `${label}: a whole number of days from 0 to ${max}`,
+        });
         return z.NEVER;
       }
       return n;
@@ -39,9 +42,11 @@ const gstin = z
     ctx.addIssue({
       code: "custom",
       message:
-        r.error === "FORMAT"
-          ? "GSTIN should be 15 characters, like 27AAPFU0939F1ZV"
-          : "This GSTIN doesn't look right: check the characters (the last one is a check character)",
+        r.error === "LENGTH"
+          ? `GSTIN has 15 characters (you entered ${v.replace(/\s+/g, "").length}), like 27AAPFU0939F1ZV`
+          : r.error === "CHARACTERS"
+            ? "GSTIN starts with 2 digits, then only letters and digits"
+            : "This GSTIN doesn't look right: check the characters (the last one is a check character)",
     });
     return z.NEVER;
   });
@@ -52,18 +57,13 @@ const money = (label: string) =>
     .optional()
     .transform((v, ctx): Decimal | null => {
       if (!v || !v.trim()) return null;
-      try {
-        const amount = d(v.replace(/,/g, "").trim());
-        if (isNegative(amount) || amount.decimalPlaces() > 2) throw new MoneyError("bad");
-        return amount;
-      } catch (e) {
-        if (!(e instanceof MoneyError)) throw e;
-        ctx.addIssue({
-          code: "custom",
-          message: `${label}: enter an amount in ₹ (at most 2 decimals)`,
-        });
-        return z.NEVER;
-      }
+      const amount = parseAmountInput(v);
+      if (amount) return amount;
+      ctx.addIssue({
+        code: "custom",
+        message: `${label}: enter an amount in ₹, like 5,00,000 (at most 2 decimals)`,
+      });
+      return z.NEVER;
     });
 
 const common = {
@@ -75,7 +75,8 @@ const common = {
     .optional()
     .transform((v) => (v ? v : null))
     .pipe(z.string().email("Enter a valid email address").max(254).nullable()),
-  creditTerms: days("Credit terms"),
+  // Wider than agreed days: older records may already hold long terms.
+  creditTerms: days("Credit days", 3650),
   notes: text(1000),
   gstin,
 };
@@ -88,28 +89,32 @@ export const CustomerInput = z.object({
 });
 export type CustomerData = z.infer<typeof CustomerInput>;
 
-export const VendorInput = z.object({
-  ...common,
-  udyamNumber: z
-    .string()
-    .optional()
-    .transform((v, ctx) => {
-      if (!v || !v.trim()) return null;
-      const r = checkUdyam(v);
-      if (r.ok) return r.udyam;
-      ctx.addIssue({
-        code: "custom",
-        message: "Udyam number should look like UDYAM-MH-26-0012345",
-      });
-      return z.NEVER;
-    }),
-  msmeCategory: z.enum(MSME_CATEGORIES).default("UNKNOWN"),
-  hasWrittenAgreement: z
-    .enum(["", "yes", "no"])
-    .optional()
-    .transform((v) => (v === "yes" ? true : v === "no" ? false : null)),
-  agreedCreditDays: days("Agreed payment days"),
-});
+export const VendorInput = z
+  .object({
+    ...common,
+    udyamNumber: z
+      .string()
+      .optional()
+      .transform((v, ctx) => {
+        if (!v || !v.trim()) return null;
+        const r = checkUdyam(v);
+        if (r.ok) return r.udyam;
+        ctx.addIssue({
+          code: "custom",
+          message: "Udyam number should look like UDYAM-MH-26-0012345",
+        });
+        return z.NEVER;
+      }),
+    msmeCategory: z.enum(MSME_CATEGORIES).default("UNKNOWN"),
+    hasWrittenAgreement: z
+      .enum(["", "yes", "no"])
+      .optional()
+      .transform((v) => (v === "yes" ? true : v === "no" ? false : null)),
+    agreedCreditDays: days("Agreed payment days"),
+  })
+  .refine((v) => v.agreedCreditDays === null || v.hasWrittenAgreement === true, {
+    message: 'Agreed payment days need a written agreement: choose "Yes" or leave the days empty',
+  });
 export type VendorData = z.infer<typeof VendorInput>;
 
 /** First problem as a plain sentence for the form. */

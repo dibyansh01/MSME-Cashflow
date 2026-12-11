@@ -5,7 +5,7 @@ import { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { authorize } from '@/lib/auth/guard'
 import { withTenantTransaction } from '@/lib/db/tenant'
-import { d, formatINR, MoneyError, type Decimal } from '@/lib/money'
+import { formatINR, parseAmountInput } from '@/lib/money'
 import { parseDateOnly, todayIST } from '@/lib/utils/date'
 import {
   ADJUSTMENT_TYPES,
@@ -42,16 +42,8 @@ const CreditNoteInput = z.object({
   notes,
 })
 
-/** Exact amount from the form; refuses text and more than 2 decimals instead of rounding. */
-function money(raw: string): Decimal | null {
-  try {
-    const v = d(raw.replace(/,/g, '').trim())
-    return v.decimalPlaces() > 2 ? null : v
-  } catch (e) {
-    if (e instanceof MoneyError) return null
-    throw e
-  }
-}
+/** Exact amount from the form (lib/money parseAmountInput): no rounding, no exponents. */
+const money = parseAmountInput
 
 function checkDate(raw: string): Date | string {
   const day = parseDateOnly(raw)

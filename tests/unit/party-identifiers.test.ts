@@ -22,18 +22,18 @@ describe("GSTIN", () => {
     expect(checkGstin("27AAPFU0939F2ZV")).toEqual({ ok: false, error: "CHECK_CHARACTER" });
   });
 
-  it("refuses the wrong shape", () => {
-    for (const bad of [
-      "",
-      "27AAPFU0939F1Z",
-      "27AAPFU0939F1ZVX",
-      "2AAAPFU0939F1ZV",
-      "27AAPF10939F1ZV",
-      "27AAPFU0939F0ZV",
-      "27AAPFU0939F1YV",
-    ]) {
-      expect(checkGstin(bad)).toEqual({ ok: false, error: "FORMAT" });
+  it("refuses wrong length and characters with a specific reason", () => {
+    for (const bad of ["", "27AAPFU0939F1Z", "27AAPFU0939F1ZVX"]) {
+      expect(checkGstin(bad)).toEqual({ ok: false, error: "LENGTH" });
     }
+    for (const bad of ["2AAAPFU0939F1ZV", "27AAPFU0939F1Z-", "AB1234567890123"]) {
+      expect(checkGstin(bad)).toEqual({ ok: false, error: "CHARACTERS" });
+    }
+  });
+
+  it("accepts a special registration without a PAN in the middle (UN body) when its check character matches", () => {
+    expect(checkGstin("0717UNO00157UNO")).toEqual({ ok: true, gstin: "0717UNO00157UNO" });
+    expect(checkGstin("0717UNO00157UNP")).toEqual({ ok: false, error: "CHECK_CHARACTER" });
   });
 
   it("check character and PAN helpers", () => {

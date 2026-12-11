@@ -53,7 +53,7 @@ export default function VendorForm({ vendor }: { vendor?: VendorValues }) {
           <input name="email" type="email" defaultValue={vendor?.email ?? ''} className={input} />
         </Field>
         <Field label="Credit days" hint="Days you usually get to pay their bills">
-          <input name="creditTerms" type="number" min={0} max={365} defaultValue={vendor?.creditTerms ?? ''} className={input} placeholder="30" />
+          <input name="creditTerms" type="number" min={0} max={3650} defaultValue={vendor?.creditTerms ?? ''} className={input} placeholder="30" />
         </Field>
         <Field label="GSTIN" hint="15 characters, from their bill or GST certificate">
           <input name="gstin" defaultValue={vendor?.gstin ?? ''} maxLength={20} className={`${input} uppercase`} placeholder="27AAPFU0939F1ZV" />

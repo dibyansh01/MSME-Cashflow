@@ -58,7 +58,7 @@ export default function CustomerForm({ customer, segments = [] }: { customer?: C
           <input name="location" defaultValue={customer?.location ?? ''} className={input} placeholder="Pune" />
         </Field>
         <Field label="Credit days" hint="Days they get to pay after the invoice date">
-          <input name="creditTerms" type="number" min={0} max={365} defaultValue={customer?.creditTerms ?? ''} className={input} placeholder="30" />
+          <input name="creditTerms" type="number" min={0} max={3650} defaultValue={customer?.creditTerms ?? ''} className={input} placeholder="30" />
         </Field>
         <Field label="GSTIN" hint="15 characters, from their invoice or GST certificate">
           <input name="gstin" defaultValue={customer?.gstin ?? ''} maxLength={20} className={`${input} uppercase`} placeholder="27AAPFU0939F1ZV" />
