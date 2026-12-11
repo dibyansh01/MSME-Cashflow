@@ -17,7 +17,8 @@ import {
     LogOut,
     ListTodo,
     ClipboardList,
-    History
+    History,
+    Wallet
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { can, type Permission } from '@/lib/auth/permissions'
@@ -42,6 +43,7 @@ const navGroups = [
         title: 'Cash In',
         items: [
             { name: 'Invoices', href: '/invoices', icon: FileText, permission: 'invoice:view' as Permission },
+            { name: 'Receipts', href: '/receipts', icon: Wallet, permission: 'invoice:view' as Permission },
             { name: 'Customers', href: '/customers', icon: Users, permission: 'customer:view' as Permission },
             { name: 'Follow-ups', href: '/followups', icon: ListTodo, permission: 'followup:view' as Permission },
         ]

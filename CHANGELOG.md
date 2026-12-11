@@ -1,5 +1,7 @@
 # Changelog
 ## [Unreleased]
+### Added
+- **P2-T2b Receipts:** one payment can settle several invoices (oldest due first, or amounts typed per invoice); anything left stays **on account** as an advance and can be applied later. New pages **Receipts** (`/receipts`, with total held on account), **Record a receipt** (`/receipts/new`) and receipt detail (`/receipts/[id]`). Invoices link to their receipts. No database change.
 ### Security
 - **P1-T7c Passwords** (migration `20261211190000_password_change_flags`): people added with a temporary password must choose their own at first sign-in; until then every page except Change password is refused (checked on the server). Changing a password signs you out and ends your other sessions within about 5 minutes. Sign-in now says "Email or password is incorrect." for both an unknown email and a wrong password.
 ### Added

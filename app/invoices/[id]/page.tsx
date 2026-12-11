@@ -125,6 +125,15 @@ export default async function InvoiceDetailPage({
           </Link>
         )}
 
+        {can(role, 'receipt:record') && (
+          <Link
+            href={`/receipts/new?customerId=${invoice.customerId}`}
+            className="px-4 py-2 border rounded"
+          >
+            + Payment for several invoices
+          </Link>
+        )}
+
       </div>
 
       {/* Follow-up History */}
@@ -179,10 +188,15 @@ export default async function InvoiceDetailPage({
         )}
 
         <ul className="space-y-2">
-          {invoice.allocations.map((a: { id: string; amount: Decimal; receipt: { isOpening: boolean; method: string; receivedOn: Date; reference: string | null; notes: string | null } }) => (
+          {invoice.allocations.map((a: { id: string; amount: Decimal; receipt: { id: string; isOpening: boolean; method: string; receivedOn: Date; reference: string | null; notes: string | null } }) => (
             <li key={a.id} className="border-b pb-2">
               <div className="text-sm font-medium">
                 {formatINR(a.amount)} — {a.receipt.isOpening ? 'Paid before entry' : a.receipt.method}
+                {!a.receipt.isOpening && (
+                  <Link href={`/receipts/${a.receipt.id}`} className="ml-2 text-xs font-normal text-blue-600 hover:underline">
+                    View receipt
+                  </Link>
+                )}
               </div>
               <div className="text-xs text-gray-600">
                 {formatDateOnly(a.receipt.receivedOn)}

@@ -17,6 +17,7 @@ Specifications for server actions, route handlers, and export APIs.
 | `createCustomer` | `app/customers/actions.ts` | `customer:create` |
 | `createInvoice` | `app/invoices/actions.ts` | `invoice:create` |
 | `addPayment` | `app/invoices/[id]/payment/actions.ts` | `receipt:record` |
+| `recordReceipt` / `applyOnAccount` | `app/receipts/actions.ts` | `receipt:record` |
 | `createFollowUpAction` | `app/invoices/[id]/followup/actions.ts` | `followup:create` |
 | `createVendor` | `app/vendors/actions.ts` | `vendor:create` |
 | `createVendorInvoice` | `app/vendor-invoices/actions.ts` | `payable:create` |
@@ -56,3 +57,8 @@ Every action above that creates an invoice, vendor bill, expense or payment writ
   - `403 Forbidden`: the role lacks the entity's export permission (e.g. SALES exporting vendors).
   - `200 OK`: file (`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` or `application/pdf`).
 - **Scoping:** all queries are tenant-scoped to `session.user.organizationId`.
+
+### Receipts (P2-T2b)
+- `recordReceipt(formData)`: `customerId`, `amount` (text, ≤ 2 decimals, commas allowed), `receivedOn` (YYYY-MM-DD), `method` (`CASH|UPI|BANK|CHEQUE|OTHER`), optional `reference`/`notes`, `mode` (`OLDEST_FIRST|MANUAL|ON_ACCOUNT`); with `MANUAL`, one `alloc:<invoiceId>` field per invoice (blank = skip). Returns `{ success, receiptId, message }` (e.g. "Receipt saved. ₹15,000.00 applied to 2 invoices.") or `{ error }`. Refusals write nothing.
+- `applyOnAccount(formData)`: `receiptId`, `mode` (`OLDEST_FIRST|MANUAL`), `alloc:<invoiceId>` fields for `MANUAL`.
+- Both run one transaction through `lib/services/receiptService.ts`: lock (receipt, then invoices by id), read balances from the ledger, check with `lib/domain/receivables/allocation.ts`, write receipt/allocations, update the invoices' cached balance, audit (`Receipt`, `ReceiptAllocation`, `Invoice`).

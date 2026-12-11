@@ -16,7 +16,7 @@
 - [low] Authz guard test is regex-based (presence, not ordering); consider an AST check if more actions/routes are added — found during P1-T5 cross-review
 - [low] Sidebar is empty for a moment while the session loads — found during P1-T5 cross-review
 - [low] Audit log retention/archival policy (rows grow ~1–3 per money action); decide before a customer passes ~1M rows — found during P1-T6
-- [medium] No way to reverse a payment; with payment FKs now `RESTRICT`, deleting a paid bill needs a reversal flow (audited `DELETE`/reversal entry) — planned for P2-T2b (reverse an allocation/receipt through `receiptService`, audited) — found during P1-T6
+- [medium] No way to reverse a payment; with payment FKs now `RESTRICT`, deleting a paid bill needs a reversal flow. **Needs owner decision (2026-12-11):** (a) delete the receipt and its allocations, keeping only the audit rows (no migration), or (b) recommended: mark it reversed (`reversedAt`, `reversedById`, `reversalReason`; migration) so it stays visible as "Reversed" and is left out of every sum. Owner/Accounts only — found during P1-T6
 - [low] Payment actions don't zod-validate `method`/`reference`/`notes` (free text, length unbounded) — found during P1-T6 cross-review
 - [low] Bills whose opening paid amount was overwritten by a payment before P1-T6 have wrong `paidAmount`; check pilot/production data once (`paidAmount` ≠ Σ payments and no opening amount expected) — found during P1-T6 cross-review
 - ~~[medium] Overdue is decided with server time (`new Date()`), not the India date, in 5 places (dashboard fixed in P2-T1; list pages and export remain); between 00:00 and 05:30 IST bills turn overdue late. Fix with ADR 0003 in P2-T3 (`todayIST()` exists now) — found during Phase 1 exit check~~ **Done in P2-T3 part 1** (all 9 places use `todayIST()` + `isOverdue`; guard test)
@@ -31,3 +31,5 @@
 - [medium] Vendor payments still use `VendorPayment` + `settlePayment`; move them to the ledger design of ADR 0012 (payments, allocations, vendor credit notes) — decided 2026-12-11 (customer side first)
 - [low] `addPayment` / `createInvoice` read FormData without zod (pre-existing); validate at the boundary when P2-T2b reworks the receipt form — found during P2-T2a
 - [low] Drop deprecated `PaymentEntry` (and `settlePayment` once vendors move) one release after P2-T2a — planned
+- [medium] Money on account isn't netted against what a customer owes: customer list, risk and follow-ups use invoice outstanding only. Show "owes ₹X, ₹Y on account" per customer (P2-T7 UI) — found in P2-T2b
+- [low] `/receipts` shows the latest 100 (the "with money on account" view shows all). Add pagination/date filter when a company has more receipts — found in P2-T2b

@@ -27,7 +27,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 
 ## Phase 2 — Domain correctness (weeks 6–8)
 - [x] P2-T1 Domain layer extraction (`lib/domain/*`) (2026-12-11: gst, receivables, cashflow period, dashboard GST figures, lint guard; `gstAnalyticsService` rate-mix/trend left for P2-T6, which removes/reworks it)
-- [~] P2-T2 Ledger upgrade: receipts, allocations, adjustments, credit notes **[HUMAN GATE]** — part a 2026-12-11 (ledger tables, history moved, payments write receipts; migration `20261211170000_receipt_ledger`, ADR 0012); part b: multi-invoice receipts, advances, adjustments/credit-note screens, payment reversal
+- [~] P2-T2 Ledger upgrade: receipts, allocations, adjustments, credit notes **[HUMAN GATE]** — part a 2026-12-11 (ledger tables, history moved, payments write receipts; migration `20261211170000_receipt_ledger`, ADR 0012); **part b done** 2026-12-11 (one receipt across several invoices, advances on account, `/receipts`; no migration); part c: adjustment and credit-note screens (Owner/Accounts); reversal: waiting for your decision
 - [x] P2-T3 Computed status (remove stored OVERDUE) — part 1 2026-12-11 (one overdue rule, India date, everywhere); part 2 2026-12-11 (status enum `PaymentStatus` without OVERDUE, migration `20261211150000_payment_status_enum`)
 - [ ] P2-T4 Party fields: GSTIN, credit limit, Udyam/MSE data, COLLECTOR row scoping
 - [ ] P2-T5 Customer-level promise-to-pay
@@ -88,6 +88,24 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-11: P2-T2b Receipts for several invoices, and advances
+**What you get:** a customer's single NEFT payment for several bills can be recorded once, and an advance can be kept and used later.
+- **Receipts** in the sidebar lists money received, with the total held on account at the top.
+- **Record a receipt:**
+  - choose the customer, enter the amount, then apply it oldest due first, type an amount per invoice, or keep it all as an advance;
+  - the result says exactly what was applied and what is on account;
+  - it never pays more than an invoice's balance.
+- **Apply an advance later** from the receipt page.
+- Sales can record receipts. As decided, reversals, adjustments and credit notes will be Owner/Accounts only.
+- **No database change.**
+- The dashboard's "Payment Collected" card now says it includes advances, and opens Receipts.
+- **Tests:**
+  - 12 unit and 12 against a real database, covering oldest first, typed amounts, advances, the other customer's invoice, the other company, Collector/Viewer refused, two people applying the same advance at the same moment (only one succeeds), and two receipts at the same moment (no overpayment), an out-of-date stored balance;
+  - checked on a production build: all receipt pages 200 and no server errors.
+- **Next:**
+  - P2-T2c: TDS, discount and write-off adjustments and credit notes;
+  - reversing a receipt, which needs your decision (see Open questions in STATE).
 
 ### 2026-12-11: P1-T7c Passwords
 **What you get:** a temporary password you give a new staff member only works to set their own password, and changing a password signs out lost or shared devices.
