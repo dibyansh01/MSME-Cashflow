@@ -96,7 +96,7 @@ export default async function DashboardPage({
         />
       </div>
 
-      {/* SECTION 2: CASH-OUT & NET CASH */}
+      {/* SECTION 2: CASH-OUT & NET CASH MOVEMENT */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <StatCard
           title="Total Cash Out"
@@ -105,14 +105,14 @@ export default async function DashboardPage({
           href="/expenses"
         />
         <div className="md:col-span-2">
-          <Card className={`h-full flex flex-col justify-center ${data.cashOut.netCashPosition >= 0 ? 'bg-green-50/50 dark:bg-green-900/10 border-green-200 dark:border-green-800' : 'bg-red-50/50 dark:bg-red-900/10 border-red-200 dark:border-red-800'}`}>
+          <Card className={`h-full flex flex-col justify-center ${data.cashOut.netCashMovement >= 0 ? 'bg-green-50/50 dark:bg-green-900/10 border-green-200 dark:border-green-800' : 'bg-red-50/50 dark:bg-red-900/10 border-red-200 dark:border-red-800'}`}>
             <p className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">
-              Net Cash Position
+              Net cash movement
             </p>
-            <div className={`text-4xl font-bold mt-1 ${data.cashOut.netCashPosition >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-              {data.cashOut.netCashPosition >= 0 ? '+' : ''}₹{data.cashOut.netCashPosition.toLocaleString()}
+            <div className={`text-4xl font-bold mt-1 ${data.cashOut.netCashMovement >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+              {data.cashOut.netCashMovement >= 0 ? '+' : ''}₹{data.cashOut.netCashMovement.toLocaleString()}
             </div>
-            <p className="text-xs text-gray-500 mt-1">Real cash position (Collected - Out)</p>
+            <p className="text-xs text-gray-500 mt-1">Money received minus money paid out in this period. Not your bank balance.</p>
           </Card>
         </div>
         <div className="space-y-4">
@@ -170,22 +170,13 @@ export default async function DashboardPage({
           GST Cashflow Insights
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* 5. GST Cash Blocked */}
+          {/* 5. Net GST on unpaid sales (plan item C6) */}
           <StatCard
-            title="GST Cash Blocked"
-            value={`₹${Math.round(data.gstStats.gstCashBlocked).toLocaleString()}`}
+            title="Net GST on Unpaid Sales"
+            value={`₹${Math.round(data.gstStats.netGstOnUnpaid).toLocaleString()}`}
             color="danger"
-            tooltip="GST charged on invoices where customers have not paid yet. This GST is stuck until you receive the payment."
-            subtext="Linked to unpaid customer invoices"
-          />
-
-          {/* 6. GST Credit Pending */}
-          <StatCard
-            title="GST Credit Pending"
-            value={`₹${data.gstStats.gstCreditPending.toLocaleString()}`}
-            color="warning"
-            tooltip="GST you can claim only after paying pending vendor bills. Clearing vendor dues may unlock this GST credit."
-            subtext="Linked to unpaid vendor invoices"
+            tooltip="Estimate: this period's GST on sales minus the GST you marked as eligible on purchases, in proportion to the sales customers haven't paid yet. It shows how much of your net GST relates to money you haven't collected. Confirm actual GST dues with your CA."
+            subtext="Share of net GST linked to unpaid customer invoices"
           />
         </div>
       </div>

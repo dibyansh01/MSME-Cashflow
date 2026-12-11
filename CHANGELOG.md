@@ -1,6 +1,12 @@
 # Changelog
 ## [Unreleased]
 ### Changed
+- **P2-T6a: dashboard figures corrected.**
+  - "Net Cash Position" is now **Net cash movement**: money in minus money out in the period, not a bank balance.
+  - "GST Cash Blocked" is now **Net GST on Unpaid Sales**. It subtracts GST marked eligible on purchases, then takes the unpaid share, so it no longer overstates.
+  - "GST Credit Pending" is removed. Its framing was inaccurate. The 180-day ITC clock follows after CA review.
+  - The GST rate-mix chart is removed.
+  - The GST leakage audit is reduced to one line, "GST Not Marked Eligible", with no legal claims in its wording.
 - **P2-T5b: customer risk uses logged promises.**
   - A customer is High risk from promises when they owe money, broke 2 or more promises, and broke at least half of the promises decided in the last 6 months.
   - The dashboard shows broken promises as "2 of 5".

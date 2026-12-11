@@ -2,11 +2,7 @@
 // tests the production code in lib/domain/gst/kpis.ts.
 import { describe, it, expect } from "vitest";
 import { d } from "@/lib/money";
-import {
-  gstInUnpaidSales,
-  gstOnUnpaidEligiblePurchases,
-  summarizeGst,
-} from "@/lib/domain/gst/kpis";
+import { gstInUnpaidSales, netGstOnUnpaidSales, summarizeGst } from "@/lib/domain/gst/kpis";
 import { splitAtToday } from "@/lib/domain/cashflow/period";
 
 const f = (v: { toFixed: (n: number) => string }) => v.toFixed(2);
@@ -78,15 +74,34 @@ describe("gstInUnpaidSales", () => {
   });
 });
 
-describe("gstOnUnpaidEligiblePurchases", () => {
-  it("only eligible, unpaid bills with GST", () => {
-    const v = gstOnUnpaidEligiblePurchases([
-      { gstAmount: "18.00", isGstEligible: true, outstandingAmount: "1.00" },
-      { gstAmount: "50.00", isGstEligible: false, outstandingAmount: "100.00" },
-      { gstAmount: "70.00", isGstEligible: true, outstandingAmount: "0.00" },
-      { gstAmount: null, isGstEligible: true, outstandingAmount: "10.00" },
-    ]);
-    expect(f(v)).toBe("18.00");
+describe("netGstOnUnpaidSales (C6)", () => {
+  const run = (gstCollected: string, gstPaidClaimable: string, gstInUnpaid: string) =>
+    f(netGstOnUnpaidSales({ gstCollected, gstPaidClaimable, gstInUnpaid }));
+
+  it("docs example: output 1,800, claimable 1,080, 900 of the GST unpaid → 720 × 50% = 360", () => {
+    expect(run("1800.00", "1080.00", "900.00")).toBe("360.00");
+  });
+  it("more claimable than output → 0 (no negative)", () => {
+    expect(run("1000.00", "1200.00", "500.00")).toBe("0.00");
+  });
+  it("everything collected → 0; nothing collected → all of the net", () => {
+    expect(run("1000.00", "400.00", "0.00")).toBe("0.00");
+    expect(run("1000.00", "400.00", "1000.00")).toBe("600.00");
+  });
+  it("no GST charged in the period → 0 (no division by zero)", () => {
+    expect(run("0.00", "100.00", "0.00")).toBe("0.00");
+  });
+  it("share is capped at 100%", () => {
+    expect(run("1000.00", "400.00", "1500.00")).toBe("600.00");
+  });
+  it("not rounded inside: 100 × 1/3", () => {
+    expect(
+      netGstOnUnpaidSales({
+        gstCollected: "300.00",
+        gstPaidClaimable: "200.00",
+        gstInUnpaid: "100.00",
+      }).toFixed(6)
+    ).toBe("33.333333");
   });
 });
 

@@ -1,7 +1,7 @@
 /**
  * Dashboard GST figures (P2-T1, moved from lib/services/dashboardService.ts). Pure, Decimal.
- * Behaviour is unchanged; several of these metrics are replaced in P2-T6 (plan item C5/C6:
- * ITC 180-day clock, "net cash GST attributable to uncollected invoices").
+ * P2-T6a: "GST credit pending" was removed (the ITC 180-day clock replaces it once the rule is
+ * CA-approved); "GST cash blocked" is now netGstOnUnpaidSales (plan item C6).
  *
  *   gstCollected        = Σ GST on sales invoices in the period
  *   gstPaidClaimable    = Σ GST on purchases/expenses marked eligible
@@ -54,7 +54,7 @@ export function summarizeGst(input: {
 
 /**
  * GST share of money customers still owe: Σ gst / (base + gst) × outstanding, per unpaid
- * invoice with GST. (Dashboard "GST cash blocked"; overstated per plan item C6, fixed in P2-T6.)
+ * invoice with GST. Input to netGstOnUnpaidSales.
  */
 export function gstInUnpaidSales(
   invoices: {
@@ -73,24 +73,25 @@ export function gstInUnpaidSales(
   return total;
 }
 
-/** Σ GST on eligible vendor bills not yet fully paid (dashboard "GST credit pending"). */
-export function gstOnUnpaidEligiblePurchases(
-  bills: {
-    gstAmount: MoneyInput | null;
-    isGstEligible: boolean | null;
-    outstandingAmount: MoneyInput;
-  }[]
-): Decimal {
-  let total = zero();
-  for (const b of bills) {
-    if (
-      isPositive(b.outstandingAmount) &&
-      b.isGstEligible &&
-      present(b.gstAmount) &&
-      isPositive(b.gstAmount)
-    ) {
-      total = add(total, b.gstAmount);
-    }
-  }
-  return total;
+/**
+ * Net GST tied to sales customers haven't paid yet (plan item C6, P2-T6a). Replaces showing all
+ * GST on unpaid invoices, which ignored the input GST that offsets it.
+ *
+ *   net GST          = max(0, gstCollected − gstPaidClaimable)
+ *   uncollected share = min(1, gstInUnpaid ÷ gstCollected)     (0 when no GST was charged)
+ *   result           = net GST × uncollected share
+ *
+ * `gstInUnpaid` is gstInUnpaidSales() over the same period's invoices. Not rounded here.
+ */
+export function netGstOnUnpaidSales(input: {
+  gstCollected: MoneyInput;
+  gstPaidClaimable: MoneyInput;
+  gstInUnpaid: MoneyInput;
+}): Decimal {
+  if (!isPositive(input.gstCollected)) return zero();
+  const net = sub(input.gstCollected, input.gstPaidClaimable);
+  if (!isPositive(net)) return zero();
+  const share = div(input.gstInUnpaid, input.gstCollected);
+  if (!isPositive(share)) return zero();
+  return gt(share, 1) ? net : mul(net, share);
 }
