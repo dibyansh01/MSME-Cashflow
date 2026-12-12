@@ -38,7 +38,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [x] PX-T1 `tools/pilot/` script: Tally export → one-page Weekly Cash Plan PDF (3 days max) (merged into dev 2026-12-11; cross-reviewed by Sonnet, no blockers)
 
 ## Phase 3 — Import pipeline (weeks 9–11)
-- [ ] P3-T1 Import framework (staging, mapping, preview, commit, rollback)
+- [~] P3-T1 Import framework: **part a done** 2026-12-12 (batches, staging, preview, commit, rollback by batch, idempotent bill identity, outstanding-bills kinds; ADR 0005). Part b: remembered column mappings and the other file kinds.
 - [ ] P3-T2 Parsers for Tally/Busy exports (needs real fixtures)
 - [ ] P3-T3 Party matching
 - [ ] P3-T4 Import UI
@@ -88,6 +88,18 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-12: P3-T1a Import framework
+**What you get (behind the scenes for now):** the engine that will let an owner load their Tally outstanding list instead of typing invoices.
+- **Preview first:** every line of the file is shown as Ready, Already imported, Skipped (advances) or Error, with the total.
+- **Commit:** all bills and new customers or vendors are created in one go, and recorded in the audit log.
+- **Undo:** the whole import can be rolled back as long as no receipt, follow-up or payment has been recorded against those bills.
+- Uploading the same file twice never creates the same bill twice.
+- Worked example (the sample file): 9 bills worth ₹12,61,550.50 are ready and 1 advance of ₹25,000 is skipped. The file's Grand Total of ₹12,36,550.50 is the difference.
+- **Database:** new migration `import_framework`. It is additive, with rollback tested.
+- **Production upgrade rehearsed:** all 10 pending migrations were run on a copy shaped like your Supabase database. Data was unchanged to the paisa, all 139 database tests passed, and both companies' screens loaded correctly. The procedure is in `docs/runbooks/migrations.md` → "Production upgrade". The real run on Supabase is waiting for your permission.
+- **Tests:** 7 unit tests and 8 against a real database.
+- **Next:** the upload screen (P3-T4), so owners can use this.
 
 ### 2026-12-11: P2-T7a Customer page
 **What you get:** one page per customer with everything you need before you call them.

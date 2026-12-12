@@ -27,10 +27,15 @@ All financial columns in PostgreSQL are typed as `DECIMAL(14,2)` to guarantee ze
    - `Invoice.paidAmount` = Σ allocations, `outstandingAmount` = total − allocations − adjustments − credit notes: cached columns written only by `lib/services/receiptService.ts`.
    - **`PaymentEntry` is deprecated:** read-only history (app role: `SELECT`, `DELETE` only); every row was copied to `Receipt` with the same id. Dropped after one release.
 7. **PaymentPromise (P2-T5a):** a customer's commitment to pay `amount` (> 0) by `promisedFor` (≥ `madeOn`). Optional `invoiceId` (SET NULL on delete), `followUpId` (set when logged from a follow-up; SET NULL), `assigneeId` (a member's user id), `createdById`. Customer FK RESTRICT. RLS like every tenant table. **Kept / broken / open is computed, never stored** (`lib/domain/receivables/promises.ts`). Named `PaymentPromise` because `Promise` would clash with JavaScript's `Promise` type.
-8. **Commitment:** Fixed outflows for salary, rent, EMI, and tax.
-9. **WeeklyPlan:** Persisted weekly cash outlook snapshots.
-10. **AuditLog (P1-T6):** Append-only record of money-affecting changes: `organizationId`, `actorId` (user id, no FK so history survives user removal), `entity` (`Invoice`, `PaymentEntry`, `VendorInvoice`, `VendorPayment`, `Expense`), `entityId`, `action` (enum `AuditAction`: `CREATE`/`UPDATE`/`DELETE`), `before`/`after` (JSONB; money stored as exact decimal strings), `at`. Indexed on `(organizationId, at)` and `(organizationId, entity, entityId)`. RLS-scoped like every tenant table; the app role has only `INSERT` and `SELECT`. Written by `writeAudit(tx, …)` in `lib/audit.ts`, always inside the transaction that makes the change.
-11. **LoginFailure (P1-T7a):** one row per failed sign-in: `emailHash`, `ipHash` (HMAC-SHA256 with `NEXTAUTH_SECRET`, never raw values), `createdAt`. **Not tenant data** (no `organizationId`, no RLS): used before sign-in. App role: `SELECT, INSERT, DELETE`. Rows older than a day are deleted as new failures arrive.
+8. **Imports (P3-T1a, ADR 0005):**
+   - **ImportBatch:** one uploaded file. `kind` enum `ImportKind`; `status` enum `ImportStatus` (PREVIEWED → COMMITTED → ROLLED_BACK, or DISCARDED); `fileName`, `fileSha256`, `asOf` (date); `rowCount`, `readyCount`, `readyTotal` Decimal(14,2); who and when for create, commit and rollback.
+   - **ImportRow:** a staged line: `rowNumber` (≥ 1), `status` enum `ImportRowStatus` (READY/DUPLICATE/SKIPPED/ERROR), `data` (JSONB, normalised values; amounts as text), `message`. Cascades with its batch.
+   - `Customer`, `Vendor`, `Invoice`, `VendorInvoice` gain `importBatchId` (SET NULL). Bills also gain `externalRef`, with a unique index on `(organizationId, externalRef)`, so a bill is never imported twice.
+   - Both tables have RLS. App role: SELECT, INSERT, UPDATE, DELETE.
+9. **Commitment:** Fixed outflows for salary, rent, EMI, and tax.
+10. **WeeklyPlan:** Persisted weekly cash outlook snapshots.
+11. **AuditLog (P1-T6):** Append-only record of money-affecting changes: `organizationId`, `actorId` (user id, no FK so history survives user removal), `entity` (`Invoice`, `PaymentEntry`, `VendorInvoice`, `VendorPayment`, `Expense`), `entityId`, `action` (enum `AuditAction`: `CREATE`/`UPDATE`/`DELETE`), `before`/`after` (JSONB; money stored as exact decimal strings), `at`. Indexed on `(organizationId, at)` and `(organizationId, entity, entityId)`. RLS-scoped like every tenant table; the app role has only `INSERT` and `SELECT`. Written by `writeAudit(tx, …)` in `lib/audit.ts`, always inside the transaction that makes the change.
+12. **LoginFailure (P1-T7a):** one row per failed sign-in: `emailHash`, `ipHash` (HMAC-SHA256 with `NEXTAUTH_SECRET`, never raw values), `createdAt`. **Not tenant data** (no `organizationId`, no RLS): used before sign-in. App role: `SELECT, INSERT, DELETE`. Rows older than a day are deleted as new failures arrive.
    - **Payments are protected (P1-T6):** `PaymentEntry → Invoice` and `VendorPayment → VendorInvoice` are `ON DELETE RESTRICT` (were `CASCADE`). A bill with payments can't be deleted; reverse the payments first.
 
 ```mermaid
@@ -43,6 +48,9 @@ erDiagram
   Invoice ||--o{ Adjustment : "RESTRICT"
   Invoice ||--o{ CreditNote : "RESTRICT"
   VendorInvoice ||--o{ VendorPayment : "RESTRICT"
+  ImportBatch ||--o{ ImportRow : "CASCADE"
+  ImportBatch ||--o{ Invoice : "SET NULL"
+  ImportBatch ||--o{ VendorInvoice : "SET NULL"
 ```
 
 ## Multi-Tenant Indexing Standard (P1-T3)

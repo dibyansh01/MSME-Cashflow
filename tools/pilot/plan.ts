@@ -6,7 +6,7 @@
  */
 import { add, gt, gte, lt, mul, sub, zero, type Decimal } from "@/lib/money";
 import { addDays, diffDays, formatDateOnly, mondayOf } from "@/lib/utils/date";
-import type { Bill } from "./parse";
+import type { Bill } from "@/lib/domain/imports/bills";
 
 export const WEEKS = 13;
 

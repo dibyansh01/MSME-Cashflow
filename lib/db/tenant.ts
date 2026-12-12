@@ -29,6 +29,8 @@ export const TENANT_MODELS = [
   "Adjustment",
   "CreditNote",
   "PaymentPromise",
+  "ImportBatch",
+  "ImportRow",
   "Vendor",
   "ExpenseCategory",
   "Expense",

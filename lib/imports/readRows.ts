@@ -1,7 +1,10 @@
-/** PX-T1 pilot: read a .csv or .xlsx file into rows of cells (no interpretation). */
+/**
+ * Turns an uploaded .csv or .xlsx into rows of cells, with no interpretation (P3-T1a; moved from
+ * the PX-T1 pilot). Cells are text, a Date (Excel date cells) or null.
+ */
 import { readFile } from "node:fs/promises";
 import ExcelJS from "exceljs";
-import type { Cell } from "./parse";
+import type { Cell } from "@/lib/domain/imports/bills";
 
 /** RFC-4180-style CSV: quoted fields, doubled quotes, CRLF. Keeps every value as text. */
 export function parseCsv(text: string): Cell[][] {
@@ -57,13 +60,15 @@ function cellValue(v: ExcelJS.CellValue): Cell {
   return String(v);
 }
 
-export async function readRows(path: string): Promise<Cell[][]> {
-  if (/\.csv$/i.test(path)) {
-    return parseCsv(await readFile(path, "utf8"));
+/** Rows of the first sheet of an .xlsx, or of a .csv, from its bytes. `name` decides the type. */
+export async function rowsFromFile(name: string, bytes: Uint8Array): Promise<Cell[][]> {
+  if (/\.csv$/i.test(name)) {
+    return parseCsv(new TextDecoder("utf-8").decode(bytes));
   }
-  if (/\.xlsx$/i.test(path)) {
+  if (/\.xlsx$/i.test(name)) {
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.readFile(path);
+    // reason: ExcelJS's load() type wants a Node Buffer; Buffer.from shares the bytes
+    await wb.xlsx.load(Buffer.from(bytes) as unknown as ArrayBuffer);
     const ws = wb.worksheets[0];
     if (!ws) return [];
     const rows: Cell[][] = [];
@@ -73,7 +78,16 @@ export async function readRows(path: string): Promise<Cell[][]> {
     });
     return rows;
   }
-  throw new Error(
-    `Unsupported file type: ${path} (use .csv or .xlsx; for .xls, save as .xlsx first)`
-  );
+  throw new UnsupportedFileError(name);
+}
+
+export class UnsupportedFileError extends Error {
+  constructor(name: string) {
+    super(`Unsupported file type: ${name} (use .csv or .xlsx; for .xls, save as .xlsx first)`);
+  }
+}
+
+/** Reads a file from disk (pilot script, tests). */
+export async function readRows(path: string): Promise<Cell[][]> {
+  return rowsFromFile(path, new Uint8Array(await readFile(path)));
 }

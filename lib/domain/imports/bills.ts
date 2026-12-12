@@ -1,6 +1,7 @@
 /**
- * PX-T1 pilot (throwaway): read a Tally/Busy "Bills Receivable" or "Bills Payable" export.
- * Pure functions here; file reading lives in `read.ts`. Replaced by the real importer (P3).
+ * Reads a Tally/Busy "Bills Receivable" or "Bills Payable" export (outstanding bills). Pure.
+ * Started as the PX-T1 pilot parser; moved here in P3-T1a and shared by the pilot and the
+ * importer. Turning a file into rows of cells lives in lib/imports/readRows.ts.
  */
 import { d, isPositive, MoneyError, type Decimal } from "@/lib/money";
 import { addDays, dateOnlyFromCell, parseDateOnly } from "@/lib/utils/date";
@@ -9,6 +10,8 @@ export type Cell = string | Date | null;
 export type BillKind = "receivable" | "payable";
 
 export type Bill = {
+  /** Line number in the file (1-based), for messages. */
+  row: number;
   party: string;
   ref: string;
   billDate: Date | null;
@@ -199,6 +202,7 @@ export function parseBills(
 
     const refCell = get(row, "ref");
     bills.push({
+      row: lineNo,
       party,
       ref: typeof refCell === "string" ? refCell.trim() : "",
       billDate: billDate instanceof Date ? billDate : null,

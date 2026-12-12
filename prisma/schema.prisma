@@ -30,6 +30,8 @@ model Organization {
   vendorInvoices     VendorInvoice[]
   vendorPayments     VendorPayment[]
   auditLogs          AuditLog[]
+  importBatches      ImportBatch[]
+  importRows         ImportRow[]
 }
 
 /// Organization-level role; permissions per role are defined in lib/auth/permissions.ts
@@ -114,6 +116,11 @@ model Customer {
   creditNotes  CreditNote[]
   promises     PaymentPromise[]
 
+  /// P3-T1a: the import that created this party (null when entered by hand). Rollback deletes
+  /// it only if nothing else refers to it.
+  importBatchId String?
+  importBatch   ImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+
   @@index([organizationId])
   @@index([organizationId, name])
 }
@@ -151,6 +158,14 @@ model Invoice {
   promises     PaymentPromise[]
   creditNotes  CreditNote[]
 
+  /// P3-T1a: the import that created this bill, and the bill's identity in the source file
+  /// (see lib/domain/imports/plan.ts: billKey). Unique per organization, so a re-imported
+  /// file never creates the same bill twice.
+  importBatchId String?
+  importBatch   ImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  externalRef   String?
+
+  @@unique([organizationId, externalRef])
   @@index([organizationId])
   @@index([organizationId, customerId])
   @@index([organizationId, dueDate])
@@ -234,6 +249,11 @@ model Vendor {
   expenses     Expense[]
   invoices     VendorInvoice[]
 
+  /// P3-T1a: the import that created this party (null when entered by hand). Rollback deletes
+  /// it only if nothing else refers to it.
+  importBatchId String?
+  importBatch   ImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+
   @@index([organizationId])
   @@index([organizationId, name])
 }
@@ -309,6 +329,14 @@ model VendorInvoice {
   vendor       Vendor          @relation(fields: [vendorId], references: [id])
   payments     VendorPayment[]
 
+  /// P3-T1a: the import that created this bill, and the bill's identity in the source file
+  /// (see lib/domain/imports/plan.ts: billKey). Unique per organization, so a re-imported
+  /// file never creates the same bill twice.
+  importBatchId String?
+  importBatch   ImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  externalRef   String?
+
+  @@unique([organizationId, externalRef])
   @@index([organizationId])
   @@index([organizationId, vendorId])
   @@index([organizationId, dueDate])
@@ -503,4 +531,76 @@ model PaymentPromise {
 
   @@index([organizationId, promisedFor])
   @@index([organizationId, customerId])
+}
+
+/// P3-T1a import framework (ADR 0005). One uploaded file. Staged rows are previewed, then
+/// committed in one transaction, and a committed batch can be rolled back as a whole.
+enum ImportKind {
+  CUSTOMER_OUTSTANDING
+  VENDOR_OUTSTANDING
+  PARTY_MASTER
+  BANK_BALANCE_CSV
+}
+
+enum ImportStatus {
+  PREVIEWED
+  COMMITTED
+  ROLLED_BACK
+  DISCARDED
+}
+
+enum ImportRowStatus {
+  READY
+  DUPLICATE
+  SKIPPED
+  ERROR
+}
+
+model ImportBatch {
+  id             String       @id @default(uuid())
+  organizationId String
+  kind           ImportKind
+  status         ImportStatus @default(PREVIEWED)
+  fileName       String
+  /// SHA-256 of the uploaded bytes: shows when the same file is uploaded again.
+  fileSha256     String
+  /// The date the export was taken ("as on"); overdue days in the file count back from it.
+  asOf           DateTime     @db.Date
+  rowCount       Int
+  readyCount     Int
+  /// Σ amount of READY rows (what a commit adds).
+  readyTotal     Decimal      @db.Decimal(14, 2)
+  createdById    String
+  createdAt      DateTime     @default(now())
+  committedAt    DateTime?
+  committedById  String?
+  rolledBackAt   DateTime?
+  rolledBackById String?
+
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  rows           ImportRow[]
+  customers      Customer[]
+  vendors        Vendor[]
+  invoices       Invoice[]
+  vendorInvoices VendorInvoice[]
+
+  @@index([organizationId, createdAt])
+}
+
+/// A staged row of an import, with its outcome. `data` holds the normalised values (amounts as
+/// text, dates as YYYY-MM-DD), never the raw file.
+model ImportRow {
+  id             String          @id @default(uuid())
+  organizationId String
+  batchId        String
+  rowNumber      Int
+  status         ImportRowStatus
+  data           Json?
+  message        String?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  batch        ImportBatch  @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([batchId, rowNumber])
 }
