@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dice, matchName, similarity, suggestParties, SUGGEST_AT } from "@/lib/domain/imports/matching";
+import { dice, matchName, partySuggester, similarity, suggestParties, SUGGEST_AT } from "@/lib/domain/imports/matching";
 
 const score = (a: string, b: string) => similarity(matchName(a), matchName(b));
 
@@ -61,5 +61,32 @@ describe("suggestParties", () => {
     expect(s[2].sameName).toBe(false);
     expect(suggestParties("Kaveri Builders", existing)).toEqual([]);
     expect(suggestParties("Anything", [])).toEqual([]);
+  });
+});
+
+describe("edge cases (review)", () => {
+  it("keeps Devanagari words whole and matches their variants", () => {
+    expect(matchName("मेहता स्टील्स")).toBe("मेहता स्टील्स");
+    expect(score("मेहता स्टील्स प्रा. लि.", "मेहता स्टील्स")).toBeGreaterThanOrEqual(SUGGEST_AT);
+    expect(score("मेहता स्टील्स", "शर्मा स्टील्स")).toBeLessThan(SUGGEST_AT);
+  });
+  it("finds names whose distinctive part is one letter", () => {
+    expect(suggestParties("A Traders", [{ id: "1", name: "A Trading Co" }])).toMatchObject([{ id: "1" }]);
+  });
+  it("names of only punctuation match nothing", () => {
+    expect(matchName("...")).toBe("");
+    expect(similarity(matchName("..."), matchName("-"))).toBe(0);
+    expect(suggestParties("...", [{ id: "1", name: "-" }])).toEqual([]);
+  });
+  it("500 new names against 3,000 parties in about a second at most (indexed)", () => {
+    const words = ["gupta", "mehta", "sharma", "kaveri", "balaji", "patel", "raj", "om", "sai", "shiv", "kumar", "bharat"];
+    const trades = ["hardware", "steels", "traders", "builders", "electricals", "agencies", "textiles", "plastics"];
+    const name = (i: number) => `${words[i % 12]} ${words[(i * 7) % 12]}${i} ${trades[i % 8]}`;
+    const parties = Array.from({ length: 3000 }, (_, i) => ({ id: String(i), name: name(i) }));
+    const suggest = partySuggester(parties);
+    const t = performance.now();
+    for (let i = 0; i < 500; i++) suggest(`M/s ${name(i * 5)}s Pvt Ltd`);
+    expect(performance.now() - t).toBeLessThan(1500);
+    expect(suggest("M/s " + name(10) + " Pvt Ltd")[0]).toMatchObject({ id: "10", sameName: true });
   });
 });

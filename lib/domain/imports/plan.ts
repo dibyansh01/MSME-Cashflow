@@ -3,7 +3,8 @@
  * would do, before anything is written.
  *
  *   partyKey(name) = lower case, spaces collapsed, trailing dots dropped ("Gupta  Hardware." →
- *                    "gupta hardware"). Fuzzy matching is P3-T3; this only joins exact names.
+ *                    "gupta hardware"). Only equal keys join automatically; close names are
+ *                    suggestions the person confirms (matching.ts, P3-T3).
  *   billKey        = partyKey + "|" + reference (lower case). With no reference:
  *                    partyKey + "|" + bill date (or "due " + due date) + "|" + amount, and
  *                    "#2", "#3"… for further identical bills in the same file. Stored as

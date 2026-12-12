@@ -507,4 +507,26 @@ describe("party matching (P3-T3)", () => {
     const bills = await q(`SELECT count(*)::int AS n FROM "Invoice" WHERE "organizationId" = $1`, [matchOrg]);
     expect(bills[0].n).toBe(0);
   });
+
+  it("re-import under another spelling, matched: bills the party already has (same number) are skipped", async () => {
+    const p1 = await preview("receivables.csv", "CUSTOMER_OUTSTANDING", matchOrg);
+    if (!p1.ok) throw new Error(p1.error);
+    expect(await matchParty(matchOrg, p1.batchId, "kaveri builders", `${matchOrg}-kaveri`)).toMatchObject({ ok: true });
+    expect(await commitImport(matchOrg, me, p1.batchId)).toMatchObject({ ok: true, created: 9 });
+
+    const text = new TextDecoder().decode(await file("receivables.csv")).replaceAll("Kaveri Builders", "Kaveri Builders & Co");
+    const p2 = await preview("receivables.csv", "CUSTOMER_OUTSTANDING", matchOrg, new TextEncoder().encode(text));
+    if (!p2.ok) throw new Error(p2.error);
+    expect(p2.readyCount).toBe(2); // the other 7 are duplicates by bill key
+    // Another company can't touch this batch.
+    expect(await matchParty(otherOrg, p2.batchId, "kaveri builders & co", `${matchOrg}-kaveri`)).toEqual({
+      ok: false,
+      error: "NOT_FOUND",
+    });
+    expect(await matchParty(matchOrg, p2.batchId, "kaveri builders & co", `${matchOrg}-kaveri`)).toMatchObject({ ok: true });
+    expect(await commitImport(matchOrg, me, p2.batchId)).toEqual({ ok: false, error: "NOTHING_TO_IMPORT" });
+    const kaveri = await q(`SELECT count(*)::int AS n FROM "Invoice" WHERE "customerId" = $1`, [`${matchOrg}-kaveri`]);
+    expect(kaveri[0].n).toBe(2);
+    expect(await rollbackImport(matchOrg, me, p1.batchId)).toMatchObject({ ok: true });
+  });
 });

@@ -61,10 +61,10 @@ Header aliases and their priority order are listed in `bills.ts` (`ALIASES`). Th
 A name in the file joins an existing customer/vendor **automatically only when its partyKey is equal** (case, spaces, trailing dots). Anything looser is a suggestion the person confirms on the preview page (**Check these names**). We never join on a guess: joining two different firms puts one firm's bills on the other's account.
 
 Rules (`lib/domain/imports/matching.ts`):
-- **Match name:** partyKey, then drop a leading "M/s", "&" → "and", punctuation → space, shree/shri/sri/sree → shri, expand engg/mfg/intl/bros, drop legal words at the end (pvt, private, ltd, limited, llp, co, company).
+- **Match name:** partyKey, then drop a leading "M/s", "&" → "and", punctuation → space (letters, Devanagari vowel signs and digits are kept), shree/shri/sri/sree → shri, expand engg/mfg/intl/bros, drop legal words at the end (pvt, private, ltd, limited, llp, co, company, प्रा, लि, प्राइवेट, लिमिटेड). A name of only punctuation matches nothing.
 - **Core:** the match name without generic trade words (traders, trading, enterprises, industries, agency/agencies, works, sons, brothers, corporation, stores, distributors, suppliers, udyog, india…); the whole name if nothing is left.
 - **Score:** 1 if the match names are equal ("same name apart from M/s, Pvt Ltd, spelling"); otherwise 0.7 × Dice(core) + 0.3 × Dice(match name), where Dice compares pairs of letters (0–1).
-- **Suggested** when score ≥ 0.75; best 3, best first. Computed when the page is shown, against the company's parties at that moment (never another company's).
+- **Suggested** when score ≥ 0.75; best 3, best first. Computed when the page is shown, against the company's parties at that moment (never another company's). Parties are prepared once and indexed by letter pairs, so 500 new names against 3,000 parties take about half a second.
 
 | File name | Existing party | Score | Suggested? |
 |---|---|---|---|
@@ -76,7 +76,7 @@ Rules (`lib/domain/imports/matching.ts`):
 
 **Choosing:** the choice is stored on the staged rows of that name (`matchedPartyId`, `matchedPartyName` in `ImportRow.data`; no migration) and their note changes to "same as X (your choice)". It can be changed back to "new" until the import is committed. Saving a choice locks the batch row, so it can't interleave with a commit.
 
-**Commit:** matched names use the chosen party and create none. If a chosen party was deleted meanwhile, the commit stops with nothing written ("PARTY_GONE"). The audit row lists `matchedParties: [{ fileName, id }]`. **Undo** removes the bills but never the matched party (it wasn't created by the import).
+**Commit:** matched names use the chosen party and create none. Because bill keys use the file's spelling, a matched bill is also skipped (DUPLICATE, "this party already has a bill with this number") when the chosen party already has a bill with the same number, so re-importing under another spelling doesn't double a bill. Matched bills without a number can't be checked this way. If a chosen party was deleted meanwhile, the commit stops with nothing written ("PARTY_GONE"). The audit row lists `matchedParties: [{ fileName, id }]`. **Undo** removes the bills but never the matched party (it wasn't created by the import).
 
 Worked example (test `party matching`): the company already has "M/s Kaveri Builders Pvt. Ltd." and "Raj Electrical". The pilot file previews 5 new names; Kaveri Builders (2 bills, ₹3,70,000.00) is suggested as the same name, Raj Electricals as close. The owner chooses Kaveri and leaves Raj as new: commit creates 9 bills and 4 new customers, and Kaveri's 2 bills go to the existing customer.
 

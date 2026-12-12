@@ -95,7 +95,9 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - For each, choose **Same as …** or **Create a new customer**, then Save. Nothing is joined unless you choose it, because joining two different firms would put one firm's bills on the other's account.
 - It ignores M/s, Pvt Ltd/Limited, punctuation, Shree/Shri/Sri, Engg/Engineering and small spelling differences. Names that only share a word like "Enterprises" or "Traders" are not suggested.
 - Undo of an import never removes the customer you matched to.
-- **Checked:** 6 unit tests (including names that must *not* be suggested) and 2 database tests (choose, change your mind, commit, undo; a matched customer deleted before commit stops the import with nothing written).
+- Re-importing a file where the name is spelt differently doesn't double a bill: if the customer you matched already has that bill number, the line is skipped.
+- Works with Hindi names too, and stays fast with thousands of customers.
+- **Checked:** 10 unit tests (names that must *not* be suggested, Hindi names, speed) and 3 database tests (choose, change your mind, commit, undo; a matched customer deleted before commit stops the import; re-import under another spelling). Cross-reviewed by a second model; its fixes are in.
 
 ### 2026-12-12: P3-T4a Import screens
 **What you get:** you can now load your Tally outstanding list yourself. Sidebar → **System → Import Data**.

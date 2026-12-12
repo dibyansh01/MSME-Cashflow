@@ -4,6 +4,7 @@
 ## 2026-12-12 — P3-T3: party matching
 - Pure `lib/domain/imports/matching.ts` (match name, core without generic trade words, Dice score, suggestions ≥ 0.75, best 3). No dependency added (hand-written Dice).
 - Suggestions computed at view time (`namesToCheck` in importReads), choice stored in staged row JSON (`matchedPartyId`), so no migration. `matchParty` locks the batch row (no-op update on PREVIEWED) to serialise with commit. Commit re-checks matched parties exist (PARTY_GONE) and audits `matchedParties`.
+- Cross-review (Sonnet): no blockers. Fixed: suggestions were ~30 s for 500 names × 3,000 parties, now ~0.5 s (prepared once, pair index); Devanagari marks kept (\p{M}) plus Hindi प्रा./लि.; `$` in names no longer corrupts row notes; matched bills skipped when the party already has that bill number (re-import under another spelling); matchParty filters rows by JSON path; empty names match nothing. Tests added for each.
 - Tuned on sample names: generic words (Enterprises, Traders…) made "Sai Enterprises"/"Shiv Enterprises" score 0.76; weighting the core 0.7 brought it to 0.23 while real variants stay ≥ 0.83.
 
 ## 2026-12-12 — P3-T4a: import screens

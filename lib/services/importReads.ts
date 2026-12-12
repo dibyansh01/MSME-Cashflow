@@ -4,7 +4,7 @@
  */
 import type { getTenantClient } from "@/lib/db/tenant";
 import type { StagedBill } from "@/lib/domain/imports/plan";
-import { suggestParties, type Suggestion } from "@/lib/domain/imports/matching";
+import { partySuggester, type Suggestion } from "@/lib/domain/imports/matching";
 import { add, d, formatINR, zero, type Decimal } from "@/lib/money";
 import { formatDateOnly } from "@/lib/utils/date";
 
@@ -191,6 +191,7 @@ export async function namesToCheck(db: Db, batchId: string): Promise<NameToCheck
     batch.kind === "VENDOR_OUTSTANDING"
       ? await db.vendor.findMany({ select: { id: true, name: true } })
       : await db.customer.findMany({ select: { id: true, name: true } });
+  const suggest = partySuggester(parties);
   const out: NameToCheck[] = [...byKey].map(([partyKey, e]) => ({
     partyKey,
     name: e.name,
@@ -198,7 +199,7 @@ export async function namesToCheck(db: Db, batchId: string): Promise<NameToCheck
     total: formatINR(e.total),
     matchedPartyId: e.matchedPartyId,
     matchedPartyName: e.matchedPartyName,
-    suggestions: suggestParties(e.name, parties),
+    suggestions: suggest(e.name),
   }));
   const weight = (n: NameToCheck) => (n.matchedPartyId || n.suggestions.length ? 0 : 1);
   return out.sort((a, b) => weight(a) - weight(b) || a.name.localeCompare(b.name));

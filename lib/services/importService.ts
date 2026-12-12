@@ -180,6 +180,33 @@ export async function commitImport(orgId: string, actorId: string, batchId: stri
         if (found.length !== ids.length) throw new Refused({ ok: false, error: "PARTY_GONE" });
         for (const [key, id] of matched) partyIds.set(key, id);
       }
+      // A matched name's bills were keyed under the file's spelling, so an earlier import under
+      // another spelling (or a bill typed in) isn't caught by billKey: also skip a bill whose number
+      // the chosen party already has.
+      const sameNumber = new Set<string>();
+      if (matched.size) {
+        const ids = [...new Set(matched.values())];
+        const have: { partyId: string; invoiceNo: string }[] = isVendor(kind)
+          ? (await tx.vendorInvoice.findMany({ where: { vendorId: { in: ids } }, select: { vendorId: true, invoiceNo: true } })).map(
+              (b: { vendorId: string; invoiceNo: string }) => ({ partyId: b.vendorId, invoiceNo: b.invoiceNo })
+            )
+          : (await tx.invoice.findMany({ where: { customerId: { in: ids } }, select: { customerId: true, invoiceNo: true } })).map(
+              (b: { customerId: string; invoiceNo: string }) => ({ partyId: b.customerId, invoiceNo: b.invoiceNo })
+            );
+        for (const b of have) sameNumber.add(`${b.partyId}|${b.invoiceNo.trim().toLowerCase()}`);
+      }
+      const repeatsByNumber = toCreate.filter(
+        (r) => r.data.matchedPartyId && r.data.ref && sameNumber.has(`${r.data.matchedPartyId}|${r.data.ref.trim().toLowerCase()}`)
+      );
+      if (repeatsByNumber.length) {
+        await tx.importRow.updateMany({
+          where: { id: { in: repeatsByNumber.map((r) => r.id) } },
+          data: { status: "DUPLICATE", message: "this party already has a bill with this number; skipped" },
+        });
+        const skip = new Set(repeatsByNumber.map((r) => r.id));
+        toCreate.splice(0, toCreate.length, ...toCreate.filter((r) => !skip.has(r.id)));
+        if (toCreate.length === 0) throw new Refused({ ok: false, error: "NOTHING_TO_IMPORT" });
+      }
       const newNames = new Map<string, string>();
       const createdParties: { id: string; name: string }[] = [];
       for (const r of toCreate) if (!partyIds.has(r.data.partyKey) && !newNames.has(r.data.partyKey)) newNames.set(r.data.partyKey, r.data.party);
@@ -279,10 +306,10 @@ export async function matchParty(
       if (!party) return { ok: false, error: "PARTY_NOT_FOUND" } as const;
     }
     const rows: { id: string; data: StagedBill; message: string | null }[] = await tx.importRow.findMany({
-      where: { batchId, status: "READY" },
+      where: { batchId, status: "READY", data: { path: ["partyKey"], equals: key } },
       select: { id: true, data: true, message: true },
     });
-    const mine = rows.filter((r) => r.data.partyKey === key && r.data.partyId === null);
+    const mine = rows.filter((r) => r.data.partyId === null);
     if (!mine.length) return { ok: false, error: "NO_ROWS" } as const;
     for (const r of mine) {
       const data: StagedBill = { ...r.data };
@@ -292,7 +319,8 @@ export async function matchParty(
       const label = party ? `same as ${party.name} (your choice)` : "new party";
       await tx.importRow.update({
         where: { id: r.id },
-        data: { data, message: (r.message ?? "new party").replace(NEW_OR_MATCHED, label) },
+        // A function, so "$&" etc. in a party name is not read as a replacement pattern.
+        data: { data, message: (r.message ?? "new party").replace(NEW_OR_MATCHED, () => label) },
       });
     }
     return { ok: true, rows: mine.length, partyName: party?.name ?? null } as const;

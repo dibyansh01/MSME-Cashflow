@@ -17,7 +17,7 @@ export default function NameMatch({
   const [state, action, saving] = useActionState<ImportFormState, FormData>(matchPartyAction, {})
   const options = [...item.suggestions]
   if (item.matchedPartyId && !options.some((o) => o.id === item.matchedPartyId))
-    options.unshift({ id: item.matchedPartyId, name: item.matchedPartyName ?? '', score: 0, sameName: false })
+    options.unshift({ id: item.matchedPartyId, name: item.matchedPartyName ?? 'the chosen party', score: 0, sameName: false })
 
   return (
     <form action={action} className="flex flex-col gap-2 border-t border-gray-100 py-3 first:border-t-0 md:flex-row md:items-center dark:border-gray-800">

@@ -34,13 +34,14 @@ const GENERIC = new Set([
 ]);
 const ABBREVIATIONS: Record<string, string> = { engg: "engineering", eng: "engineering", bros: "brothers", intl: "international", mfg: "manufacturing" };
 
-const LEGAL_TAIL = new Set(["pvt", "private", "ltd", "limited", "llp", "co", "company", "and"]);
+// Also the Hindi "प्रा. लि." / "प्राइवेट लिमिटेड".
+const LEGAL_TAIL = new Set(["pvt", "private", "ltd", "limited", "llp", "co", "company", "and", "प्रा", "लि", "प्राइवेट", "लिमिटेड"]);
 
 export function matchName(name: string): string {
   const words = partyKey(name)
     .replace(/^m\s*\/\s*s\.?\s+/, "")
     .replace(/&/g, " and ")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ") // \p{M}: Devanagari vowel signs and virama are marks
     .trim()
     .split(" ")
     .filter(Boolean)
@@ -52,8 +53,10 @@ export function matchName(name: string): string {
   return words.slice(0, end).join(" ");
 }
 
-function pairs(s: string): Map<string, number> {
-  const m = new Map<string, number>();
+type Pairs = Map<string, number>;
+
+function pairs(s: string): Pairs {
+  const m: Pairs = new Map();
   for (let i = 0; i < s.length - 1; i++) {
     const p = s.slice(i, i + 2);
     m.set(p, (m.get(p) ?? 0) + 1);
@@ -66,19 +69,41 @@ function core(m: string): string {
   return kept.length ? kept.join(" ") : m;
 }
 
-/** Dice similarity of two strings (multiset of character pairs), 0–1. */
-export function dice(a: string, b: string): number {
-  if (a === b) return 1;
+/** A match name ready for scoring: computed once per name, not once per comparison. */
+type Prepared = { m: string; c: string; mp: Pairs; cp: Pairs };
+
+function prepare(name: string): Prepared {
+  const m = matchName(name);
+  const c = core(m);
+  return { m, c, mp: pairs(m), cp: pairs(c) };
+}
+
+function diceOf(a: string, pa: Pairs, b: string, pb: Pairs): number {
+  if (a === b) return a.length ? 1 : 0;
   if (a.length < 2 || b.length < 2) return 0;
-  const pa = pairs(a);
-  const pb = pairs(b);
   let common = 0;
   for (const [p, n] of pa) common += Math.min(n, pb.get(p) ?? 0);
   return (2 * common) / (a.length - 1 + (b.length - 1));
 }
 
-/** Similarity of two match names, 0–1 (see the header). */
+/** Highest Dice possible for two strings of these lengths (all pairs of the shorter shared). */
+const diceBound = (a: string, b: string) =>
+  a.length < 2 || b.length < 2 ? (a === b && a.length ? 1 : 0) : (2 * Math.min(a.length - 1, b.length - 1)) / (a.length - 1 + (b.length - 1));
+
+function score(a: Prepared, b: Prepared): number {
+  if (!a.m || !b.m) return 0; // a name of only punctuation matches nothing
+  if (a.m === b.m) return 1;
+  return 0.7 * diceOf(a.c, a.cp, b.c, b.cp) + 0.3 * diceOf(a.m, a.mp, b.m, b.mp);
+}
+
+/** Dice similarity of two strings (multiset of character pairs), 0–1. */
+export function dice(a: string, b: string): number {
+  return diceOf(a, pairs(a), b, pairs(b));
+}
+
+/** Similarity of two match names, 0–1 (see the header). Empty names match nothing. */
 export function similarity(a: string, b: string): number {
+  if (!a || !b) return 0;
   if (a === b) return 1;
   return 0.7 * dice(core(a), core(b)) + 0.3 * dice(a, b);
 }
@@ -86,14 +111,59 @@ export function similarity(a: string, b: string): number {
 export type Party = { id: string; name: string };
 export type Suggestion = { id: string; name: string; score: number; sameName: boolean };
 
-/** Existing parties that may be the same as `name`, best first. Call it for names with no exact partyKey match. */
+/**
+ * Prepares the existing parties once; the returned function suggests for one new name.
+ * Parties whose length makes SUGGEST_AT impossible are skipped before any pair counting.
+ */
+export function partySuggester(existing: readonly Party[]): (name: string) => Suggestion[] {
+  const prepared = existing.map((p) => ({ p, x: prepare(p.name) }));
+  // Index of core pairs → (party, count): a name is scored only against parties sharing a pair.
+  const index = new Map<string, { i: number; n: number }[]>();
+  prepared.forEach(({ x }, i) => {
+    for (const [pair, n] of x.cp) {
+      const list = index.get(pair);
+      if (list) list.push({ i, n });
+      else index.set(pair, [{ i, n }]);
+    }
+  });
+  // Same match name, or same core (a one-letter core has no pairs to index).
+  const byExact = new Map<string, number[]>();
+  const put = (k: string, i: number) => byExact.set(k, [...(byExact.get(k) ?? []), i]);
+  prepared.forEach(({ x }, i) => {
+    put(`m:${x.m}`, i);
+    put(`c:${x.c}`, i);
+  });
+  const common = new Int32Array(prepared.length);
+
+  return (name) => {
+    const a = prepare(name);
+    if (!a.m) return [];
+    const candidates = new Set<number>([...(byExact.get(`m:${a.m}`) ?? []), ...(byExact.get(`c:${a.c}`) ?? [])]);
+    const touched: number[] = [];
+    for (const [pair, n] of a.cp) {
+      for (const e of index.get(pair) ?? []) {
+        if (common[e.i] === 0) touched.push(e.i);
+        common[e.i] += Math.min(n, e.n);
+      }
+    }
+    for (const i of touched) {
+      const x = prepared[i].x;
+      // Exact core Dice from the index; the full-name part can add at most 0.3 × its bound.
+      const coreDice = (2 * common[i]) / (a.c.length - 1 + (x.c.length - 1));
+      if (0.7 * coreDice + 0.3 * diceBound(a.m, x.m) >= SUGGEST_AT) candidates.add(i);
+      common[i] = 0;
+    }
+    const out: Suggestion[] = [];
+    for (const i of candidates) {
+      const { p, x } = prepared[i];
+      const sc = score(a, x);
+      if (sc >= SUGGEST_AT) out.push({ id: p.id, name: p.name, score: Math.round(sc * 100) / 100, sameName: a.m === x.m });
+    }
+    return out.sort((x, y) => y.score - x.score || x.name.localeCompare(y.name)).slice(0, MAX_SUGGESTIONS);
+  };
+}
+
+/** Existing parties that may be the same as `name`, best first. For many names, use partySuggester. */
 export function suggestParties(name: string, existing: readonly Party[]): Suggestion[] {
-  const m = matchName(name);
-  const out: Suggestion[] = [];
-  for (const p of existing) {
-    const pm = matchName(p.name);
-    const score = similarity(m, pm);
-    if (score >= SUGGEST_AT) out.push({ id: p.id, name: p.name, score: Math.round(score * 100) / 100, sameName: m === pm });
-  }
-  return out.sort((x, y) => y.score - x.score || x.name.localeCompare(y.name)).slice(0, MAX_SUGGESTIONS);
+  return partySuggester(existing)(name);
 }
