@@ -225,6 +225,7 @@ flowchart TD
 ### 10a. Import from Tally / Busy
 - **Routes:** `/imports`, `/imports/new`, `/imports/[id]`, `/imports/[id]/errors` (CSV). Owner and Accounts only (`data:import`).
 - Upload a Bills Receivable or Bills Payable export (.xlsx or .csv, up to 5 MB). Every line is previewed as Ready, Already imported, Skipped (advances) or To fix, with the total, before anything is saved.
+- **Check these names:** names close to an existing customer/vendor ("M/s Kaveri Builders Pvt. Ltd." vs "Kaveri Builders") are suggested; the owner decides. Nothing is joined on a guess.
 - **Import** creates the bills and new customers/vendors in one transaction (audited). **Undo** removes them while nothing has been recorded against them. Uploading the same file twice never creates a bill twice.
 - Guide: [docs/user-guide/imports.md](docs/user-guide/imports.md). Design: [docs/architecture/imports.md](docs/architecture/imports.md), ADR 0005.
 

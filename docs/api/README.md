@@ -27,7 +27,7 @@ Specifications for server actions, route handlers, and export APIs.
 | `createExpense` | `app/expenses/actions.ts` | `expense:create` |
 | `addTeamMember` / `changeTeamRole` / `removeTeamMember` | `app/settings/team/actions.ts` | `team:manage` |
 | `changePassword` | `app/settings/password/actions.ts` | `account:password` |
-| `startImport` / `commitImportAction` / `rollbackImportAction` / `discardImportAction` | `app/imports/actions.ts` | `data:import` |
+| `startImport` / `commitImportAction` / `rollbackImportAction` / `discardImportAction` / `matchPartyAction` | `app/imports/actions.ts` | `data:import` |
 
 Team actions (P1-T7b) validate input with zod, lock the organization's `Membership` rows (`SELECT … FOR UPDATE`) and apply `lib/auth/team.ts` rules (at least one Owner; no self-removal; no duplicates) in one transaction with an `AuditLog` row (`entity = 'Membership'`). Errors come back as `{ error }` with a plain message. `changePassword` requires the current password.
 
@@ -85,5 +85,6 @@ Every action above that creates an invoice, vendor bill, expense or payment writ
 - `commitImportAction(batchId)`: PREVIEWED → COMMITTED; creates bills and new parties; audited. Errors: not found, already committed/discarded, nothing to import, conflict (concurrent import).
 - `rollbackImportAction(batchId, confirm=on)`: COMMITTED → ROLLED_BACK; refused while receipts, payments, adjustments, credit notes, follow-ups or promises point at its bills; audited.
 - `discardImportAction(batchId)`: PREVIEWED → DISCARDED.
+- `matchPartyAction(batchId, partyKey, partyId)` (P3-T3): while PREVIEWED, says a new name is an existing customer/vendor (`partyId`), or new again (`''`). Errors: not found, not a preview, party not found (incl. another company's), no bills with that name. Commit then refuses with "PARTY_GONE" if the chosen party was deleted.
 - `GET /imports/[id]/errors` (route handler, `data:import`): CSV (UTF-8 with BOM) of the batch's non-ready lines: `Row, Status, Party, Bill no., Due date, Amount, Why`. Cells starting with `= + - @` are prefixed with `'`. 404 for an unknown or other company's batch.
 - Server-action body limit is raised to 6 MB in `next.config.ts` for the upload.

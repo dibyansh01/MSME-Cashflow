@@ -1,6 +1,11 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-12 — P3-T3: party matching
+- Pure `lib/domain/imports/matching.ts` (match name, core without generic trade words, Dice score, suggestions ≥ 0.75, best 3). No dependency added (hand-written Dice).
+- Suggestions computed at view time (`namesToCheck` in importReads), choice stored in staged row JSON (`matchedPartyId`), so no migration. `matchParty` locks the batch row (no-op update on PREVIEWED) to serialise with commit. Commit re-checks matched parties exist (PARTY_GONE) and audits `matchedParties`.
+- Tuned on sample names: generic words (Enterprises, Traders…) made "Sai Enterprises"/"Shiv Enterprises" score 0.76; weighting the core 0.7 brought it to 0.23 while real variants stay ≥ 0.83.
+
 ## 2026-12-12 — P3-T4a: import screens
 - Built `/imports` (list + empty state), `/imports/new` (upload form), `/imports/[id]` (counts as filters, rows, actions) and `/imports/[id]/errors` (CSV, formula-safe). Server actions in `app/imports/actions.ts`, all `authorize('data:import')`; reads in `lib/services/importReads.ts`; messages in a plain module so they are not endpoints.
 - New permission `data:import` (Owner, Accounts). Server-action body limit 6 MB for the upload.

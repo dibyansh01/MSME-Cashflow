@@ -1,6 +1,7 @@
 # Changelog
 ## [Unreleased]
 ### Added
+- **P3-T3: party matching on import.** The preview lists names in the file that look like an existing customer or vendor (ignoring M/s, Pvt Ltd, punctuation, Shree/Shri, small spelling differences) under **Check these names**. Choose **Same as …** or **Create new**; nothing is joined automatically. Commit uses the choice and records it in the audit log; undo never removes the matched party. No migration.
 - **P3-T4a: import screens** (`/imports`, sidebar **System → Import Data**; Owner and Accounts).
   - Upload a Tally/Busy Bills Receivable or Bills Payable file with the report date, then see every line as Ready, Already imported, Skipped or To fix, with counts you can click to filter.
   - Import, discard the preview, or undo a committed import (with a confirmation tick). Download the lines that won't be imported as a CSV with the reason for each.

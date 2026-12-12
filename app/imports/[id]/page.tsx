@@ -1,10 +1,11 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { requirePagePermission } from '@/lib/auth/guard'
-import { getBatch, ROW_STATUSES, ROWS_SHOWN, type RowStatus } from '@/lib/services/importReads'
+import { getBatch, namesToCheck, ROW_STATUSES, ROWS_SHOWN, type RowStatus } from '@/lib/services/importReads'
 import { formatINR } from '@/lib/money'
 import { KIND_LABEL, ROW_BADGE, ROW_LABEL, STATUS_BADGE, STATUS_LABEL } from '../labels'
 import BatchActions from './BatchActions'
+import NameMatch from './NameMatch'
 
 /** Preview or result of one import (P3-T4). */
 export default async function ImportPage({
@@ -18,8 +19,11 @@ export default async function ImportPage({
   const { id } = await params
   const show = (await searchParams).show
   const filter = (ROW_STATUSES as readonly string[]).includes(show ?? '') ? (show as RowStatus) : undefined
-  const found = await getBatch(db, id, filter)
+  const [found, names] = await Promise.all([getBatch(db, id, filter), namesToCheck(db, id)])
   if (!found) notFound()
+  const toCheck = names.filter((n) => n.suggestions.length || n.matchedPartyId)
+  const plainNew = names.length - toCheck.length
+  const partyWord = found.batch.kind === 'VENDOR_OUTSTANDING' ? 'vendor' : 'customer'
   const { batch, rows } = found
   const toFix = batch.counts.DUPLICATE + batch.counts.SKIPPED + batch.counts.ERROR
 
@@ -49,6 +53,25 @@ export default async function ImportPage({
           </Link>
         ))}
       </div>
+
+      {toCheck.length > 0 && (
+        <section className="rounded-xl border border-yellow-300 bg-white p-4 text-sm dark:border-yellow-800 dark:bg-gray-900">
+          <h2 className="font-medium">Check these names / नाम जाँचें</h2>
+          <p className="mb-2 text-gray-500">
+            These names are not exactly like any {partyWord} you have, but look close. If one is the same firm, choose it so
+            its bills don’t go to a duplicate {partyWord}. Nothing is joined unless you choose it.
+          </p>
+          {toCheck.map((n) => (
+            <NameMatch key={n.partyKey} batchId={batch.id} item={n} partyWord={partyWord} />
+          ))}
+          {plainNew > 0 && (
+            <p className="mt-2 text-xs text-gray-500">
+              {plainNew} other new name{plainNew === 1 ? '' : 's'} will be created as new {partyWord}
+              {plainNew === 1 ? '' : 's'}.
+            </p>
+          )}
+        </section>
+      )}
 
       <BatchActions batchId={batch.id} status={batch.status} readyCount={batch.readyCount} readyTotal={batch.readyTotal} />
 

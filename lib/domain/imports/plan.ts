@@ -27,6 +27,12 @@ export type StagedBill = {
   partyKey: string;
   /** Existing party id, or null when the import will create the party. */
   partyId: string | null;
+  /**
+   * Set when the person said this new name is an existing party (P3-T3): its bills go to that
+   * party and no new one is created. Never set automatically.
+   */
+  matchedPartyId?: string;
+  matchedPartyName?: string;
   ref: string;
   billKey: string;
   billDate: string | null;

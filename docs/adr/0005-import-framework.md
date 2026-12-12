@@ -33,7 +33,7 @@ There are no real customer files yet. The plan asks for 5. The pilot's parser (P
    - `lib/imports/readRows.ts` turns a file into cells, using ExcelJS (already a dependency).
    - The pilot imports from there, so there is one parser, not two.
 8. **Limits**: 5 MB and 5,000 rows per file.
-9. **Matching**: party matching is exact after normalising (case, spaces, trailing dots). Fuzzy suggestions are P3-T3 and never merge automatically.
+9. **Matching**: party matching is exact after normalising (case, spaces, trailing dots). Fuzzy suggestions (P3-T3, done 2026-12-12) never merge automatically; the person chooses on the preview page (see docs/architecture/imports.md → Party matching).
 
 ### Alternatives considered
 - **Writing straight to invoices with an "import" flag, without staging.** No preview is possible, and errors surface halfway through. Rejected.

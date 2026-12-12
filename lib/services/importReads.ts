@@ -4,7 +4,8 @@
  */
 import type { getTenantClient } from "@/lib/db/tenant";
 import type { StagedBill } from "@/lib/domain/imports/plan";
-import { formatINR, type Decimal } from "@/lib/money";
+import { suggestParties, type Suggestion } from "@/lib/domain/imports/matching";
+import { add, d, formatINR, zero, type Decimal } from "@/lib/money";
 import { formatDateOnly } from "@/lib/utils/date";
 
 type Db = ReturnType<typeof getTenantClient>;
@@ -143,4 +144,62 @@ export async function problemRowsCsv(db: Db, id: string): Promise<string | null>
     lines.push([r.rowNumber, r.status, r.party, r.ref, r.dueDate, r.amount, r.message].map(csvCell).join(","));
   }
   return lines.join("\r\n") + "\r\n";
+}
+
+export type NameToCheck = {
+  partyKey: string;
+  name: string;
+  bills: number;
+  total: string;
+  matchedPartyId: string | null;
+  matchedPartyName: string | null;
+  suggestions: Suggestion[];
+};
+
+/**
+ * P3-T3: the names in a previewed file that would create a new customer/vendor, each with the
+ * existing parties it may be (computed now, against today's parties). Names with suggestions or a
+ * saved choice come first. Empty once the batch is no longer a preview.
+ */
+export async function namesToCheck(db: Db, batchId: string): Promise<NameToCheck[]> {
+  const batch: { kind: BatchSummary["kind"]; status: BatchSummary["status"] } | null = await db.importBatch.findUnique({
+    where: { id: batchId },
+    select: { kind: true, status: true },
+  });
+  if (!batch || batch.status !== "PREVIEWED") return [];
+  const rows: { data: StagedBill }[] = await db.importRow.findMany({
+    where: { batchId, status: "READY" },
+    orderBy: { rowNumber: "asc" },
+    select: { data: true },
+  });
+  const byKey = new Map<string, { name: string; bills: number; total: Decimal; matchedPartyId: string | null; matchedPartyName: string | null }>();
+  for (const { data } of rows) {
+    if (data.partyId !== null) continue;
+    const e = byKey.get(data.partyKey) ?? {
+      name: data.party,
+      bills: 0,
+      total: zero(),
+      matchedPartyId: data.matchedPartyId ?? null,
+      matchedPartyName: data.matchedPartyName ?? null,
+    };
+    e.bills += 1;
+    e.total = add(e.total, d(data.amount));
+    byKey.set(data.partyKey, e);
+  }
+  if (!byKey.size) return [];
+  const parties: { id: string; name: string }[] =
+    batch.kind === "VENDOR_OUTSTANDING"
+      ? await db.vendor.findMany({ select: { id: true, name: true } })
+      : await db.customer.findMany({ select: { id: true, name: true } });
+  const out: NameToCheck[] = [...byKey].map(([partyKey, e]) => ({
+    partyKey,
+    name: e.name,
+    bills: e.bills,
+    total: formatINR(e.total),
+    matchedPartyId: e.matchedPartyId,
+    matchedPartyName: e.matchedPartyName,
+    suggestions: suggestParties(e.name, parties),
+  }));
+  const weight = (n: NameToCheck) => (n.matchedPartyId || n.suggestions.length ? 0 : 1);
+  return out.sort((a, b) => weight(a) - weight(b) || a.name.localeCompare(b.name));
 }

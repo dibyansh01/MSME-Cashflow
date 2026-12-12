@@ -11,14 +11,16 @@ import { getServerSession, type Session } from "next-auth";
 import {
   commitImportAction,
   discardImportAction,
+  matchPartyAction,
   rollbackImportAction,
   startImport,
 } from "@/app/imports/actions";
-import { getBatch } from "@/lib/services/importReads";
+import { getBatch, namesToCheck } from "@/lib/services/importReads";
 import { GET as errorFile } from "@/app/imports/[id]/errors/route";
 import {
   commitImport,
   discardImport,
+  matchParty,
   previewImport,
   rollbackImport,
 } from "@/lib/services/importService";
@@ -37,6 +39,7 @@ const OWNER_URL = process.env.INTEGRATION_OWNER_URL!;
 const org = `it-imp-${randomUUID()}`;
 const otherOrg = `it-imp-other-${randomUUID()}`;
 const me = `it-imp-user-${randomUUID()}`;
+const matchOrg = `it-imp-match-${randomUUID()}`;
 let owner: Client;
 const FIXTURES = path.resolve(__dirname, "../../tools/pilot/fixtures");
 const asOf = parseDateOnly("2026-12-07")!;
@@ -62,9 +65,10 @@ const q = async (sql: string, params: unknown[] = []) => (await owner.query(sql,
 beforeAll(async () => {
   owner = new Client({ connectionString: OWNER_URL });
   await owner.connect();
-  await q(`INSERT INTO "Organization" (id, name) VALUES ($1, 'Imports'), ($2, 'Other')`, [
+  await q(`INSERT INTO "Organization" (id, name) VALUES ($1, 'Imports'), ($2, 'Other'), ($3, 'Match')`, [
     org,
     otherOrg,
+    matchOrg,
   ]);
   await q(`INSERT INTO "User" (id, name, email, password) VALUES ($1, 'Importer', $2, 'x')`, [
     me,
@@ -93,10 +97,10 @@ afterAll(async () => {
     "ImportRow",
     "ImportBatch",
   ]) {
-    await q(`DELETE FROM "${t}" WHERE "organizationId" IN ($1, $2)`, [org, otherOrg]);
+    await q(`DELETE FROM "${t}" WHERE "organizationId" IN ($1, $2, $3)`, [org, otherOrg, matchOrg]);
   }
   await q(`DELETE FROM "User" WHERE id = $1`, [me]);
-  await q(`DELETE FROM "Organization" WHERE id IN ($1, $2)`, [org, otherOrg]);
+  await q(`DELETE FROM "Organization" WHERE id IN ($1, $2, $3)`, [org, otherOrg, matchOrg]);
   await owner.end();
 });
 
@@ -409,5 +413,98 @@ describe("import screens' actions (P3-T4)", () => {
     });
     expect((await getBatch(getTenantClient(org), batchId))?.batch.status).toBe("DISCARDED");
     expect((await commitImportAction({}, form({ batchId }))).error).toMatch(/already committed or discarded/);
+  });
+});
+
+describe("party matching (P3-T3)", () => {
+  it("suggests close names, joins only what the person chooses, and commit uses the choice", async () => {
+    // Existing customers of this company, spelled unlike the file; one of another company.
+    await q(
+      `INSERT INTO "Customer" (id, "organizationId", name) VALUES ($1, $3, 'M/s Kaveri Builders Pvt. Ltd.'), ($2, $3, 'Raj Electrical')`,
+      [`${matchOrg}-kaveri`, `${matchOrg}-raj`, matchOrg]
+    );
+    const db = getTenantClient(matchOrg);
+    const p = await preview("receivables.csv", "CUSTOMER_OUTSTANDING", matchOrg);
+    if (!p.ok) throw new Error(p.error);
+    expect(p.newParties).toBe(5); // no name is joined on a guess
+
+    const names = await namesToCheck(db, p.batchId);
+    const byName = Object.fromEntries(names.map((n) => [n.name, n]));
+    expect(byName["Kaveri Builders"].suggestions).toMatchObject([{ id: `${matchOrg}-kaveri`, sameName: true, score: 1 }]);
+    expect(byName["Kaveri Builders"].bills).toBe(2);
+    expect(byName["Kaveri Builders"].total).toBe("₹3,70,000.00");
+    expect(byName["Raj Electricals"].suggestions[0]).toMatchObject({ id: `${matchOrg}-raj`, sameName: false });
+    expect(byName["Gupta Hardware"].suggestions).toEqual([]);
+    expect(names.slice(0, 2).map((n) => n.name).sort()).toEqual(["Kaveri Builders", "Raj Electricals"]);
+    // Another company's customer is never offered.
+    expect(names.flatMap((n) => n.suggestions).some((s) => s.id.startsWith(otherOrg))).toBe(false);
+
+    vi.mocked(getServerSession).mockResolvedValue({
+      user: { id: me, role: "OWNER", organizationId: matchOrg },
+    } as unknown as Session);
+    const match = (partyKey: string, partyId: string) => {
+      const f = new FormData();
+      f.set("batchId", p.batchId);
+      f.set("partyKey", partyKey);
+      f.set("partyId", partyId);
+      return matchPartyAction({}, f);
+    };
+    expect(await match("kaveri builders", `${matchOrg}-kaveri`)).toEqual({
+      success: true,
+      message: "Saved: these bills will go to M/s Kaveri Builders Pvt. Ltd.",
+    });
+    expect((await match("kaveri builders", `${otherOrg}-mehta`)).error).toMatch(/not found/);
+    expect((await match("nobody", `${matchOrg}-kaveri`)).error).toMatch(/No bills/);
+    // Choose, then change your mind: back to a new party.
+    expect((await match("raj electricals", `${matchOrg}-raj`)).success).toBe(true);
+    expect(await match("raj electricals", "")).toEqual({ success: true, message: "Saved: a new party will be created." });
+    const rows = (await getBatch(db, p.batchId, "READY"))!.rows;
+    expect(rows.filter((r) => r.party === "Kaveri Builders").map((r) => r.message)).toEqual([
+      "same as M/s Kaveri Builders Pvt. Ltd. (your choice)",
+      "same as M/s Kaveri Builders Pvt. Ltd. (your choice)",
+    ]);
+    expect(rows.find((r) => r.party === "Raj Electricals")!.message).toBe("new party");
+
+    const c = await commitImport(matchOrg, me, p.batchId);
+    expect(c).toMatchObject({ ok: true, created: 9, newParties: 4 });
+    const kaveri = await q(`SELECT count(*)::int AS n FROM "Invoice" WHERE "customerId" = $1`, [`${matchOrg}-kaveri`]);
+    expect(kaveri[0].n).toBe(2);
+    const customers = await q(`SELECT name FROM "Customer" WHERE "organizationId" = $1`, [matchOrg]);
+    expect(customers.map((r) => r.name).sort()).toEqual([
+      "Gupta Hardware",
+      "M/s Kaveri Builders Pvt. Ltd.",
+      "Mehta Steel Works",
+      "Om Sai Enterprises",
+      "Raj Electrical",
+      "Raj Electricals",
+    ]);
+    const [audit] = await q(
+      `SELECT after FROM "AuditLog" WHERE "organizationId" = $1 AND "entityId" = $2`,
+      [matchOrg, p.batchId]
+    );
+    expect(audit.after.matchedParties).toEqual([{ fileName: "Kaveri Builders", id: `${matchOrg}-kaveri` }]);
+    // Once committed, nothing is left to check and choices can't change.
+    expect(await namesToCheck(db, p.batchId)).toEqual([]);
+    expect((await match("kaveri builders", "")).error).toMatch(/already committed/);
+
+    // Undo keeps the matched existing customer and removes only what the import created.
+    expect(await rollbackImport(matchOrg, me, p.batchId)).toMatchObject({ ok: true, deletedBills: 9, deletedParties: 4 });
+    const left = await q(`SELECT id FROM "Customer" WHERE "organizationId" = $1 ORDER BY id`, [matchOrg]);
+    expect(left.map((r) => r.id)).toEqual([`${matchOrg}-kaveri`, `${matchOrg}-raj`]);
+  });
+
+  it("a matched customer deleted before commit stops the commit; nothing is written", async () => {
+    await q(`INSERT INTO "Customer" (id, "organizationId", name) VALUES ($1, $2, 'Om Sai Enterprise')`, [
+      `${matchOrg}-om`,
+      matchOrg,
+    ]);
+    const p = await preview("receivables.csv", "CUSTOMER_OUTSTANDING", matchOrg);
+    if (!p.ok) throw new Error(p.error);
+    expect(await matchParty(matchOrg, p.batchId, "om sai enterprises", `${matchOrg}-om`)).toMatchObject({ ok: true });
+    await q(`DELETE FROM "Customer" WHERE id = $1`, [`${matchOrg}-om`]);
+    expect(await commitImport(matchOrg, me, p.batchId)).toEqual({ ok: false, error: "PARTY_GONE" });
+    expect((await getBatch(getTenantClient(matchOrg), p.batchId))!.batch.status).toBe("PREVIEWED");
+    const bills = await q(`SELECT count(*)::int AS n FROM "Invoice" WHERE "organizationId" = $1`, [matchOrg]);
+    expect(bills[0].n).toBe(0);
   });
 });

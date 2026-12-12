@@ -57,6 +57,29 @@ Header aliases and their priority order are listed in `bills.ts` (`ALIASES`). Th
 - Uploading the same file again: 9 DUPLICATE, nothing to import.
 - Rollback: 9 bills and 4 customers deleted. The existing Gupta Hardware stays.
 
+## Party matching (P3-T3)
+A name in the file joins an existing customer/vendor **automatically only when its partyKey is equal** (case, spaces, trailing dots). Anything looser is a suggestion the person confirms on the preview page (**Check these names**). We never join on a guess: joining two different firms puts one firm's bills on the other's account.
+
+Rules (`lib/domain/imports/matching.ts`):
+- **Match name:** partyKey, then drop a leading "M/s", "&" → "and", punctuation → space, shree/shri/sri/sree → shri, expand engg/mfg/intl/bros, drop legal words at the end (pvt, private, ltd, limited, llp, co, company).
+- **Core:** the match name without generic trade words (traders, trading, enterprises, industries, agency/agencies, works, sons, brothers, corporation, stores, distributors, suppliers, udyog, india…); the whole name if nothing is left.
+- **Score:** 1 if the match names are equal ("same name apart from M/s, Pvt Ltd, spelling"); otherwise 0.7 × Dice(core) + 0.3 × Dice(match name), where Dice compares pairs of letters (0–1).
+- **Suggested** when score ≥ 0.75; best 3, best first. Computed when the page is shown, against the company's parties at that moment (never another company's).
+
+| File name | Existing party | Score | Suggested? |
+|---|---|---|---|
+| M/s Mehta Steels Pvt. Ltd. | Mehta Steels | 1.00 (same name) | yes |
+| Gupta Hardwares | Gupta Hardware | 0.96 | yes |
+| Om Traders | Om Trading | 0.90 | yes |
+| Gupta Electricals | Gupta Hardware | 0.34 | no |
+| Sai Enterprises | Shiv Enterprises | 0.23 | no |
+
+**Choosing:** the choice is stored on the staged rows of that name (`matchedPartyId`, `matchedPartyName` in `ImportRow.data`; no migration) and their note changes to "same as X (your choice)". It can be changed back to "new" until the import is committed. Saving a choice locks the batch row, so it can't interleave with a commit.
+
+**Commit:** matched names use the chosen party and create none. If a chosen party was deleted meanwhile, the commit stops with nothing written ("PARTY_GONE"). The audit row lists `matchedParties: [{ fileName, id }]`. **Undo** removes the bills but never the matched party (it wasn't created by the import).
+
+Worked example (test `party matching`): the company already has "M/s Kaveri Builders Pvt. Ltd." and "Raj Electrical". The pilot file previews 5 new names; Kaveri Builders (2 bills, ₹3,70,000.00) is suggested as the same name, Raj Electricals as close. The owner chooses Kaveri and leaves Raj as new: commit creates 9 bills and 4 new customers, and Kaveri's 2 bills go to the existing customer.
+
 ## Limits
 5 MB and 5,000 rows per file. Only the first worksheet of an .xlsx is read. .xls is not supported (save it as .xlsx).
 
@@ -64,6 +87,5 @@ Header aliases and their priority order are listed in `bills.ts` (`ALIASES`). Th
 - UI (P3-T4).
 - Remembered column mappings (P3-T1b).
 - Party master and bank balance kinds.
-- Fuzzy party matching (P3-T3).
 - Importing advances as money on account.
 - Updating amounts from a newer weekly file.
