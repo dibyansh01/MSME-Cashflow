@@ -53,6 +53,7 @@ function cellValue(v: ExcelJS.CellValue): Cell {
   if (typeof v === "number" || typeof v === "boolean") return String(v);
   if (typeof v === "string") return v;
   if (typeof v === "object") {
+    if ("error" in v) return null; // #N/A, #REF! …: no value
     if ("result" in v) return cellValue(v.result as ExcelJS.CellValue); // formula
     if ("richText" in v) return v.richText.map((t) => t.text).join("");
     if ("text" in v) return String(v.text); // hyperlink
@@ -63,11 +64,19 @@ function cellValue(v: ExcelJS.CellValue): Cell {
 /** Rows of the first sheet of an .xlsx, or of a .csv, from its bytes. `name` decides the type. */
 export async function rowsFromFile(name: string, bytes: Uint8Array): Promise<Cell[][]> {
   if (/\.csv$/i.test(name)) {
-    return parseCsv(new TextDecoder("utf-8").decode(bytes));
+    // Excel on Windows often saves CSV as Windows-1252, not UTF-8: fall back rather than
+    // turn "₹" or accented names into replacement characters.
+    let text: string;
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      text = new TextDecoder("windows-1252").decode(bytes);
+    }
+    return parseCsv(text);
   }
   if (/\.xlsx$/i.test(name)) {
     const wb = new ExcelJS.Workbook();
-    // reason: ExcelJS's load() type wants a Node Buffer; Buffer.from shares the bytes
+    // reason: ExcelJS's load() type wants a Node Buffer (Buffer.from copies the bytes)
     await wb.xlsx.load(Buffer.from(bytes) as unknown as ArrayBuffer);
     const ws = wb.worksheets[0];
     if (!ws) return [];

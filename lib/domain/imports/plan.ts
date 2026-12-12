@@ -4,8 +4,12 @@
  *
  *   partyKey(name) = lower case, spaces collapsed, trailing dots dropped ("Gupta  Hardware." →
  *                    "gupta hardware"). Fuzzy matching is P3-T3; this only joins exact names.
- *   billKey        = partyKey + "|" + reference (lower case), or, with no reference,
- *                    partyKey + "|" + bill date + "|" + amount. Stored as Invoice.externalRef.
+ *   billKey        = partyKey + "|" + reference (lower case). With no reference:
+ *                    partyKey + "|" + bill date (or "due " + due date) + "|" + amount, and
+ *                    "#2", "#3"… for further identical bills in the same file. Stored as
+ *                    Invoice.externalRef. Bills without a reference are matched less reliably
+ *                    across files (a paid bill and a new one of the same amount and date look
+ *                    alike), so their rows say so.
  *
  *   READY     → will be created (and its party, if new)
  *   DUPLICATE → this bill was already imported (same billKey): skipped, so re-uploading is safe
@@ -55,12 +59,14 @@ export function billKey(bill: {
   party: string;
   ref: string;
   billDate: Date | null;
+  dueDate: Date;
   amount: Decimal;
 }): string {
   const p = partyKey(bill.party);
   const ref = bill.ref.trim().toLowerCase().replace(/\s+/g, " ");
   if (ref) return `${p}|${ref}`;
-  return `${p}|${bill.billDate ? iso(bill.billDate) : ""}|${bill.amount.toFixed(2)}`;
+  const when = bill.billDate ? iso(bill.billDate) : `due ${iso(bill.dueDate)}`;
+  return `${p}|${when}|${bill.amount.toFixed(2)}`;
 }
 
 /** Parser skips that are not mistakes: nothing to import on these rows. */
@@ -76,6 +82,7 @@ export function planBillImport(input: {
 }): ImportPlan {
   const rows: PlannedRow[] = [];
   const seen = new Map<string, number>();
+  const occurrences = new Map<string, number>();
   const newParties = new Set<string>();
   let readyCount = 0;
   let readyTotal = zero();
@@ -91,7 +98,14 @@ export function planBillImport(input: {
   }
 
   for (const b of input.bills) {
-    const key = billKey(b);
+    let key = billKey(b);
+    const noRef = !b.ref.trim();
+    if (noRef) {
+      // Identical bills without a reference are separate bills: number them within the file.
+      const n = (occurrences.get(key) ?? 0) + 1;
+      occurrences.set(key, n);
+      if (n > 1) key = `${key}#${n}`;
+    }
     const pk = partyKey(b.party);
     const partyId = input.existingParties.get(pk) ?? null;
     const data: StagedBill = {
@@ -111,7 +125,7 @@ export function planBillImport(input: {
         rowNumber: b.row,
         status: "ERROR",
         data,
-        message: `same bill as row ${firstRow} (same party and reference); only one can be imported, fix the file`,
+        message: `same bill number as row ${firstRow} for the same party; only one can be imported, fix the file`,
       });
       continue;
     }
@@ -128,11 +142,18 @@ export function planBillImport(input: {
     if (!partyId) newParties.add(pk);
     readyCount++;
     readyTotal = add(readyTotal, b.amount);
-    rows.push({ rowNumber: b.row, status: "READY", data, message: partyId ? null : "new party" });
+    const notes = [
+      partyId ? null : "new party",
+      noRef ? "no bill number: matched by party, date and amount" : null,
+    ].filter(Boolean);
+    rows.push({
+      rowNumber: b.row,
+      status: "READY",
+      data,
+      message: notes.length ? notes.join("; ") : null,
+    });
   }
 
-  // A bill whose duplicate later turns out to be the error keeps its READY status: the first
-  // occurrence is fine on its own, the user fixes the second.
   rows.sort((a, b) => a.rowNumber - b.rowNumber);
   return { rows, readyCount, readyTotal, newParties: newParties.size };
 }

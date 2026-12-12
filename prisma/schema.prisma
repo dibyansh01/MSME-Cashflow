@@ -122,6 +122,7 @@ model Customer {
   importBatch   ImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
 
   @@index([organizationId])
+  @@index([importBatchId])
   @@index([organizationId, name])
 }
 
@@ -167,6 +168,7 @@ model Invoice {
 
   @@unique([organizationId, externalRef])
   @@index([organizationId])
+  @@index([importBatchId])
   @@index([organizationId, customerId])
   @@index([organizationId, dueDate])
   @@index([organizationId, status])
@@ -255,6 +257,7 @@ model Vendor {
   importBatch   ImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
 
   @@index([organizationId])
+  @@index([importBatchId])
   @@index([organizationId, name])
 }
 
@@ -338,6 +341,7 @@ model VendorInvoice {
 
   @@unique([organizationId, externalRef])
   @@index([organizationId])
+  @@index([importBatchId])
   @@index([organizationId, vendorId])
   @@index([organizationId, dueDate])
   @@index([vendorId])

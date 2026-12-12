@@ -98,7 +98,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - Worked example (the sample file): 9 bills worth ₹12,61,550.50 are ready and 1 advance of ₹25,000 is skipped. The file's Grand Total of ₹12,36,550.50 is the difference.
 - **Database:** new migration `import_framework`. It is additive, with rollback tested.
 - **Production upgrade rehearsed:** all 10 pending migrations were run on a copy shaped like your Supabase database. Data was unchanged to the paisa, all 139 database tests passed, and both companies' screens loaded correctly. The procedure is in `docs/runbooks/migrations.md` → "Production upgrade". The real run on Supabase is waiting for your permission.
-- **Tests:** 7 unit tests and 8 against a real database.
+- **Tests:** 9 unit tests and 9 against a real database, covering bills without numbers and Windows-encoded CSVs.
 - **Next:** the upload screen (P3-T4), so owners can use this.
 
 ### 2026-12-11: P2-T7a Customer page

@@ -40,4 +40,4 @@
 - [medium] Imports: advances (Cr lines on receivables) are skipped. Import them as money on account (opening receipts without an invoice), so the import matches the file's grand total. Found in P3-T1a.
 - [medium] Imports: a newer weekly file can't update bills already imported (paid or partly paid since). This needs reconciliation with receipts recorded in the app. Design it once real files show the weekly workflow. Found in P3-T1a.
 - [low] GST figures include imported bills only through their (empty) GST, so they add nothing. Make reports say "excludes imported bills" when that matters. Found in P3-T1a.
-
+- [low] Imports: the 5,000-row limit is checked after an .xlsx is unpacked, so a small, highly compressed file could still use a lot of memory. Only signed-in Owner/Accounts users can upload. Add a streaming row count if uploads are ever opened wider. Found in P3-T1a review.

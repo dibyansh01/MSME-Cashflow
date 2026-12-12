@@ -17,7 +17,7 @@ There are no real customer files yet. The plan asks for 5. The pilot's parser (P
 2. **Staging table `ImportRow`**: one row per file line. It holds a status (READY / DUPLICATE / SKIPPED / ERROR), the normalised values as JSON, and a message.
    - Errors live on the staged row rather than in a separate `ImportRowError` table, which is the plan's name for it. Each line has one outcome, so one table answers both "what will be imported" and "what went wrong".
 3. **Planning is pure** (`lib/domain/imports/plan.ts`):
-   - Each bill gets an identity, `billKey` = normalised party + reference (or party + bill date + amount when there's no reference).
+   - Each bill gets an identity, `billKey` = normalised party + reference. With no reference, it is party + bill date (or due date) + amount, numbered `#2`, `#3`… for identical bills in the same file.
    - The key is stored as `Invoice.externalRef` / `VendorInvoice.externalRef`, with a unique index on `(organizationId, externalRef)`. The plan's `(organizationId, kind, externalRef)` reduces to this, because each kind writes its own table.
 4. **Commit runs in one transaction**:
    - It claims the batch with `UPDATE … WHERE status = 'PREVIEWED'`, so concurrent commits can't both run.

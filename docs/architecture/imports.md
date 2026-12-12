@@ -28,9 +28,12 @@ Header aliases and their priority order are listed in `bills.ts` (`ALIASES`). Th
 - **Due date:** taken from the due column. Failing that, it is the as-on date minus the overdue days. Failing that, it is the bill date plus the default credit days.
 - **Summary lines** (Grand Total, Opening/Closing Balance, c/f, b/f) are ignored.
 - **Party:** matched to an existing party by normalised name (case, spaces and trailing dots ignored). If there's no match, a new party is created.
-- **Identity:** `billKey` = party + reference. With no reference, it is party + bill date + amount.
+- **Identity:** `billKey` = party + reference.
+  - With no reference, it is party + bill date (or due date) + amount. Identical bills in one file become `#2`, `#3`…, so two genuine ₹10,000 bills are both imported.
+  - Bills without a number are flagged "no bill number". Across files they're matched less reliably: a paid bill and a new one with the same date and amount look alike.
   - The same key already imported gives **DUPLICATE** (skipped).
-  - The same key twice in one file gives **ERROR** on the second line.
+  - The same bill number twice for one party in a file gives **ERROR** on the second line.
+- **Encoding:** CSV is read as UTF-8, falling back to Windows-1252 (what Excel on Windows often saves). Excel error cells (#N/A) count as empty.
 - **Created bill:**
   - `invoiceNo` is the reference, or "Imported row N" when there is none.
   - The invoice date is the bill date. Without one, it is the due date or the as-on date, whichever is earlier.
@@ -38,9 +41,12 @@ Header aliases and their priority order are listed in `bills.ts` (`ALIASES`). Th
   - Vendor bills are imported with "GST eligible" off.
 
 ## Commit and rollback
-- **Commit:** claims the batch (PREVIEWED → COMMITTED), re-checks duplicates, creates new parties and the bills, and writes one audit entry. A second commit gets `NOT_PREVIEWED`. If no rows are left to create, it returns `NOTHING_TO_IMPORT` and the batch stays a preview.
+- **Commit:** claims the batch (PREVIEWED → COMMITTED), re-checks duplicates, creates new parties and the bills, and writes one audit entry listing the bill ids and the new parties (ids and names).
+  - A second commit gets `NOT_PREVIEWED`.
+  - If no rows are left to create, it returns `NOTHING_TO_IMPORT` and the batch stays a preview.
+  - If another batch inserts one of the same bills at the same moment, the unique index refuses it, nothing is written, and the result is `CONFLICT`. Preview again.
 - **Rollback:** claims the batch (COMMITTED → ROLLED_BACK).
-  - It refuses with `IN_USE` ("1 follow-up", "2 receipts", …) if anything was recorded against the bills.
+  - It refuses with `IN_USE` ("1 follow-up", "2 receipts", …) if anything was recorded against the bills: receipts, old payments, adjustments, credit notes, follow-ups, promises, or vendor payments.
   - Otherwise it deletes the bills, plus the parties the batch created that nothing else uses, and writes one audit entry with the deleted rows.
   - After a rollback the same file imports again as new, so no residue is left.
 

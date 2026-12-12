@@ -27,9 +27,9 @@ describe("partyKey / billKey", () => {
     expect(partyKey("  Gupta   Hardware. ")).toBe("gupta hardware");
     expect(billKey(bill(1, "Gupta Hardware", " INV/0412 ", "1"))).toBe("gupta hardware|inv/0412");
   });
-  it("without a reference: party + bill date + amount", () => {
+  it("without a reference: party + bill date (or due date) + amount", () => {
     expect(billKey(bill(1, "Gupta", "", "1500"))).toBe("gupta|2026-11-01|1500.00");
-    expect(billKey(bill(1, "Gupta", "", "1500", null))).toBe("gupta||1500.00");
+    expect(billKey(bill(1, "Gupta", "", "1500", null))).toBe("gupta|due 2026-12-01|1500.00");
   });
 });
 
@@ -74,7 +74,7 @@ describe("planBillImport", () => {
       skipped: [],
     });
     expect(p.rows.map((r) => r.status)).toEqual(["READY", "ERROR"]);
-    expect(p.rows[1].message).toMatch(/same bill as row 2/);
+    expect(p.rows[1].message).toMatch(/same bill number as row 2/);
     expect(p.readyTotal.toFixed(2)).toBe("100.00");
   });
 
@@ -92,6 +92,41 @@ describe("planBillImport", () => {
       [8, "SKIPPED"],
       [9, "READY"],
     ]);
+  });
+
+  it("identical bills without a reference are separate bills (#2), not errors; flagged", () => {
+    const p = planBillImport({
+      ...none,
+      bills: [bill(2, "Gupta", "", "10000"), bill(3, "Gupta", "", "10000")],
+      skipped: [],
+    });
+    expect(p.rows.map((r) => [r.status, r.data?.billKey])).toEqual([
+      ["READY", "gupta|2026-11-01|10000.00"],
+      ["READY", "gupta|2026-11-01|10000.00#2"],
+    ]);
+    expect(p.rows[0].message).toMatch(/no bill number/);
+    expect(p.readyTotal.toFixed(2)).toBe("20000.00");
+    // Next week: the same two bills are duplicates, a third identical one is new.
+    const next = planBillImport({
+      ...none,
+      bills: [
+        bill(2, "Gupta", "", "10000"),
+        bill(3, "Gupta", "", "10000"),
+        bill(4, "Gupta", "", "10000"),
+      ],
+      skipped: [],
+      existingBillKeys: new Set(["gupta|2026-11-01|10000.00", "gupta|2026-11-01|10000.00#2"]),
+    });
+    expect(next.rows.map((r) => r.status)).toEqual(["DUPLICATE", "DUPLICATE", "READY"]);
+  });
+
+  it("two spellings of one new party count as one new party", () => {
+    const p = planBillImport({
+      ...none,
+      bills: [bill(2, "Om Sai Ent.", "A", "1"), bill(3, "om  sai ent", "B", "1")],
+      skipped: [],
+    });
+    expect(p.newParties).toBe(1);
   });
 
   it("empty file → nothing ready", () => {

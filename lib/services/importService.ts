@@ -16,7 +16,7 @@ import { createHash } from "node:crypto";
 import { parseBills } from "@/lib/domain/imports/bills";
 import { partyKey, planBillImport, type StagedBill } from "@/lib/domain/imports/plan";
 import { rowsFromFile, UnsupportedFileError } from "@/lib/imports/readRows";
-import { d, zero, type Decimal } from "@/lib/money";
+import { add, d, zero, type Decimal } from "@/lib/money";
 import { parseDateOnly } from "@/lib/utils/date";
 import { writeAudit } from "@/lib/audit";
 import { withTenantTransaction, type getTenantClient } from "@/lib/db/tenant";
@@ -39,7 +39,7 @@ export type PreviewResult =
 
 export type CommitResult =
   | { ok: true; created: number; newParties: number; total: Decimal }
-  | { ok: false; error: "NOT_FOUND" | "NOT_PREVIEWED" | "NOTHING_TO_IMPORT" };
+  | { ok: false; error: "NOT_FOUND" | "NOT_PREVIEWED" | "NOTHING_TO_IMPORT" | "CONFLICT" };
 
 export type RollbackResult =
   | { ok: true; deletedBills: number; deletedParties: number }
@@ -166,6 +166,7 @@ export async function commitImport(orgId: string, actorId: string, batchId: stri
       // New parties, named as in the file (first spelling seen).
       const partyIds = new Map(now.existingParties);
       const newNames = new Map<string, string>();
+      const createdParties: { id: string; name: string }[] = [];
       for (const r of toCreate) if (!partyIds.has(r.data.partyKey) && !newNames.has(r.data.partyKey)) newNames.set(r.data.partyKey, r.data.party);
       if (newNames.size) {
         const data = [...newNames.values()].map((name) => ({ name, importBatchId: batchId }));
@@ -173,13 +174,14 @@ export async function commitImport(orgId: string, actorId: string, batchId: stri
           ? await tx.vendor.createManyAndReturn({ data, select: { id: true, name: true } })
           : await tx.customer.createManyAndReturn({ data, select: { id: true, name: true } });
         for (const p of created) partyIds.set(partyKey(p.name), p.id);
+        createdParties.push(...created);
       }
 
       const asOf = batch.asOf as Date;
       let total = zero();
       const bills = toCreate.map((r) => {
         const amount = d(r.data.amount);
-        total = total.add(amount);
+        total = add(total, amount);
         const dueDate = parseDateOnly(r.data.dueDate)!;
         const billDate = r.data.billDate ? parseDateOnly(r.data.billDate)! : dueDate < asOf ? dueDate : asOf;
         const common = {
@@ -211,7 +213,7 @@ export async function commitImport(orgId: string, actorId: string, batchId: stri
           fileName: batch.fileName,
           bills: ids.length,
           total,
-          newParties: newNames.size,
+          newParties: createdParties,
           billIds: ids.map((b) => b.id),
         },
       });
@@ -227,6 +229,9 @@ export async function commitImport(orgId: string, actorId: string, batchId: stri
     });
   } catch (e) {
     if (e instanceof Refused) return e.result as CommitResult;
+    // Another batch committed one of these bills between our re-check and our insert: the
+    // unique (organizationId, externalRef) index refused it and nothing was written.
+    if ((e as { code?: string })?.code === "P2002") return { ok: false, error: "CONFLICT" };
     throw e;
   }
 }
@@ -249,6 +254,7 @@ export async function rollbackImport(orgId: string, actorId: string, batchId: st
         ? [["vendor payment", await tx.vendorPayment.count({ where: { vendorInvoice: ofBatch } })]]
         : [
             ["receipt", await tx.receiptAllocation.count({ where: { invoice: ofBatch } })],
+            ["old payment", await tx.paymentEntry.count({ where: { invoice: ofBatch } })],
             ["adjustment", await tx.adjustment.count({ where: { invoice: ofBatch } })],
             ["credit note", await tx.creditNote.count({ where: { invoice: ofBatch } })],
             ["follow-up", await tx.followUp.count({ where: { invoice: ofBatch } })],
@@ -263,7 +269,7 @@ export async function rollbackImport(orgId: string, actorId: string, batchId: st
         });
       }
 
-      const audit = (bills: unknown[], deletedParties: number) => ({
+      const audit = (bills: unknown[], deletedParties: { id: string; name: string }[]) => ({
         actorId,
         entity: "ImportBatch" as const,
         entityId: batchId,
@@ -273,21 +279,25 @@ export async function rollbackImport(orgId: string, actorId: string, batchId: st
       });
       // Parties the batch created are deleted too, unless something else now refers to them.
       let deleted: { count: number };
-      let parties: { count: number };
+      let parties: { id: string; name: string }[];
+      const pick = { select: { id: true, name: true } };
       if (vendor) {
         const before = await tx.vendorInvoice.findMany({ where: ofBatch });
         deleted = await tx.vendorInvoice.deleteMany({ where: ofBatch });
-        parties = await tx.vendor.deleteMany({ where: { ...ofBatch, invoices: { none: {} }, expenses: { none: {} } } });
-        await writeAudit(tx, audit(before, parties.count));
+        parties = await tx.vendor.findMany({ where: { ...ofBatch, invoices: { none: {} }, expenses: { none: {} } }, ...pick });
+        await tx.vendor.deleteMany({ where: { id: { in: parties.map((x) => x.id) } } });
+        await writeAudit(tx, audit(before, parties));
       } else {
         const before = await tx.invoice.findMany({ where: ofBatch });
         deleted = await tx.invoice.deleteMany({ where: ofBatch });
-        parties = await tx.customer.deleteMany({
+        parties = await tx.customer.findMany({
           where: { ...ofBatch, invoices: { none: {} }, receipts: { none: {} }, creditNotes: { none: {} }, promises: { none: {} } },
+          ...pick,
         });
-        await writeAudit(tx, audit(before, parties.count));
+        await tx.customer.deleteMany({ where: { id: { in: parties.map((x) => x.id) } } });
+        await writeAudit(tx, audit(before, parties));
       }
-      return { ok: true as const, deletedBills: deleted.count, deletedParties: parties.count };
+      return { ok: true as const, deletedBills: deleted.count, deletedParties: parties.length };
     });
   } catch (e) {
     if (e instanceof Refused) return e.result as RollbackResult;

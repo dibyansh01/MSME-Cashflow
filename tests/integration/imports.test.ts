@@ -224,6 +224,36 @@ describe("vendor outstanding import", () => {
   });
 });
 
+describe("files without bill numbers, other encodings", () => {
+  it("identical bills without a number are both imported; re-upload adds nothing; Windows-1252 names read", async () => {
+    // "Café Traders" saved by Excel as Windows-1252 (é = 0xE9), two identical ₹10,000 bills, no numbers.
+    const csv =
+      'Date,Party\'s Name,Pending Amount,Due on\n01-11-2026,Caf\u00e9 Traders,"10,000.00 Dr",01-12-2026\n01-11-2026,Caf\u00e9 Traders,"10,000.00 Dr",01-12-2026\n';
+    const bytes = Uint8Array.from([...csv].map((c) => c.charCodeAt(0)));
+    const r = await preview("nonumbers.csv", "CUSTOMER_OUTSTANDING", org, bytes);
+    expect(r).toMatchObject({ ok: true, readyCount: 2 });
+    if (!r.ok) return;
+    const c = await commitImport(org, me, r.batchId);
+    expect(c).toMatchObject({ ok: true, created: 2, newParties: 1 });
+    expect(
+      (await q(`SELECT name FROM "Customer" WHERE "importBatchId" = $1`, [r.batchId]))[0].name
+    ).toBe("Café Traders");
+    const [audit] = await q(
+      `SELECT after->'newParties'->0->>'name' n FROM "AuditLog" WHERE "entityId" = $1`,
+      [r.batchId]
+    );
+    expect(audit.n).toBe("Café Traders");
+    const again = await preview("nonumbers.csv", "CUSTOMER_OUTSTANDING", org, bytes);
+    expect(again).toMatchObject({ ok: true, readyCount: 0 });
+    if (again.ok) await discardImport(org, again.batchId);
+    expect(await rollbackImport(org, me, r.batchId)).toEqual({
+      ok: true,
+      deletedBills: 2,
+      deletedParties: 1,
+    });
+  });
+});
+
 describe("bad files", () => {
   it("empty, unsupported type, no header row", async () => {
     expect(await preview("x.csv", "CUSTOMER_OUTSTANDING", org, new Uint8Array())).toEqual({

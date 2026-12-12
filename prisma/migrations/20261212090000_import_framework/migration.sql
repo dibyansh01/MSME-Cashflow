@@ -67,6 +67,12 @@ CREATE INDEX "ImportRow_organizationId_idx" ON "ImportRow"("organizationId");
 -- CreateIndex
 CREATE INDEX "ImportRow_batchId_rowNumber_idx" ON "ImportRow"("batchId", "rowNumber");
 
+-- CreateIndex (rollback and the SET NULL foreign keys look bills and parties up by batch)
+CREATE INDEX "Customer_importBatchId_idx" ON "Customer"("importBatchId");
+CREATE INDEX "Vendor_importBatchId_idx" ON "Vendor"("importBatchId");
+CREATE INDEX "Invoice_importBatchId_idx" ON "Invoice"("importBatchId");
+CREATE INDEX "VendorInvoice_importBatchId_idx" ON "VendorInvoice"("importBatchId");
+
 -- CreateIndex
 CREATE UNIQUE INDEX "Invoice_organizationId_externalRef_key" ON "Invoice"("organizationId", "externalRef");
 
