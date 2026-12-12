@@ -22,6 +22,7 @@ import { z } from "zod";
 import {
   checkColumns,
   findHeader,
+  looksLikeHeadings,
   headerSignature,
   HEADER_SEARCH_ROWS,
   parseBills,
@@ -70,6 +71,16 @@ const SavedColumns = z.object({
   dueDate: z.number().int().min(0).optional(),
   overdue: z.number().int().min(0).optional(),
 });
+
+/** Columns the picker can show (the file's first 30). */
+const PICKER_COLUMNS = 30;
+
+/** Drops guessed columns the picker can't show, so they aren't silently sent back empty. */
+function pickerGuess(g: Columns | null): Columns | null {
+  if (!g) return null;
+  const cols = Object.fromEntries(Object.entries(g.cols).filter(([, v]) => v !== undefined && v < PICKER_COLUMNS));
+  return { headerRow: g.headerRow, cols };
+}
 
 /** A layout this company mapped before whose header row appears in this file, if any. */
 async function savedColumns(db: Db | Tx, kind: BillImportKind, cells: Cell[][]): Promise<Columns | null> {
@@ -162,8 +173,8 @@ export async function previewImport(
       ok: false,
       error,
       chooseColumns: {
-        rows: sampleRows(cells),
-        guess: input.columns ?? saved ?? (found ? { headerRow: found.row, cols: found.cols } : null),
+        rows: sampleRows(cells, HEADER_SEARCH_ROWS, PICKER_COLUMNS),
+        guess: pickerGuess(input.columns ?? saved ?? (found ? { headerRow: found.row, cols: found.cols } : null)),
       },
     };
   };
@@ -177,7 +188,8 @@ export async function previewImport(
     defaultCreditDays: input.defaultCreditDays,
     columns,
   });
-  if (!parsed.ok) return input.columns ? prompt(parsed.error) : { ok: false, error: parsed.error };
+  // A chosen or remembered layout that doesn't read: show the picker again, starting from it.
+  if (!parsed.ok) return input.columns || saved ? prompt(parsed.error) : { ok: false, error: parsed.error };
 
   const plan = planBillImport({ bills: parsed.bills, skipped: parsed.skipped, ...(await existingFor(db, input.kind)) });
   const fileSha256 = createHash("sha256").update(input.bytes).digest("hex");
@@ -195,12 +207,15 @@ export async function previewImport(
         createdById: input.actorId,
       },
     });
-    const signature = input.columns && input.rememberColumns ? headerSignature(cells[input.columns.headerRow]) : "";
+    const headerRow = input.columns ? cells[input.columns.headerRow] : null;
+    const signature = headerRow && input.rememberColumns && looksLikeHeadings(headerRow) ? headerSignature(headerRow) : "";
     if (input.columns && signature) {
-      const mapping = { kind: input.kind, signature };
-      const existing = await tx.importMapping.findFirst({ where: mapping, select: { id: true } });
-      if (existing) await tx.importMapping.update({ where: { id: existing.id }, data: { columns: input.columns.cols } });
-      else await tx.importMapping.create({ data: { ...mapping, columns: input.columns.cols, createdById: input.actorId } });
+      // upsert: two submits at once (double click, two tabs) can't both create it.
+      await tx.importMapping.upsert({
+        where: { organizationId_kind_signature: { organizationId: input.orgId, kind: input.kind, signature } },
+        update: { columns: input.columns.cols },
+        create: { kind: input.kind, signature, columns: input.columns.cols, createdById: input.actorId },
+      });
     }
     if (plan.rows.length) {
       await tx.importRow.createMany({

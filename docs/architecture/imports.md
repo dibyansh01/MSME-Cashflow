@@ -61,7 +61,9 @@ Header aliases and their priority order are listed in `bills.ts` (`ALIASES`). Th
 Order for each upload: **remembered layout** (this company, this file kind, a row in the first 20 whose signature matches) → **automatic header search** (aliases like "Party's Name", "Pending Amount") → **ask**. Asking returns the first 20 rows (as text, at most 30 columns) and a guess; the form shows the column picker and sends the same file again with `col_headerRow`, `col_party`, `col_amount` (required), `col_ref`, `col_billDate`, `col_dueDate`, `col_overdue`, and `rememberColumns`. A bad choice ("Choose the column with the amount.", a column twice, a column outside the file) shows the picker again with the problem.
 
 - **Signature:** header cells normalised (trim, lower case, single spaces), trailing empty cells dropped, joined by "|". Example: `Khata | Bill | Bakaya Rs | Mudat` → `khata|bill|bakaya rs|mudat`.
-- A remembered layout that doesn't fit a file (a column past the file's width) is ignored, and the automatic search runs.
+- Only a row that reads like headings is remembered (text only: no cell that is a date, an amount or starts with a digit), so a layout never holds a line of the file's data. Saving is an upsert, so two submits at once keep one layout.
+- A remembered layout that doesn't fit a file (a column past the file's width) is ignored, and the automatic search runs. The preview then says "Columns: as you chose before…" when a remembered layout was used.
+- The picker shows the first 30 columns; a guess beyond them is left for the person to choose.
 - "Wrong party or amount column?" on a preview opens the upload with the picker (`/imports/new?choose=1`).
 
 Worked example (test `choosing and remembering columns`): a payables file with headings Khata, Bill, Bakaya Rs, Mudat isn't recognised, so the picker is shown. The owner picks A = party, B = bill no., C = amount, D = due date and ticks Remember: 2 bills ready (₹1,85,000.00 and ₹64,500.50). The next upload of the same layout previews straight away ("saved").

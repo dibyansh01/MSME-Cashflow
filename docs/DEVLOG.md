@@ -4,6 +4,7 @@
 ## 2026-12-12 — P3-T1b: column choice and remembered layouts [HUMAN GATE: migration, additive]
 - Kept ADR 0005's "never store the raw file": the column picker is filled from the preview call's response, and the same form (file still selected: submitted with startTransition, not a form action, which would reset it) is sent again with the choice.
 - `ImportMapping` keyed by org + kind + header signature; saved layouts are tried before the alias search; `chooseColumns` forces the picker starting from the saved layout.
+- Cross-review (Sonnet): no blockers. Fixed: remembering is an upsert (double submit no longer fails); only a headings-like row is remembered, signature capped at 500 characters; a remembered layout that reads badly opens the picker; the preview says when a remembered layout was used; whitespace column values are "not chosen"; picker guesses limited to the 30 shown columns. Forget-layout screen → BACKLOG.
 - Migration `20261212150000_import_mappings`: applied to dev/test/rehearsal, rollback tested in a transaction, RLS + grants checked. Production now 11 pending.
 
 ## 2026-12-12 — P3-T3: party matching

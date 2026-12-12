@@ -96,7 +96,8 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - On a preview, **Upload again and choose the columns** lets you fix a wrong guess.
 - Your file is still not stored; only the column choice is.
 - **Database:** new migration `import_mappings` (one new table, additive; rollback tested). **Production now has 11 pending migrations**; the procedure in `docs/runbooks/migrations.md` covers them all.
-- **Checked:** 4 unit tests and 3 database tests (asked when unknown, a bad choice asked again, remembered, reused, updated not duplicated, never shared with another company).
+- The preview tells you when it used columns you chose before.
+- **Checked:** 7 unit tests and 4 database tests (asked when unknown, a bad choice asked again, remembered, reused, updated not duplicated, two saves at once, a data row never remembered, never shared with another company). Cross-reviewed by a second model; its fixes are in.
 
 ### 2026-12-12: P3-T3 Party matching
 **What you get:** fewer duplicate customers when Tally spells a name differently from the app.

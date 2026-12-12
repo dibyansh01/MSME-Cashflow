@@ -75,7 +75,24 @@ const norm = (c: Cell) =>
 export function headerSignature(row: Cell[]): string {
   const cells = row.map(norm);
   while (cells.length && !cells[cells.length - 1]) cells.pop();
-  return cells.join("|").slice(0, 2000);
+  // Cut by characters, not UTF-16 units, so a cut never splits a character.
+  return Array.from(cells.join("|")).slice(0, 500).join("");
+}
+
+/**
+ * True when a row reads like column headings: some text, and no cell that is a date or an
+ * amount. Only such a row is remembered, so a saved layout never holds a line of the file's data.
+ */
+export function looksLikeHeadings(row: Cell[]): boolean {
+  const filled = row.filter((c) => c instanceof Date || (typeof c === "string" && c.trim()));
+  if (!filled.length) return false;
+  return filled.every(
+    (c) =>
+      typeof c === "string" &&
+      !parseDateOnly(c.trim()) &&
+      parseAmount(c, "receivable") === null &&
+      !/^\d/.test(c.trim())
+  );
 }
 
 /** A person's (or a saved) column choice is usable for these rows; returns a plain problem otherwise. */

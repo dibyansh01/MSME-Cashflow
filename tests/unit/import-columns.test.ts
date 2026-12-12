@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkColumns, findHeader, headerSignature, parseBills, sampleRows, type Cell } from "@/lib/domain/imports/bills";
+import { checkColumns, findHeader, headerSignature, looksLikeHeadings, parseBills, sampleRows, type Cell } from "@/lib/domain/imports/bills";
 import { formatINR } from "@/lib/money";
 import { parseDateOnly } from "@/lib/utils/date";
 
@@ -46,5 +46,26 @@ describe("column choice (P3-T1b)", () => {
   it("sample rows for the picker are text, dates readable", () => {
     const s = sampleRows([["Party", new Date(Date.UTC(2026, 9, 12))], [null, "x"]]);
     expect(s).toEqual([["Party", "12 Oct 2026"], ["", "x"]]);
+  });
+});
+
+describe("what may be remembered (review)", () => {
+  it("only a row of headings, never a line of data", () => {
+    expect(looksLikeHeadings(rows[1])).toBe(true);
+    expect(looksLikeHeadings(rows[2])).toBe(false); // has an amount and a date
+    expect(looksLikeHeadings(["Gupta", "2026"])).toBe(false);
+    expect(looksLikeHeadings(["Party", new Date()])).toBe(false);
+    expect(looksLikeHeadings([null, " "])).toBe(false);
+  });
+  it("signature is at most 500 characters and never splits a character", () => {
+    const sig = headerSignature(["🙂".repeat(600)]);
+    expect(Array.from(sig)).toHaveLength(500);
+    expect(sig.endsWith("🙂")).toBe(true);
+  });
+  it("heading row bound: row 20 is past the rows searched", () => {
+    const many: Cell[][] = Array.from({ length: 25 }, () => ["Party", "Amount"]);
+    expect(checkColumns(many, { headerRow: 19, cols: { party: 0, amount: 1 } })).toBeNull();
+    expect(checkColumns(many, { headerRow: 20, cols: { party: 0, amount: 1 } })).toMatch(/heading/);
+    expect(checkColumns(many, { headerRow: 1, cols: { party: 0, amount: 1.5 } })).toMatch(/isn't in the file/);
   });
 });

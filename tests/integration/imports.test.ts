@@ -600,7 +600,34 @@ describe("choosing and remembering columns (P3-T1b)", () => {
     expect(done).toMatch(/^\/imports\//);
     // "Remember" was not ticked: nothing saved for this company.
     expect(await q(`SELECT count(*)::int AS n FROM "ImportMapping" WHERE "organizationId" = $1`, [otherOrg])).toEqual([{ n: 0 }]);
+    // Whitespace is "not chosen", never column 0.
+    f.set("col_amount", "  ");
+    expect((await startImport({}, f)).columns).toBeDefined();
     f.set("col_amount", "abc");
     expect((await startImport({}, f)).error).toBe("Choose the columns again.");
+  });
+
+  it("remembering twice at once saves one layout; a data row picked as headings is not remembered", async () => {
+    const third = `it-imp-third-${randomUUID()}`;
+    await q(`INSERT INTO "Organization" (id, name) VALUES ($1, 'Third')`, [third]);
+    try {
+      const db = getTenantClient(third);
+      const results = await Promise.all([
+        previewImport(db, { ...base(third), columns, rememberColumns: true }),
+        previewImport(db, { ...base(third), columns, rememberColumns: true }),
+      ]);
+      expect(results.every((r) => r.ok)).toBe(true);
+      expect(await q(`SELECT count(*)::int AS n FROM "ImportMapping" WHERE "organizationId" = $1`, [third])).toEqual([{ n: 1 }]);
+
+      // Row 3 (a bill) chosen as the "heading row": the preview works, nothing new is remembered.
+      const dataRow = { headerRow: 2, cols: { party: 0, amount: 2 } };
+      expect(await previewImport(db, { ...base(third), columns: dataRow, rememberColumns: true })).toMatchObject({ ok: true });
+      const saved = await q(`SELECT signature FROM "ImportMapping" WHERE "organizationId" = $1`, [third]);
+      expect(saved).toEqual([{ signature: "khata|bill|bakaya rs|mudat" }]);
+    } finally {
+      for (const t of ["ImportRow", "ImportBatch", "ImportMapping"])
+        await q(`DELETE FROM "${t}" WHERE "organizationId" = $1`, [third]);
+      await q(`DELETE FROM "Organization" WHERE id = $1`, [third]);
+    }
   });
 });

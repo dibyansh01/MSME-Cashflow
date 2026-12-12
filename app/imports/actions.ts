@@ -34,10 +34,11 @@ const StartInput = z.object({
     .max(365, 'Credit days: 0 to 365'),
 })
 const BatchInput = z.object({ batchId: z.string().min(1).max(100) })
-const col = z.preprocess((v) => (v === '' || v == null ? undefined : v), z.coerce.number().int().min(0).max(199).optional())
+const blank = (v: unknown) => v == null || (typeof v === 'string' && !v.trim())
+const col = z.preprocess((v) => (blank(v) ? undefined : v), z.coerce.number().int().min(0).max(199).optional())
 /** The column picker's fields; `headerRow` empty means "not choosing columns". */
 const ColumnsInput = z.object({
-  headerRow: z.preprocess((v) => (v === '' || v == null ? undefined : v), z.coerce.number().int().min(0).max(19).optional()),
+  headerRow: z.preprocess((v) => (blank(v) ? undefined : v), z.coerce.number().int().min(0).max(19).optional()),
   party: col,
   amount: col,
   ref: col,
@@ -89,7 +90,7 @@ export async function startImport(_prev: ImportFormState, formData: FormData): P
   })
   if (!result.ok) return { error: result.error, columns: result.chooseColumns }
   revalidatePath('/imports')
-  redirect(`/imports/${result.batchId}`)
+  redirect(`/imports/${result.batchId}${result.columnsFrom === 'saved' ? '?columns=saved' : ''}`)
 }
 
 export async function commitImportAction(_prev: ImportFormState, formData: FormData): Promise<ImportFormState> {
