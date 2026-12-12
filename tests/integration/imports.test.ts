@@ -8,7 +8,13 @@ import path from "node:path";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getServerSession, type Session } from "next-auth";
-import { commitImportAction, rollbackImportAction, startImport } from "@/app/imports/actions";
+import {
+  commitImportAction,
+  discardImportAction,
+  rollbackImportAction,
+  startImport,
+} from "@/app/imports/actions";
+import { getBatch } from "@/lib/services/importReads";
 import { GET as errorFile } from "@/app/imports/[id]/errors/route";
 import {
   commitImport,
@@ -351,14 +357,57 @@ describe("import screens' actions (P3-T4)", () => {
     expect(csv.split("\r\n").filter(Boolean)).toHaveLength(2); // header + the advance line
     expect(csv).toMatch(/SKIPPED/);
 
+    // Another company can't see this batch or its error file.
+    vi.mocked(getServerSession).mockResolvedValue({
+      user: { id: me, role: "OWNER", organizationId: otherOrg },
+    } as unknown as Session);
+    expect(
+      (await errorFile(new Request("http://x"), { params: Promise.resolve({ id: batchId }) })).status
+    ).toBe(404);
+    expect(await getBatch(getTenantClient(otherOrg), batchId)).toBeNull();
+    expect((await commitImportAction({}, form({ batchId }))).error).toBe("Import not found.");
+    signedInAs("ACCOUNTS");
+
     expect(await commitImportAction({}, form({ batchId }))).toEqual({
       success: true,
       message: "Imported 9 bills (₹12,61,550.50), 4 new parties.",
     });
+    expect((await getBatch(getTenantClient(org), batchId))?.batch.status).toBe("COMMITTED");
+    expect((await commitImportAction({}, form({ batchId }))).error).toBe(
+      "This import was already committed or discarded."
+    );
+    expect((await discardImportAction({}, form({ batchId }))).error).toMatch(/already committed/);
     expect((await rollbackImportAction({}, form({ batchId }))).error).toMatch(/Tick the box/);
     expect(await rollbackImportAction({}, form({ batchId, confirm: "on" }))).toEqual({
       success: true,
       message: "Undone: 9 bills and 4 new parties removed.",
     });
+    expect((await getBatch(getTenantClient(org), batchId))?.batch.status).toBe("ROLLED_BACK");
+  });
+
+  it("wrong file type is refused; a preview can be discarded", async () => {
+    signedInAs("OWNER");
+    const bytes = await file("receivables.csv");
+    const fields = { kind: "CUSTOMER_OUTSTANDING", asOf: "2026-12-07", creditDays: "30" };
+    expect(
+      (await startImport({}, form({ ...fields, file: new Blob([bytes]) }, "receivables.xls"))).error
+    ).toMatch(/\.xlsx or \.csv/);
+    expect(
+      (await startImport({}, form({ ...fields, creditDays: "abc", file: new Blob([bytes]) }, "r.csv")))
+        .error
+    ).toBe("Credit days must be a number");
+    const batchId = String(
+      await startImport({}, form({ ...fields, file: new Blob([bytes]) }, "r.csv")).catch(
+        (e: { url?: string }) => e.url
+      )
+    )
+      .split("/")
+      .pop()!;
+    expect(await discardImportAction({}, form({ batchId }))).toEqual({
+      success: true,
+      message: "Preview discarded. Nothing was imported.",
+    });
+    expect((await getBatch(getTenantClient(org), batchId))?.batch.status).toBe("DISCARDED");
+    expect((await commitImportAction({}, form({ batchId }))).error).toMatch(/already committed or discarded/);
   });
 });

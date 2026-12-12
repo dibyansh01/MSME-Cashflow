@@ -95,7 +95,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - **Preview:** every line is shown as Ready, Already imported, Skipped or To fix, with the total. Click a count to see only those lines. Download the lines that won't import as a CSV, fix them in Tally or Excel, and upload again.
 - **Import / Discard / Undo:** Import creates the bills in one go, for example "Imported 9 bills (₹12,61,550.50), 4 new parties." Undo asks you to tick a box first, and refuses if a receipt or follow-up is already recorded.
 - **Who:** Owner and Accounts only; Sales, Collector and Viewer are refused by the server.
-- **Checked:** 11 database tests on the screens' actions (including role refusals and the CSV), and the pages were opened on a production build.
+- **Checked:** 12 database tests on the screens' actions (role refusals, another company's batch, double commit, discard, the CSV), 3 unit tests on the CSV's formula safety, and the pages were opened on a production build. Cross-reviewed by a second model; its fixes are in.
 - **User guide:** `docs/user-guide/imports.md`.
 - **Not yet:** choosing columns yourself when a file has unusual headings (comes with P3-T1b).
 

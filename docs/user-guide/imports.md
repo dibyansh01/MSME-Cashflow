@@ -36,7 +36,7 @@ Click a count to see only those lines. **Download the lines that won't be import
 Existing customers and vendors are matched by name, ignoring capitals and extra spaces.
 
 ## 5. Undo an import / आयात वापस लें
-Open the import and tick **"Yes, remove the bills from this import"**, then press **Undo this import**. This removes its bills, and any customers or vendors it created that nothing else uses.
+Open the import and tick **"Yes, remove the bills from this import"**, then press **Undo import**. This removes its bills, and any customers or vendors it created that nothing else uses.
 
 You **can't** undo it once a receipt, payment, adjustment, credit note, follow-up or promise has been recorded against one of its bills. The message says what is in the way. Undo is recorded in the Audit Log.
 

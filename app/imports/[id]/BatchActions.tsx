@@ -37,11 +37,19 @@ export default function BatchActions({
   const [discardState, discard, discarding] = useActionState<ImportFormState, FormData>(discardImportAction, {})
   const [rollbackState, rollback, rollingBack] = useActionState<ImportFormState, FormData>(rollbackImportAction, {})
 
+  // After a successful action the page re-renders with the new status; keep the result visible.
+  const results = (
+    <>
+      <Notice state={commitState} />
+      <Notice state={discardState} />
+      <Notice state={rollbackState} />
+    </>
+  )
+
   if (status === 'PREVIEWED') {
     return (
       <div className={box}>
-        <Notice state={commitState} />
-        <Notice state={discardState} />
+        {results}
         {readyCount > 0 ? (
           <p>
             Import <strong>{readyCount}</strong> bill{readyCount === 1 ? '' : 's'} worth <strong>{readyTotal}</strong>? Lines marked
@@ -73,7 +81,7 @@ export default function BatchActions({
   if (status === 'COMMITTED') {
     return (
       <form action={rollback} className={box}>
-        <Notice state={rollbackState} />
+        {results}
         <input type="hidden" name="batchId" value={batchId} />
         <p className="font-medium">Undo this import / आयात वापस लें</p>
         <p className="text-gray-500">
@@ -89,5 +97,6 @@ export default function BatchActions({
       </form>
     )
   }
-  return null
+  const done = commitState.success || discardState.success || rollbackState.success
+  return done ? <div className={box}>{results}</div> : null
 }

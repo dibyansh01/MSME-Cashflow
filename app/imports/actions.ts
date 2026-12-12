@@ -13,7 +13,11 @@ export type ImportFormState = { error?: string; message?: string; success?: bool
 const StartInput = z.object({
   kind: z.enum(['CUSTOMER_OUTSTANDING', 'VENDOR_OUTSTANDING'], { message: 'Choose what the file contains' }),
   asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose the date the report was taken'),
-  creditDays: z.coerce.number().int('Credit days must be a whole number').min(0).max(365, 'Credit days: 0 to 365'),
+  creditDays: z.coerce
+    .number({ message: 'Credit days must be a number' })
+    .int('Credit days must be a whole number')
+    .min(0, 'Credit days: 0 to 365')
+    .max(365, 'Credit days: 0 to 365'),
 })
 const BatchInput = z.object({ batchId: z.string().min(1).max(100) })
 
@@ -31,6 +35,7 @@ export async function startImport(_prev: ImportFormState, formData: FormData): P
   const file = formData.get('file')
   if (!(file instanceof File) || file.size === 0) return { error: 'Choose a file to upload.' }
   if (file.size > MAX_IMPORT_BYTES) return { error: 'The file is larger than 5 MB.' }
+  if (!/\.(xlsx|csv)$/i.test(file.name)) return { error: 'Upload an .xlsx or .csv file. Old .xls files: open and save as .xlsx first.' }
   const asOf = parseDateOnly(parsed.data.asOf)
   if (!asOf || asOf > todayIST()) return { error: 'The report date can’t be in the future.' }
 

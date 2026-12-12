@@ -99,7 +99,7 @@ function rowOf(r: { rowNumber: number; status: RowStatus; data: StagedBill | nul
 export async function getBatch(
   db: Db,
   id: string,
-  status?: RowStatus,
+  status?: RowStatus | readonly RowStatus[],
   take: number = ROWS_SHOWN
 ): Promise<{ batch: BatchSummary; rows: BatchRow[] } | null> {
   const b: StoredBatch | null = await db.importBatch.findUnique({ where: { id } });
@@ -107,7 +107,10 @@ export async function getBatch(
   const [grouped, rows] = await Promise.all([
     db.importRow.groupBy({ by: ["status"], where: { batchId: id }, _count: { _all: true } }),
     db.importRow.findMany({
-      where: { batchId: id, ...(status ? { status } : {}) },
+      where: {
+        batchId: id,
+        ...(typeof status === "string" ? { status } : status ? { status: { in: [...status] } } : {}),
+      },
       orderBy: { rowNumber: "asc" },
       take,
       select: { rowNumber: true, status: true, data: true, message: true },
@@ -118,20 +121,26 @@ export async function getBatch(
   return { batch: summary(b, counts), rows: rows.map(rowOf) };
 }
 
+/**
+ * One CSV cell. Text starting with = + - @ (or a tab/CR) would run as a formula in Excel, so it
+ * gets a leading '; plain numbers such as -25000.00 are left alone. Quotes, commas and line
+ * breaks are quoted per RFC 4180.
+ */
+export function csvCell(v: string | number | null | undefined): string {
+  const s = v == null ? "" : String(v);
+  const safe = /^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s) ? `'${s}` : s;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+const PROBLEM_STATUSES = ["DUPLICATE", "SKIPPED", "ERROR"] as const;
+
 /** CSV of every row that won't be imported (duplicates, skipped, errors), for fixing the file. */
 export async function problemRowsCsv(db: Db, id: string): Promise<string | null> {
-  const found = await getBatch(db, id, undefined, 100_000);
+  const found = await getBatch(db, id, PROBLEM_STATUSES, 100_000);
   if (!found) return null;
-  // A cell starting with = + - @ would run as a formula in Excel: prefix it with '.
-  const cell = (v: string | number) => {
-    const s = String(v);
-    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-  };
   const lines = [["Row", "Status", "Party", "Bill no.", "Due date", "Amount", "Why"].join(",")];
   for (const r of found.rows) {
-    if (r.status === "READY") continue;
-    lines.push([r.rowNumber, r.status, r.party, r.ref, r.dueDate, r.amount, r.message].map(cell).join(","));
+    lines.push([r.rowNumber, r.status, r.party, r.ref, r.dueDate, r.amount, r.message].map(csvCell).join(","));
   }
   return lines.join("\r\n") + "\r\n";
 }
