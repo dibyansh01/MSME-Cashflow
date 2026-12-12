@@ -1,6 +1,10 @@
 # Changelog
 ## [Unreleased]
 ### Added
+- **P3-T1a: import framework** (migration `20261212090000_import_framework`, ADR 0005).
+  - A Tally/Busy outstanding-bills file (customers or vendors, .xlsx or .csv) is previewed row by row first, showing ready, duplicate, skipped and error rows and the total. It is then committed in one go and can be rolled back as a whole while nothing has been recorded against its bills.
+  - Uploading the same file again creates nothing twice. New parties are created, and existing ones are matched by name.
+  - Service and database only: the upload screen comes in P3-T4.
 - **P2-T7a: customer page** (`/customers/[id]`).
   - It shows what the customer owes, how much is overdue, money on account and the net, with **Over credit limit** when it applies.
   - It also shows risk with broken promises, unpaid invoices, promises and recent receipts, with Record receipt and Log a promise buttons.

@@ -11,10 +11,10 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { d, isPositive, MoneyError } from "@/lib/money";
 import { formatDateOnly, parseDateOnly, todayIST } from "@/lib/utils/date";
-import { parseBills, type Bill, type BillKind, type Cell } from "./parse";
+import { parseBills, type Bill, type BillKind, type Cell } from "@/lib/domain/imports/bills";
 import { buildPilotPlan, type Commitment } from "./plan";
 import { renderPlanPdf, rs } from "./pdf";
-import { readRows } from "./read";
+import { readRows } from "@/lib/imports/readRows";
 
 const money = z.string().transform((s, ctx) => {
   try {

@@ -19,6 +19,7 @@ export const AUDITED_ENTITIES = [
   "VendorInvoice",
   "VendorPayment",
   "Expense",
+  "ImportBatch", // P3-T1a: commit and rollback of an import (one entry per batch, ADR 0005)
   // Not money, but changes to who has access are audited too (P1-T7b).
   "Membership",
 ] as const;

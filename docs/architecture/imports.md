@@ -1,0 +1,69 @@
+# Imports (P3-T1a, ADR 0005)
+
+Code:
+- `lib/domain/imports/bills.ts`: parse Tally/Busy outstanding bills (pure).
+- `lib/domain/imports/plan.ts`: decide what each row does (pure).
+- `lib/imports/readRows.ts`: .xlsx / .csv to cells.
+- `lib/services/importService.ts`: preview, commit, rollback, discard.
+
+## Flow
+```
+upload ─▶ preview (parse + plan + stage rows) ─▶ commit (one transaction) ─▶ [rollback (one transaction)]
+                         └──────────────▶ discard
+```
+
+## File kinds (plan D8)
+| Kind | Status | Required columns (any of these headers) | Creates |
+|---|---|---|---|
+| `CUSTOMER_OUTSTANDING` | **built** | party ("Party's Name", "Party", "Customer", "Particulars"…), amount ("Pending Amount", "Balance", "Outstanding"…); a due date, overdue days or bill date | `Customer` (if new) + `Invoice` |
+| `VENDOR_OUTSTANDING` | **built** | same, from Bills Payable | `Vendor` (if new) + `VendorInvoice` |
+| `PARTY_MASTER` | later (P3-T2) | — | — |
+| `BANK_BALANCE_CSV` | later (Phase 4) | — | — |
+
+Header aliases and their priority order are listed in `bills.ts` (`ALIASES`). The header row is searched for in the first 20 rows.
+
+## Rules for each row
+- **Amounts:** Indian grouping (`1,23,456.78`) is accepted. A "Dr"/"Cr" suffix gives the side. The natural side is positive (Dr for receivables, Cr for payables). The other side is an advance and is **SKIPPED**.
+- **Dates:** dd-mm-yyyy, 1-Apr-2026 or Excel date cells. A date that is there but unreadable is an **ERROR**; it is never guessed.
+- **Due date:** taken from the due column. Failing that, it is the as-on date minus the overdue days. Failing that, it is the bill date plus the default credit days.
+- **Summary lines** (Grand Total, Opening/Closing Balance, c/f, b/f) are ignored.
+- **Party:** matched to an existing party by normalised name (case, spaces and trailing dots ignored). If there's no match, a new party is created.
+- **Identity:** `billKey` = party + reference.
+  - With no reference, it is party + bill date (or due date) + amount. Identical bills in one file become `#2`, `#3`…, so two genuine ₹10,000 bills are both imported.
+  - Bills without a number are flagged "no bill number". Across files they're matched less reliably: a paid bill and a new one with the same date and amount look alike.
+  - The same key already imported gives **DUPLICATE** (skipped).
+  - The same bill number twice for one party in a file gives **ERROR** on the second line.
+- **Encoding:** CSV is read as UTF-8, falling back to Windows-1252 (what Excel on Windows often saves). Excel error cells (#N/A) count as empty.
+- **Created bill:**
+  - `invoiceNo` is the reference, or "Imported row N" when there is none.
+  - The invoice date is the bill date. Without one, it is the due date or the as-on date, whichever is earlier.
+  - Amount and outstanding are both the pending amount. Paid is 0, status UNPAID, GST empty.
+  - Vendor bills are imported with "GST eligible" off.
+
+## Commit and rollback
+- **Commit:** claims the batch (PREVIEWED → COMMITTED), re-checks duplicates, creates new parties and the bills, and writes one audit entry listing the bill ids and the new parties (ids and names).
+  - A second commit gets `NOT_PREVIEWED`.
+  - If no rows are left to create, it returns `NOTHING_TO_IMPORT` and the batch stays a preview.
+  - If another batch inserts one of the same bills at the same moment, the unique index refuses it, nothing is written, and the result is `CONFLICT`. Preview again.
+- **Rollback:** claims the batch (COMMITTED → ROLLED_BACK).
+  - It refuses with `IN_USE` ("1 follow-up", "2 receipts", …) if anything was recorded against the bills: receipts, old payments, adjustments, credit notes, follow-ups, promises, or vendor payments.
+  - Otherwise it deletes the bills, plus the parties the batch created that nothing else uses, and writes one audit entry with the deleted rows.
+  - After a rollback the same file imports again as new, so no residue is left.
+
+## Worked example (the pilot's `receivables.csv`, as on 07-12-2026)
+- The file has 10 lines under the header: 9 bills and 1 advance (ADV/0012, ₹25,000.00 Cr). The Grand Total line is ignored.
+- Preview: 9 READY totalling ₹12,61,550.50 and 1 SKIPPED. That is 4 new customers, because "Gupta Hardware" matches the existing "gupta  hardware".
+- **Reconciling to the file:** the file's Grand Total is ₹12,36,550.50 Dr. That equals the ready total of ₹12,61,550.50 minus the skipped advance of ₹25,000.00.
+- Uploading the same file again: 9 DUPLICATE, nothing to import.
+- Rollback: 9 bills and 4 customers deleted. The existing Gupta Hardware stays.
+
+## Limits
+5 MB and 5,000 rows per file. Only the first worksheet of an .xlsx is read. .xls is not supported (save it as .xlsx).
+
+## Not yet
+- UI (P3-T4).
+- Remembered column mappings (P3-T1b).
+- Party master and bank balance kinds.
+- Fuzzy party matching (P3-T3).
+- Importing advances as money on account.
+- Updating amounts from a newer weekly file.

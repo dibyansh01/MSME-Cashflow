@@ -10,8 +10,8 @@ import {
   parseDateOnly,
   todayIST,
 } from "@/lib/utils/date";
-import { findHeader, parseAmount, parseBills, type Bill } from "@/tools/pilot/parse";
-import { parseCsv } from "@/tools/pilot/read";
+import { findHeader, parseAmount, parseBills, type Bill } from "@/lib/domain/imports/bills";
+import { parseCsv } from "@/lib/imports/readRows";
 import { buildPilotPlan, commitmentDates, expectedReceiptDate } from "@/tools/pilot/plan";
 import { parseCommitments } from "@/tools/pilot/weekly-plan";
 import { renderPlanPdf } from "@/tools/pilot/pdf";
@@ -19,6 +19,7 @@ import { renderPlanPdf } from "@/tools/pilot/pdf";
 const day = (s: string) => parseDateOnly(s)!;
 const iso = (dt: Date) => dt.toISOString().slice(0, 10);
 const bill = (party: string, due: string, amount: string, ref = ""): Bill => ({
+  row: 0,
   party,
   ref,
   billDate: null,

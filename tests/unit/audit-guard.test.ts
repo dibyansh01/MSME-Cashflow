@@ -38,6 +38,7 @@ describe("money writes are audited", () => {
         "app/expenses/actions.ts",
         "app/invoices/actions.ts",
         "lib/services/receiptService.ts",
+        "lib/services/importService.ts",
         "app/vendor-invoices/[id]/payment/actions.ts",
         "app/vendor-invoices/actions.ts",
       ].sort()

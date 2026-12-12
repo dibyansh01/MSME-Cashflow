@@ -1,6 +1,13 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-12 — Production rehearsal and P3-T1a import framework
+- The real Supabase state was behind my assumption: 9 pending, not 7, because tenancy_hardening and membership_role_enum were never applied there. I rehearsed on a copy built to that exact migration state, with data shaped to hit every conversion path (stored OVERDUE, payments versus opening receipts, two companies). It passed. Running it on Supabase was blocked by the permission system, so it's left to the owner, with the procedure in the runbook.
+- Imports: the pilot parser moved into `lib/domain/imports/bills.ts` (rule 3: one parser). `readRows` gained `rowsFromFile(name, bytes)` for uploads.
+- Errors sit on the staged row instead of a separate ImportRowError table. Each line has one outcome.
+- Concurrency: commit and rollback claim the batch with a conditional `updateMany`. A test fires two commits at once, and exactly one succeeds.
+- The audit guard requires one `writeAudit` per money write in the file, so the vendor and customer branches each pair their own write and audit, rather than hiding the write behind a delegate variable that the guard can't see.
+
 ## 2026-12-11 — P2-T7a: customer page
 - The credit limit is compared with owes, not net. Money on account isn't committed to this customer's invoices until it's applied, so netting it would hide a breach.
 - `onAccountByCustomer` reuses `totalOnAccount`, running two aggregates per customer for a page of 10. That's simple and tenant-scoped. If the list page size grows, replace it with a grouped query.

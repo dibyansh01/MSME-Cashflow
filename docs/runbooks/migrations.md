@@ -468,3 +468,63 @@ DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211210000_party_
 DROP TABLE "PaymentPromise";
 DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211230000_payment_promises';
 ```
+
+## 2026-12-12: `20261212090000_import_framework` (Task `P3-T1a`) [HUMAN GATE]
+
+- **Objective:** the import framework (ADR 0005).
+  - New tables `ImportBatch` and `ImportRow`, with enums `ImportKind`, `ImportStatus` and `ImportRowStatus`.
+  - `importBatchId` (nullable, SET NULL) on `Customer`, `Vendor`, `Invoice` and `VendorInvoice`.
+  - `externalRef` (nullable) on `Invoice` and `VendorInvoice`, unique per organization.
+  - CHECKs on counts and row numbers; RLS on both tables; app-role grants; Supabase `anon`/`authenticated` get nothing.
+- **Safety assessment:** additive only. The new columns are empty, so the unique indexes can't fail on existing data. Brief locks while columns and indexes are added.
+- **Verified:**
+  - Applied on seeded databases. RLS is on, and the grants are SELECT, INSERT, UPDATE, DELETE.
+  - Rollback, then re-apply, tested with no drift.
+  - The integration tests cover preview, commit, re-upload, rollback, a race between two commits, and another company. RLS tests include both tables.
+- **Deploy order:** migration first, then this app version. The previous version works with the columns present.
+- **Production check after deploy:**
+  ```sql
+  SELECT relname, relrowsecurity FROM pg_class WHERE relname IN ('ImportBatch', 'ImportRow');  -- both true
+  ```
+
+### Rollback SQL
+```sql
+-- Rollback 20261212090000_import_framework (deploy the previous app version first)
+-- Imported bills and parties stay; they only lose their link to the batch.
+ALTER TABLE "Invoice" DROP COLUMN "importBatchId", DROP COLUMN "externalRef";
+ALTER TABLE "VendorInvoice" DROP COLUMN "importBatchId", DROP COLUMN "externalRef";
+ALTER TABLE "Customer" DROP COLUMN "importBatchId";
+ALTER TABLE "Vendor" DROP COLUMN "importBatchId";
+DROP TABLE "ImportRow";
+DROP TABLE "ImportBatch";
+DROP TYPE "ImportRowStatus";
+DROP TYPE "ImportStatus";
+DROP TYPE "ImportKind";
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261212090000_import_framework';
+```
+
+## Production upgrade: rehearsal and procedure (2026-12-12)
+
+**State of Supabase on 2026-12-12** (read-only `prisma migrate status`):
+- Applied up to `20261022203000_tenancy_foundation`.
+- **10 pending**, `tenancy_hardening` → `import_framework`.
+- The live app (`main`) is 86+ commits behind `dev`.
+
+**Rehearsal, all passed.** It ran on a local copy built to the same migration state, with Supabase-like `anon` and `authenticated` roles. The copy held 2 companies, 200 invoices (29 stored as OVERDUE), 200 payments, 80 invoices with paid amounts but no payment rows, vendors and expenses.
+- Every pre-check above returned no rows.
+- `prisma migrate deploy` applied all pending migrations in about 6 s.
+- Invoice, vendor-bill, customer, expense and payment totals matched before and after, to the paisa.
+- Receipts: 200 copied payments (₹12,13,548.12) plus 80 opening receipts (₹9,45,687.50) equal the invoices' paid total (₹21,59,235.62). Cache vs ledger mismatches: 0.
+- OVERDUE was converted to UNPAID or PARTIAL from the amounts.
+- `anon`/`authenticated` were left with 0 grants. `cashflow_app` is not superuser and has no BYPASSRLS.
+- No schema drift.
+- The full integration suite (139 tests) passed against the migrated copy.
+- The built app was signed in as each company: every page returned 200, each company saw only its own customers, and the other company's records were "not found".
+
+**Procedure (owner does this, in one sitting, off-peak):**
+1. **Backup:** Supabase → Database → Backups. Take or confirm a fresh backup, or run `pg_dump` with the owner connection.
+2. **Pre-checks:** in the Supabase SQL editor, run each pre-check query in this file (membership roles, payment status values, receipt_ledger over-payments, stale balances). All should return no rows.
+3. **Migrate:** from a machine whose `.env` has `MIGRATION_DATABASE_URL` set to the owner's direct connection, run `npx prisma migrate deploy`.
+4. **Set up the app role:** follow "Production setup: app role on Supabase" (P1-T4b section). Give `cashflow_app` a login password, then set `DATABASE_URL` (app role, pooler) and `MIGRATION_DATABASE_URL` in Vercel.
+5. **Deploy straight away:** merge `dev` → `main`, so Vercel deploys. The old app must not keep running against the migrated database, because `receipt_ledger` makes `PaymentEntry` read-only for the app role.
+6. **After deploy:** run each "after deploy" check in this file, sign in, and compare the dashboard totals with the step-1 backup.

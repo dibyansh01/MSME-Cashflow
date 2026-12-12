@@ -37,3 +37,7 @@
 - [low] Double-clicking Save on an adjustment after a success could save it twice (no idempotency key). Add a per-form token if it happens in practice — found in P2-T2c review
 - [low] `listPromises` and the customer dropdowns on Log a promise and Record a receipt load every matching row. Add search plus a `take` cap, and paginate the Broken and Kept tabs (90 days), before companies reach thousands of customers — found in P2-T5a review
 - [low] Customer risk and `listPromises` load all customers and promises for the dashboard on every load. Add a lean query or caching if the dashboard gets slow — found in P2-T5b review
+- [medium] Imports: advances (Cr lines on receivables) are skipped. Import them as money on account (opening receipts without an invoice), so the import matches the file's grand total. Found in P3-T1a.
+- [medium] Imports: a newer weekly file can't update bills already imported (paid or partly paid since). This needs reconciliation with receipts recorded in the app. Design it once real files show the weekly workflow. Found in P3-T1a.
+- [low] GST figures include imported bills only through their (empty) GST, so they add nothing. Make reports say "excludes imported bills" when that matters. Found in P3-T1a.
+- [low] Imports: the 5,000-row limit is checked after an .xlsx is unpacked, so a small, highly compressed file could still use a lot of memory. Only signed-in Owner/Accounts users can upload. Add a streaming row count if uploads are ever opened wider. Found in P3-T1a review.

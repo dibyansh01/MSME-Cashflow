@@ -24,6 +24,8 @@ type OrgFixture = {
   adjustmentId: string;
   creditNoteId: string;
   promiseId: string;
+  importBatchId: string;
+  importRowId: string;
   vendorId: string;
   categoryId: string;
   expenseId: string;
@@ -45,6 +47,8 @@ function makeIds(label: string): OrgFixture {
     adjustmentId: id(),
     creditNoteId: id(),
     promiseId: id(),
+    importBatchId: id(),
+    importRowId: id(),
     vendorId: id(),
     categoryId: id(),
     expenseId: id(),
@@ -68,6 +72,8 @@ const DELEGATES: Record<(typeof TENANT_MODELS)[number], string> = {
   Adjustment: "adjustment",
   CreditNote: "creditNote",
   PaymentPromise: "paymentPromise",
+  ImportBatch: "importBatch",
+  ImportRow: "importRow",
   Vendor: "vendor",
   ExpenseCategory: "expenseCategory",
   Expense: "expense",
@@ -124,6 +130,15 @@ async function seedOrg(db: Client, f: OrgFixture, name: string) {
      VALUES ($1, $2, $3, $4, 100.00, '2026-12-01', '2026-12-10', 'it-user')`,
     [f.promiseId, f.orgId, f.customerId, f.invoiceId]
   );
+  await db.query(
+    `INSERT INTO "ImportBatch" (id, "organizationId", kind, "fileName", "fileSha256", "asOf", "rowCount", "readyCount", "readyTotal", "createdById")
+     VALUES ($1, $2, 'CUSTOMER_OUTSTANDING', 'r.csv', 'x', '2026-12-01', 1, 1, 100.00, 'it-user')`,
+    [f.importBatchId, f.orgId]
+  );
+  await db.query(
+    `INSERT INTO "ImportRow" (id, "organizationId", "batchId", "rowNumber", status) VALUES ($1, $2, $3, 1, 'READY')`,
+    [f.importRowId, f.orgId, f.importBatchId]
+  );
   await db.query(`INSERT INTO "Vendor" (id, "organizationId", name) VALUES ($1, $2, $3)`, [
     f.vendorId,
     f.orgId,
@@ -170,6 +185,8 @@ async function removeOrg(db: Client, orgId: string) {
     "Adjustment",
     "CreditNote",
     "PaymentPromise",
+    "ImportRow",
+    "ImportBatch",
     "PaymentEntry",
     "FollowUp",
     "Invoice",

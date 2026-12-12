@@ -1,0 +1,314 @@
+/**
+ * Import pipeline (P3-T1a, ADR 0005): preview → commit → rollback, one batch per uploaded file.
+ * Outstanding-bill files only for now (CUSTOMER_OUTSTANDING, VENDOR_OUTSTANDING).
+ *
+ *   preview  parses the file, plans every row (lib/domain/imports/plan.ts) and stages it. Nothing
+ *            else changes.
+ *   commit   creates the new parties and one bill per READY row, in one transaction, and writes
+ *            one audit entry for the batch. A batch commits at most once.
+ *   rollback deletes what the batch created, in one transaction, only while nothing has been
+ *            recorded against those bills (receipts, adjustments, credit notes, follow-ups,
+ *            promises, vendor payments). One audit entry holds the deleted bills.
+ *
+ * All writes run in withTenantTransaction; reads take the tenant-scoped client.
+ */
+import { createHash } from "node:crypto";
+import { parseBills } from "@/lib/domain/imports/bills";
+import { partyKey, planBillImport, type StagedBill } from "@/lib/domain/imports/plan";
+import { rowsFromFile, UnsupportedFileError } from "@/lib/imports/readRows";
+import { add, d, zero, type Decimal } from "@/lib/money";
+import { parseDateOnly } from "@/lib/utils/date";
+import { writeAudit } from "@/lib/audit";
+import { withTenantTransaction, type getTenantClient } from "@/lib/db/tenant";
+
+type Db = ReturnType<typeof getTenantClient>;
+// reason: interactive transaction client type is not exported by Prisma (see withTenantTransaction)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Tx = any;
+
+export type BillImportKind = "CUSTOMER_OUTSTANDING" | "VENDOR_OUTSTANDING";
+
+/** Largest file accepted (bytes). A year of Tally outstanding bills is far below this. */
+export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+/** Most rows staged from one file. */
+export const MAX_IMPORT_ROWS = 5000;
+
+export type PreviewResult =
+  | { ok: true; batchId: string; readyCount: number; readyTotal: Decimal; newParties: number }
+  | { ok: false; error: string };
+
+export type CommitResult =
+  | { ok: true; created: number; newParties: number; total: Decimal }
+  | { ok: false; error: "NOT_FOUND" | "NOT_PREVIEWED" | "NOTHING_TO_IMPORT" | "CONFLICT" };
+
+export type RollbackResult =
+  | { ok: true; deletedBills: number; deletedParties: number }
+  | { ok: false; error: "NOT_FOUND" | "NOT_COMMITTED" }
+  | { ok: false; error: "IN_USE"; detail: string };
+
+class Refused extends Error {
+  constructor(readonly result: Exclude<RollbackResult, { ok: true }> | Exclude<CommitResult, { ok: true }>) {
+    super(result.error);
+  }
+}
+
+const isVendor = (kind: BillImportKind) => kind === "VENDOR_OUTSTANDING";
+
+/** Existing parties (normalised name → id) and already-imported bill keys, for planning. */
+async function existingFor(db: Db | Tx, kind: BillImportKind) {
+  const parties: { id: string; name: string }[] = isVendor(kind)
+    ? await db.vendor.findMany({ select: { id: true, name: true }, orderBy: { createdAt: "asc" } })
+    : await db.customer.findMany({ select: { id: true, name: true }, orderBy: { createdAt: "asc" } });
+  const existingParties = new Map<string, string>();
+  // Oldest first wins when two parties normalise to the same name.
+  for (const p of parties) if (!existingParties.has(partyKey(p.name))) existingParties.set(partyKey(p.name), p.id);
+  const bills: { externalRef: string | null }[] = isVendor(kind)
+    ? await db.vendorInvoice.findMany({ where: { externalRef: { not: null } }, select: { externalRef: true } })
+    : await db.invoice.findMany({ where: { externalRef: { not: null } }, select: { externalRef: true } });
+  return { existingParties, existingBillKeys: new Set(bills.map((b) => b.externalRef!)) };
+}
+
+/** Parses and stages a file. Writes only the batch and its rows. */
+export async function previewImport(
+  db: Db,
+  input: {
+    orgId: string;
+    actorId: string;
+    kind: BillImportKind;
+    fileName: string;
+    bytes: Uint8Array;
+    asOf: Date;
+    defaultCreditDays: number;
+  }
+): Promise<PreviewResult> {
+  if (input.bytes.byteLength === 0) return { ok: false, error: "The file is empty." };
+  if (input.bytes.byteLength > MAX_IMPORT_BYTES) return { ok: false, error: "The file is larger than 5 MB." };
+  let cells;
+  try {
+    cells = await rowsFromFile(input.fileName, input.bytes);
+  } catch (e) {
+    if (e instanceof UnsupportedFileError) return { ok: false, error: e.message };
+    return { ok: false, error: "Couldn't read the file. Save it again from Tally/Excel as .xlsx or .csv." };
+  }
+  if (cells.length > MAX_IMPORT_ROWS) return { ok: false, error: `The file has more than ${MAX_IMPORT_ROWS} rows; split it.` };
+
+  const parsed = parseBills(cells, {
+    kind: isVendor(input.kind) ? "payable" : "receivable",
+    asOf: input.asOf,
+    defaultCreditDays: input.defaultCreditDays,
+  });
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+
+  const plan = planBillImport({ bills: parsed.bills, skipped: parsed.skipped, ...(await existingFor(db, input.kind)) });
+  const fileSha256 = createHash("sha256").update(input.bytes).digest("hex");
+
+  const batchId = await withTenantTransaction(input.orgId, async (tx) => {
+    const batch = await tx.importBatch.create({
+      data: {
+        kind: input.kind,
+        fileName: input.fileName.slice(0, 200),
+        fileSha256,
+        asOf: input.asOf,
+        rowCount: plan.rows.length,
+        readyCount: plan.readyCount,
+        readyTotal: plan.readyTotal,
+        createdById: input.actorId,
+      },
+    });
+    if (plan.rows.length) {
+      await tx.importRow.createMany({
+        data: plan.rows.map((r) => ({
+          batchId: batch.id,
+          rowNumber: r.rowNumber,
+          status: r.status,
+          data: r.data ?? undefined,
+          message: r.message,
+        })),
+      });
+    }
+    return batch.id as string;
+  });
+  return { ok: true, batchId, readyCount: plan.readyCount, readyTotal: plan.readyTotal, newParties: plan.newParties };
+}
+
+/** Creates the batch's READY bills (and new parties) in one transaction. Commits at most once. */
+export async function commitImport(orgId: string, actorId: string, batchId: string): Promise<CommitResult> {
+  try {
+    return await withTenantTransaction(orgId, async (tx) => {
+      const batch = await tx.importBatch.findUnique({ where: { id: batchId } });
+      if (!batch) throw new Refused({ ok: false, error: "NOT_FOUND" });
+      // Claim the batch: of two concurrent commits, only one sees PREVIEWED.
+      const claimed = await tx.importBatch.updateMany({
+        where: { id: batchId, status: "PREVIEWED" },
+        data: { status: "COMMITTED", committedAt: new Date(), committedById: actorId },
+      });
+      if (claimed.count !== 1) throw new Refused({ ok: false, error: "NOT_PREVIEWED" });
+      const kind = batch.kind as BillImportKind;
+
+      const staged: { id: string; rowNumber: number; data: StagedBill }[] = await tx.importRow.findMany({
+        where: { batchId, status: "READY" },
+        orderBy: { rowNumber: "asc" },
+        select: { id: true, rowNumber: true, data: true },
+      });
+      // Re-check against what exists now: another import may have committed the same bills,
+      // or created the same parties, since this one was previewed.
+      const now = await existingFor(tx, kind);
+      const duplicates = staged.filter((r) => now.existingBillKeys.has(r.data.billKey));
+      if (duplicates.length) {
+        await tx.importRow.updateMany({
+          where: { id: { in: duplicates.map((r) => r.id) } },
+          data: { status: "DUPLICATE", message: "imported by another batch after this preview; skipped" },
+        });
+      }
+      const toCreate = staged.filter((r) => !now.existingBillKeys.has(r.data.billKey));
+      if (toCreate.length === 0) throw new Refused({ ok: false, error: "NOTHING_TO_IMPORT" });
+
+      // New parties, named as in the file (first spelling seen).
+      const partyIds = new Map(now.existingParties);
+      const newNames = new Map<string, string>();
+      const createdParties: { id: string; name: string }[] = [];
+      for (const r of toCreate) if (!partyIds.has(r.data.partyKey) && !newNames.has(r.data.partyKey)) newNames.set(r.data.partyKey, r.data.party);
+      if (newNames.size) {
+        const data = [...newNames.values()].map((name) => ({ name, importBatchId: batchId }));
+        const created: { id: string; name: string }[] = isVendor(kind)
+          ? await tx.vendor.createManyAndReturn({ data, select: { id: true, name: true } })
+          : await tx.customer.createManyAndReturn({ data, select: { id: true, name: true } });
+        for (const p of created) partyIds.set(partyKey(p.name), p.id);
+        createdParties.push(...created);
+      }
+
+      const asOf = batch.asOf as Date;
+      let total = zero();
+      const bills = toCreate.map((r) => {
+        const amount = d(r.data.amount);
+        total = add(total, amount);
+        const dueDate = parseDateOnly(r.data.dueDate)!;
+        const billDate = r.data.billDate ? parseDateOnly(r.data.billDate)! : dueDate < asOf ? dueDate : asOf;
+        const common = {
+          invoiceNo: r.data.ref || `Imported row ${r.rowNumber}`,
+          invoiceDate: billDate,
+          dueDate,
+          // The file gives what is still pending, not the original bill: imported as a bill of
+          // that amount with nothing paid (ADR 0005). GST is unknown, so left empty.
+          invoiceAmount: amount,
+          paidAmount: zero(),
+          outstandingAmount: amount,
+          status: "UNPAID",
+          importBatchId: batchId,
+          externalRef: r.data.billKey,
+        };
+        return isVendor(kind)
+          ? { ...common, vendorId: partyIds.get(r.data.partyKey)!, isGstEligible: false }
+          : { ...common, customerId: partyIds.get(r.data.partyKey)! };
+      });
+      const audit = (ids: { id: string }[]) => ({
+        actorId,
+        entity: "ImportBatch" as const,
+        entityId: batchId,
+        action: "UPDATE" as const,
+        before: { status: "PREVIEWED" },
+        after: {
+          status: "COMMITTED",
+          kind,
+          fileName: batch.fileName,
+          bills: ids.length,
+          total,
+          newParties: createdParties,
+          billIds: ids.map((b) => b.id),
+        },
+      });
+      let createdBills: { id: string }[];
+      if (isVendor(kind)) {
+        createdBills = await tx.vendorInvoice.createManyAndReturn({ data: bills, select: { id: true } });
+        await writeAudit(tx, audit(createdBills));
+      } else {
+        createdBills = await tx.invoice.createManyAndReturn({ data: bills, select: { id: true } });
+        await writeAudit(tx, audit(createdBills));
+      }
+      return { ok: true as const, created: createdBills.length, newParties: newNames.size, total };
+    });
+  } catch (e) {
+    if (e instanceof Refused) return e.result as CommitResult;
+    // Another batch committed one of these bills between our re-check and our insert: the
+    // unique (organizationId, externalRef) index refused it and nothing was written.
+    if ((e as { code?: string })?.code === "P2002") return { ok: false, error: "CONFLICT" };
+    throw e;
+  }
+}
+
+/** Deletes everything a committed batch created, if nothing has been recorded against it. */
+export async function rollbackImport(orgId: string, actorId: string, batchId: string): Promise<RollbackResult> {
+  try {
+    return await withTenantTransaction(orgId, async (tx) => {
+      const batch = await tx.importBatch.findUnique({ where: { id: batchId } });
+      if (!batch) throw new Refused({ ok: false, error: "NOT_FOUND" });
+      const claimed = await tx.importBatch.updateMany({
+        where: { id: batchId, status: "COMMITTED" },
+        data: { status: "ROLLED_BACK", rolledBackAt: new Date(), rolledBackById: actorId },
+      });
+      if (claimed.count !== 1) throw new Refused({ ok: false, error: "NOT_COMMITTED" });
+      const vendor = isVendor(batch.kind as BillImportKind);
+      const ofBatch = { importBatchId: batchId };
+
+      const inUse: [string, number][] = vendor
+        ? [["vendor payment", await tx.vendorPayment.count({ where: { vendorInvoice: ofBatch } })]]
+        : [
+            ["receipt", await tx.receiptAllocation.count({ where: { invoice: ofBatch } })],
+            ["old payment", await tx.paymentEntry.count({ where: { invoice: ofBatch } })],
+            ["adjustment", await tx.adjustment.count({ where: { invoice: ofBatch } })],
+            ["credit note", await tx.creditNote.count({ where: { invoice: ofBatch } })],
+            ["follow-up", await tx.followUp.count({ where: { invoice: ofBatch } })],
+            ["promise", await tx.paymentPromise.count({ where: { invoice: ofBatch } })],
+          ];
+      const used = inUse.filter(([, n]) => n > 0);
+      if (used.length) {
+        throw new Refused({
+          ok: false,
+          error: "IN_USE",
+          detail: used.map(([what, n]) => `${n} ${what}${n === 1 ? "" : "s"}`).join(", "),
+        });
+      }
+
+      const audit = (bills: unknown[], deletedParties: { id: string; name: string }[]) => ({
+        actorId,
+        entity: "ImportBatch" as const,
+        entityId: batchId,
+        action: "UPDATE" as const,
+        before: { status: "COMMITTED", bills },
+        after: { status: "ROLLED_BACK", deletedBills: bills.length, deletedParties },
+      });
+      // Parties the batch created are deleted too, unless something else now refers to them.
+      let deleted: { count: number };
+      let parties: { id: string; name: string }[];
+      const pick = { select: { id: true, name: true } };
+      if (vendor) {
+        const before = await tx.vendorInvoice.findMany({ where: ofBatch });
+        deleted = await tx.vendorInvoice.deleteMany({ where: ofBatch });
+        parties = await tx.vendor.findMany({ where: { ...ofBatch, invoices: { none: {} }, expenses: { none: {} } }, ...pick });
+        await tx.vendor.deleteMany({ where: { id: { in: parties.map((x) => x.id) } } });
+        await writeAudit(tx, audit(before, parties));
+      } else {
+        const before = await tx.invoice.findMany({ where: ofBatch });
+        deleted = await tx.invoice.deleteMany({ where: ofBatch });
+        parties = await tx.customer.findMany({
+          where: { ...ofBatch, invoices: { none: {} }, receipts: { none: {} }, creditNotes: { none: {} }, promises: { none: {} } },
+          ...pick,
+        });
+        await tx.customer.deleteMany({ where: { id: { in: parties.map((x) => x.id) } } });
+        await writeAudit(tx, audit(before, parties));
+      }
+      return { ok: true as const, deletedBills: deleted.count, deletedParties: parties.length };
+    });
+  } catch (e) {
+    if (e instanceof Refused) return e.result as RollbackResult;
+    throw e;
+  }
+}
+
+/** Drops a preview that won't be committed. */
+export async function discardImport(orgId: string, batchId: string): Promise<boolean> {
+  return withTenantTransaction(orgId, async (tx) => {
+    const r = await tx.importBatch.updateMany({ where: { id: batchId, status: "PREVIEWED" }, data: { status: "DISCARDED" } });
+    return r.count === 1;
+  });
+}
