@@ -41,7 +41,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [~] P3-T1 Import framework: **part a done** 2026-12-12 (batches, staging, preview, commit, rollback by batch, idempotent bill identity, outstanding-bills kinds; ADR 0005). Part b: remembered column mappings and the other file kinds.
 - [ ] P3-T2 Parsers for Tally/Busy exports (needs real fixtures)
 - [ ] P3-T3 Party matching
-- [ ] P3-T4 Import UI
+- [~] P3-T4 Import UI: **part a done** 2026-12-12 (upload, preview with filters, import, discard, undo, error CSV, empty state with Tally steps; Owner/Accounts). Part b: the column-mapping step, with P3-T1b.
 - [-] P3-T5 LLM-assisted mapping
 
 ## ⛔ Week-12 GO / NO-GO review (see playbook §6c) — [ ] decision recorded in DEVLOG
@@ -88,6 +88,16 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-12: P3-T4a Import screens
+**What you get:** you can now load your Tally outstanding list yourself. Sidebar → **System → Import Data**.
+- **Upload:** choose "What customers owe" or "What you owe vendors", the file, and the report date.
+- **Preview:** every line is shown as Ready, Already imported, Skipped or To fix, with the total. Click a count to see only those lines. Download the lines that won't import as a CSV, fix them in Tally or Excel, and upload again.
+- **Import / Discard / Undo:** Import creates the bills in one go, for example "Imported 9 bills (₹12,61,550.50), 4 new parties." Undo asks you to tick a box first, and refuses if a receipt or follow-up is already recorded.
+- **Who:** Owner and Accounts only; Sales, Collector and Viewer are refused by the server.
+- **Checked:** 11 database tests on the screens' actions (including role refusals and the CSV), and the pages were opened on a production build.
+- **User guide:** `docs/user-guide/imports.md`.
+- **Not yet:** choosing columns yourself when a file has unusual headings (comes with P3-T1b).
 
 ### 2026-12-12: P3-T1a Import framework
 **What you get (behind the scenes for now):** the engine that will let an owner load their Tally outstanding list instead of typing invoices.

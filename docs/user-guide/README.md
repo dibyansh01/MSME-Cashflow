@@ -7,9 +7,10 @@ Documentation and workflows for MSME business owners, accounts teams, and collec
 - **[Customers and vendors](parties.md)**: GSTIN, credit limit, segment, MSME details; adding and editing.
 - **[Promises to pay](promises.md)**: logging promises, kept / broken / open.
 - **[Receipts](receipts.md)**: one payment for several invoices, advances (money on account), TDS/discount/write-off and credit notes.
+- **[Import from Tally or Busy](imports.md)**: upload outstanding bills, check the preview, import, undo.
 
 ## Planned Guides
 - **Weekly Cash Planning:** How to interpret Monday's Cash Plan PDF and prioritize debtor follow-ups.
 - **Promise Tracking:** Recording verbal/WhatsApp promises and automated reliability scoring.
 - **Compliance Clocks:** Understanding Section 43B(h) and 180-day ITC clocks.
-- **Tally Import:** Step-by-step instructions for exporting Daybook and Outstanding reports from Tally.
+- **Tally Daybook import:** other Tally reports (party list, bank balance) once supported.

@@ -6,7 +6,10 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Client } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { getServerSession, type Session } from "next-auth";
+import { commitImportAction, rollbackImportAction, startImport } from "@/app/imports/actions";
+import { GET as errorFile } from "@/app/imports/[id]/errors/route";
 import {
   commitImport,
   discardImport,
@@ -15,6 +18,14 @@ import {
 } from "@/lib/services/importService";
 import { getTenantClient } from "@/lib/db/tenant";
 import { parseDateOnly } from "@/lib/utils/date";
+
+vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw Object.assign(new Error("NEXT_REDIRECT"), { url });
+  },
+}));
 
 const OWNER_URL = process.env.INTEGRATION_OWNER_URL!;
 const org = `it-imp-${randomUUID()}`;
@@ -270,5 +281,84 @@ describe("bad files", () => {
       new TextEncoder().encode("a,b\n1,2\n")
     );
     expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/header row/) });
+  });
+});
+
+describe("import screens' actions (P3-T4)", () => {
+  const signedInAs = (role: string) =>
+    vi
+      .mocked(getServerSession)
+      .mockResolvedValue({ user: { id: me, role, organizationId: org } } as unknown as Session);
+  const form = (fields: Record<string, string | Blob>, fileName?: string) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(fields)) {
+      if (v instanceof Blob) f.set(k, v, fileName);
+      else f.set(k, v);
+    }
+    return f;
+  };
+
+  it("only Owner and Accounts may import", async () => {
+    for (const role of ["SALES", "COLLECTOR", "VIEWER"]) {
+      signedInAs(role);
+      expect((await startImport({}, form({ kind: "CUSTOMER_OUTSTANDING" }))).error).toMatch(
+        /role doesn/
+      );
+      expect((await commitImportAction({}, form({ batchId: "x" }))).error).toMatch(/role doesn/);
+      expect(
+        (await errorFile(new Request("http://x"), { params: Promise.resolve({ id: "x" }) })).status
+      ).toBe(403);
+    }
+  });
+
+  it("upload → preview page; commit; undo needs the confirm box; error file lists the skipped line", async () => {
+    signedInAs("ACCOUNTS");
+    const bytes = await file("receivables.csv");
+    expect(
+      await startImport(
+        {},
+        form(
+          {
+            kind: "CUSTOMER_OUTSTANDING",
+            asOf: "2099-01-01",
+            creditDays: "30",
+            file: new Blob([bytes]),
+          },
+          "r.csv"
+        )
+      )
+    ).toEqual({ error: "The report date can’t be in the future." });
+    const redirected = await startImport(
+      {},
+      form(
+        {
+          kind: "CUSTOMER_OUTSTANDING",
+          asOf: "2026-12-07",
+          creditDays: "30",
+          file: new Blob([bytes]),
+        },
+        "receivables.csv"
+      )
+    ).catch((e: { url?: string }) => e.url);
+    expect(redirected).toMatch(/^\/imports\//);
+    const batchId = String(redirected).split("/").pop()!;
+
+    const csvRes = await errorFile(new Request("http://x"), {
+      params: Promise.resolve({ id: batchId }),
+    });
+    expect(csvRes.status).toBe(200);
+    const csv = await csvRes.text();
+    expect(csv.split("\r\n").filter(Boolean)).toHaveLength(2); // header + the advance line
+    expect(csv).toMatch(/SKIPPED/);
+
+    expect(await commitImportAction({}, form({ batchId }))).toEqual({
+      success: true,
+      message: "Imported 9 bills (₹12,61,550.50), 4 new parties.",
+    });
+    expect((await rollbackImportAction({}, form({ batchId }))).error).toMatch(/Tick the box/);
+    expect(await rollbackImportAction({}, form({ batchId, confirm: "on" }))).toEqual({
+      success: true,
+      message: "Undone: 9 bills and 4 new parties removed.",
+    });
   });
 });

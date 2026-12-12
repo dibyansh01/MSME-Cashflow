@@ -222,6 +222,12 @@ flowchart TD
 - **Passwords (P1-T7c):** people added by an Owner must choose their own password at first sign-in (until then only Change password opens); changing a password signs out every other device within about 5 minutes; sign-in errors don't reveal whether an email has an account.
 - **Organization required to sign in:** every user signs in to an organization they belong to (a `Membership`). An account with no membership is refused with a plain message ("Your account isn't linked to a company yet. Ask your owner to invite you."); there is no default organization. With several memberships, the oldest is used until an organization switcher exists.
 
+### 10a. Import from Tally / Busy
+- **Routes:** `/imports`, `/imports/new`, `/imports/[id]`, `/imports/[id]/errors` (CSV). Owner and Accounts only (`data:import`).
+- Upload a Bills Receivable or Bills Payable export (.xlsx or .csv, up to 5 MB). Every line is previewed as Ready, Already imported, Skipped (advances) or To fix, with the total, before anything is saved.
+- **Import** creates the bills and new customers/vendors in one transaction (audited). **Undo** removes them while nothing has been recorded against them. Uploading the same file twice never creates a bill twice.
+- Guide: [docs/user-guide/imports.md](docs/user-guide/imports.md). Design: [docs/architecture/imports.md](docs/architecture/imports.md), ADR 0005.
+
 ### 11. Multi-Tenant Data Isolation
 Each business (organization) only ever sees its own data, enforced in two independent layers:
 1. **Application layer:** every query goes through the tenant-scoped Prisma client (`lib/db/tenant.ts`), which adds `organizationId` to every read and write and rejects any attempt to touch another organization's id.
