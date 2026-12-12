@@ -10,12 +10,19 @@ import {
   discardImport,
   matchParty,
   MAX_IMPORT_BYTES,
+  type ColumnsPrompt,
   previewImport,
   rollbackImport,
 } from '@/lib/services/importService'
 import { commitMessage, matchMessage, rollbackMessage } from './messages'
 
-export type ImportFormState = { error?: string; message?: string; success?: boolean }
+export type ImportFormState = {
+  error?: string
+  message?: string
+  success?: boolean
+  /** Set when the person must choose the columns (P3-T1b): the file's first rows and a guess. */
+  columns?: ColumnsPrompt
+}
 
 const StartInput = z.object({
   kind: z.enum(['CUSTOMER_OUTSTANDING', 'VENDOR_OUTSTANDING'], { message: 'Choose what the file contains' }),
@@ -27,6 +34,19 @@ const StartInput = z.object({
     .max(365, 'Credit days: 0 to 365'),
 })
 const BatchInput = z.object({ batchId: z.string().min(1).max(100) })
+const blank = (v: unknown) => v == null || (typeof v === 'string' && !v.trim())
+const col = z.preprocess((v) => (blank(v) ? undefined : v), z.coerce.number().int().min(0).max(199).optional())
+/** The column picker's fields; `headerRow` empty means "not choosing columns". */
+const ColumnsInput = z.object({
+  headerRow: z.preprocess((v) => (blank(v) ? undefined : v), z.coerce.number().int().min(0).max(19).optional()),
+  party: col,
+  amount: col,
+  ref: col,
+  billDate: col,
+  dueDate: col,
+  overdue: col,
+})
+
 const MatchInput = BatchInput.extend({
   partyKey: z.string().min(1).max(300),
   partyId: z.string().max(100),
@@ -49,6 +69,12 @@ export async function startImport(_prev: ImportFormState, formData: FormData): P
   if (!/\.(xlsx|csv)$/i.test(file.name)) return { error: 'Upload an .xlsx or .csv file. Old .xls files: open and save as .xlsx first.' }
   const asOf = parseDateOnly(parsed.data.asOf)
   if (!asOf || asOf > todayIST()) return { error: 'The report date can’t be in the future.' }
+  const picked = ColumnsInput.safeParse(
+    Object.fromEntries(['headerRow', 'party', 'amount', 'ref', 'billDate', 'dueDate', 'overdue'].map((k) => [k, formData.get(`col_${k}`)]))
+  )
+  if (!picked.success) return { error: 'Choose the columns again.' }
+  const { headerRow, ...cols } = picked.data
+  const columns = headerRow === undefined ? undefined : { headerRow, cols }
 
   const result = await previewImport(auth.db, {
     orgId: auth.orgId,
@@ -58,10 +84,13 @@ export async function startImport(_prev: ImportFormState, formData: FormData): P
     bytes: new Uint8Array(await file.arrayBuffer()),
     asOf,
     defaultCreditDays: parsed.data.creditDays,
+    columns,
+    rememberColumns: formData.get('rememberColumns') === 'on',
+    chooseColumns: formData.get('chooseColumns') === '1',
   })
-  if (!result.ok) return { error: result.error }
+  if (!result.ok) return { error: result.error, columns: result.chooseColumns }
   revalidatePath('/imports')
-  redirect(`/imports/${result.batchId}`)
+  redirect(`/imports/${result.batchId}${result.columnsFrom === 'saved' ? '?columns=saved' : ''}`)
 }
 
 export async function commitImportAction(_prev: ImportFormState, formData: FormData): Promise<ImportFormState> {

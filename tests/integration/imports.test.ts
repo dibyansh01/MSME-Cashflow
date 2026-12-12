@@ -96,6 +96,7 @@ afterAll(async () => {
     "Customer",
     "ImportRow",
     "ImportBatch",
+    "ImportMapping",
   ]) {
     await q(`DELETE FROM "${t}" WHERE "organizationId" IN ($1, $2, $3)`, [org, otherOrg, matchOrg]);
   }
@@ -276,7 +277,7 @@ describe("files without bill numbers, other encodings", () => {
 });
 
 describe("bad files", () => {
-  it("empty, unsupported type, no header row", async () => {
+  it("empty, unsupported type; no header row opens the column picker", async () => {
     expect(await preview("x.csv", "CUSTOMER_OUTSTANDING", org, new Uint8Array())).toEqual({
       ok: false,
       error: "The file is empty.",
@@ -290,7 +291,11 @@ describe("bad files", () => {
       org,
       new TextEncoder().encode("a,b\n1,2\n")
     );
-    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/header row/) });
+    expect(r).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/Couldn't find the column headings/),
+      chooseColumns: { rows: [["a", "b"], ["1", "2"]], guess: null },
+    });
   });
 });
 
@@ -528,5 +533,101 @@ describe("party matching (P3-T3)", () => {
     const kaveri = await q(`SELECT count(*)::int AS n FROM "Invoice" WHERE "customerId" = $1`, [`${matchOrg}-kaveri`]);
     expect(kaveri[0].n).toBe(2);
     expect(await rollbackImport(matchOrg, me, p1.batchId)).toMatchObject({ ok: true });
+  });
+});
+
+describe("choosing and remembering columns (P3-T1b)", () => {
+  const odd = new TextEncoder().encode(
+    "Sharma Traders\nKhata,Bill,Bakaya Rs,Mudat\nGupta Hardware,INV/1,\"1,85,000.00\",12-10-2026\nMehta Steel,INV/2,\"64,500.50\",19-11-2026\n"
+  );
+  const base = (organizationId: string) => ({
+    orgId: organizationId,
+    actorId: me,
+    kind: "VENDOR_OUTSTANDING" as const,
+    fileName: "odd.csv",
+    bytes: odd,
+    asOf,
+    defaultCreditDays: 30,
+  });
+  const columns = { headerRow: 1, cols: { party: 0, ref: 1, amount: 2, dueDate: 3 } };
+
+  it("asks for columns when headings aren't found; remembers the choice for the next file; only for this company", async () => {
+    const db = getTenantClient(matchOrg);
+    const first = await previewImport(db, base(matchOrg));
+    expect(first).toMatchObject({ ok: false, error: expect.stringMatching(/Couldn't find the column headings/) });
+    if (first.ok) throw new Error("unexpected");
+    expect(first.chooseColumns!.rows[1]).toEqual(["Khata", "Bill", "Bakaya Rs", "Mudat"]);
+    expect(first.chooseColumns!.guess).toBeNull();
+    expect(await q(`SELECT count(*)::int AS n FROM "ImportBatch" WHERE "organizationId" = $1 AND kind = 'VENDOR_OUTSTANDING'`, [matchOrg])).toEqual([{ n: 0 }]);
+
+    // A bad choice shows the picker again with the problem.
+    const bad = await previewImport(db, { ...base(matchOrg), columns: { headerRow: 1, cols: { party: 0 } } });
+    expect(bad).toMatchObject({ ok: false, error: "Choose the column with the amount.", chooseColumns: { guess: { headerRow: 1 } } });
+
+    const chosen = await previewImport(db, { ...base(matchOrg), columns, rememberColumns: true });
+    expect(chosen).toMatchObject({ ok: true, readyCount: 2, columnsFrom: "chosen" });
+    const saved = await q(`SELECT kind, signature, columns FROM "ImportMapping" WHERE "organizationId" = $1`, [matchOrg]);
+    expect(saved).toEqual([{ kind: "VENDOR_OUTSTANDING", signature: "khata|bill|bakaya rs|mudat", columns: columns.cols }]);
+
+    // The next upload of this layout needs no choosing.
+    const again = await previewImport(db, base(matchOrg));
+    expect(again).toMatchObject({ ok: true, readyCount: 2, columnsFrom: "saved" });
+    // Asking to choose starts from the saved columns; choosing again updates (never duplicates) them.
+    const ask = await previewImport(db, { ...base(matchOrg), chooseColumns: true });
+    expect(ask).toMatchObject({ ok: false, chooseColumns: { guess: columns } });
+    const changed = { headerRow: 1, cols: { party: 0, amount: 2 } };
+    expect(await previewImport(db, { ...base(matchOrg), columns: changed, rememberColumns: true })).toMatchObject({ ok: true });
+    expect(await q(`SELECT columns FROM "ImportMapping" WHERE "organizationId" = $1`, [matchOrg])).toEqual([{ columns: changed.cols }]);
+    // Customers' files are a different kind: the vendor layout isn't applied to them.
+    expect(await previewImport(db, { ...base(matchOrg), kind: "CUSTOMER_OUTSTANDING" })).toMatchObject({ ok: false });
+    // Another company never gets this company's layout.
+    expect(await previewImport(getTenantClient(otherOrg), base(otherOrg))).toMatchObject({ ok: false, chooseColumns: { guess: null } });
+  });
+
+  it("the upload form's column fields reach the preview", async () => {
+    vi.mocked(getServerSession).mockResolvedValue({
+      user: { id: me, role: "OWNER", organizationId: otherOrg },
+    } as unknown as Session);
+    const f = new FormData();
+    for (const [k, v] of Object.entries({ kind: "VENDOR_OUTSTANDING", asOf: "2026-12-07", creditDays: "30", col_headerRow: "1", col_party: "0", col_amount: "2", col_ref: "1", col_dueDate: "3", col_billDate: "", col_overdue: "" }))
+      f.set(k, v);
+    f.set("file", new Blob([odd]), "odd.csv");
+    const asked = new FormData();
+    for (const [k, v] of f.entries()) if (!k.startsWith("col_")) asked.set(k, v);
+    const prompt = await startImport({}, asked);
+    expect(prompt.columns?.rows[1]).toEqual(["Khata", "Bill", "Bakaya Rs", "Mudat"]);
+    const done = await startImport({}, f).catch((e: { url?: string }) => e.url);
+    expect(done).toMatch(/^\/imports\//);
+    // "Remember" was not ticked: nothing saved for this company.
+    expect(await q(`SELECT count(*)::int AS n FROM "ImportMapping" WHERE "organizationId" = $1`, [otherOrg])).toEqual([{ n: 0 }]);
+    // Whitespace is "not chosen", never column 0.
+    f.set("col_amount", "  ");
+    expect((await startImport({}, f)).columns).toBeDefined();
+    f.set("col_amount", "abc");
+    expect((await startImport({}, f)).error).toBe("Choose the columns again.");
+  });
+
+  it("remembering twice at once saves one layout; a data row picked as headings is not remembered", async () => {
+    const third = `it-imp-third-${randomUUID()}`;
+    await q(`INSERT INTO "Organization" (id, name) VALUES ($1, 'Third')`, [third]);
+    try {
+      const db = getTenantClient(third);
+      const results = await Promise.all([
+        previewImport(db, { ...base(third), columns, rememberColumns: true }),
+        previewImport(db, { ...base(third), columns, rememberColumns: true }),
+      ]);
+      expect(results.every((r) => r.ok)).toBe(true);
+      expect(await q(`SELECT count(*)::int AS n FROM "ImportMapping" WHERE "organizationId" = $1`, [third])).toEqual([{ n: 1 }]);
+
+      // Row 3 (a bill) chosen as the "heading row": the preview works, nothing new is remembered.
+      const dataRow = { headerRow: 2, cols: { party: 0, amount: 2 } };
+      expect(await previewImport(db, { ...base(third), columns: dataRow, rememberColumns: true })).toMatchObject({ ok: true });
+      const saved = await q(`SELECT signature FROM "ImportMapping" WHERE "organizationId" = $1`, [third]);
+      expect(saved).toEqual([{ signature: "khata|bill|bakaya rs|mudat" }]);
+    } finally {
+      for (const t of ["ImportRow", "ImportBatch", "ImportMapping"])
+        await q(`DELETE FROM "${t}" WHERE "organizationId" = $1`, [third]);
+      await q(`DELETE FROM "Organization" WHERE id = $1`, [third]);
+    }
   });
 });

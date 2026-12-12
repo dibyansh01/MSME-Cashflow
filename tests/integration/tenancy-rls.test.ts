@@ -74,6 +74,7 @@ const DELEGATES: Record<(typeof TENANT_MODELS)[number], string> = {
   PaymentPromise: "paymentPromise",
   ImportBatch: "importBatch",
   ImportRow: "importRow",
+  ImportMapping: "importMapping",
   Vendor: "vendor",
   ExpenseCategory: "expenseCategory",
   Expense: "expense",
@@ -139,6 +140,11 @@ async function seedOrg(db: Client, f: OrgFixture, name: string) {
     `INSERT INTO "ImportRow" (id, "organizationId", "batchId", "rowNumber", status) VALUES ($1, $2, $3, 1, 'READY')`,
     [f.importRowId, f.orgId, f.importBatchId]
   );
+  await db.query(
+    `INSERT INTO "ImportMapping" (id, "organizationId", kind, signature, columns, "createdById", "updatedAt")
+     VALUES ($1, $2, 'CUSTOMER_OUTSTANDING', $3, '{"party": 0, "amount": 1}', 'it-user', now())`,
+    [`${f.importRowId}-map`, f.orgId, `party|amount|${f.orgId}`]
+  );
   await db.query(`INSERT INTO "Vendor" (id, "organizationId", name) VALUES ($1, $2, $3)`, [
     f.vendorId,
     f.orgId,
@@ -187,6 +193,7 @@ async function removeOrg(db: Client, orgId: string) {
     "PaymentPromise",
     "ImportRow",
     "ImportBatch",
+    "ImportMapping",
     "PaymentEntry",
     "FollowUp",
     "Invoice",

@@ -13,11 +13,11 @@ export default async function ImportPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ show?: string }>
+  searchParams: Promise<{ show?: string; columns?: string }>
 }) {
   const { db } = await requirePagePermission('data:import')
   const { id } = await params
-  const show = (await searchParams).show
+  const { show, columns: columnsFrom } = await searchParams
   const filter = (ROW_STATUSES as readonly string[]).includes(show ?? '') ? (show as RowStatus) : undefined
   const [found, names] = await Promise.all([getBatch(db, id, filter), namesToCheck(db, id)])
   if (!found) notFound()
@@ -74,6 +74,17 @@ export default async function ImportPage({
       )}
 
       <BatchActions batchId={batch.id} status={batch.status} readyCount={batch.readyCount} readyTotal={batch.readyTotal} />
+
+      {batch.status === 'PREVIEWED' && (
+        <p className="text-sm text-gray-500">
+          {columnsFrom === 'saved' && 'Columns: as you chose before for files with these headings. '}
+          Wrong party or amount column?{' '}
+          <Link href="/imports/new?choose=1" className="text-primary underline">
+            Upload again and choose the columns
+          </Link>{' '}
+          (then discard this preview).
+        </p>
+      )}
 
       {toFix > 0 && (
         <p className="text-sm">

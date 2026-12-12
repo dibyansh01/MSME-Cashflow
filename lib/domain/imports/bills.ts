@@ -4,7 +4,7 @@
  * importer. Turning a file into rows of cells lives in lib/imports/readRows.ts.
  */
 import { d, isPositive, MoneyError, type Decimal } from "@/lib/money";
-import { addDays, dateOnlyFromCell, parseDateOnly } from "@/lib/utils/date";
+import { addDays, dateOnlyFromCell, formatDateOnly, parseDateOnly } from "@/lib/utils/date";
 
 export type Cell = string | Date | null;
 export type BillKind = "receivable" | "payable";
@@ -55,16 +55,71 @@ const ALIASES = {
   overdue: ["overdue by days", "overdue by", "overdue days", "overdue"],
 } as const;
 
-type Field = keyof typeof ALIASES;
+export type Field = keyof typeof ALIASES;
+/** Fields in the order the column picker shows them; party and amount are required. */
+export const FIELDS: readonly Field[] = ["party", "amount", "ref", "billDate", "dueDate", "overdue"];
+export const REQUIRED_FIELDS: readonly Field[] = ["party", "amount"];
+/** Rows searched for the header, and shown in the column picker. */
+export const HEADER_SEARCH_ROWS = 20;
+
+/** Which row is the header (0-based) and which column (0-based) holds each field. */
+export type Columns = { headerRow: number; cols: Partial<Record<Field, number>> };
 
 const norm = (c: Cell) =>
   typeof c === "string" ? c.trim().toLowerCase().replace(/\s+/g, " ") : "";
+
+/**
+ * The header row's identity, for remembering a person's column choice (P3-T1b): its cells,
+ * normalised, trailing empty cells dropped, joined by "|". Same layout → same signature.
+ */
+export function headerSignature(row: Cell[]): string {
+  const cells = row.map(norm);
+  while (cells.length && !cells[cells.length - 1]) cells.pop();
+  // Cut by characters, not UTF-16 units, so a cut never splits a character.
+  return Array.from(cells.join("|")).slice(0, 500).join("");
+}
+
+/**
+ * True when a row reads like column headings: some text, and no cell that is a date or an
+ * amount. Only such a row is remembered, so a saved layout never holds a line of the file's data.
+ */
+export function looksLikeHeadings(row: Cell[]): boolean {
+  const filled = row.filter((c) => c instanceof Date || (typeof c === "string" && c.trim()));
+  if (!filled.length) return false;
+  return filled.every(
+    (c) =>
+      typeof c === "string" &&
+      !parseDateOnly(c.trim()) &&
+      parseAmount(c, "receivable") === null &&
+      !/^\d/.test(c.trim())
+  );
+}
+
+/** A person's (or a saved) column choice is usable for these rows; returns a plain problem otherwise. */
+export function checkColumns(rows: Cell[][], c: Columns): string | null {
+  if (!Number.isInteger(c.headerRow) || c.headerRow < 0 || c.headerRow >= Math.min(rows.length, HEADER_SEARCH_ROWS))
+    return "Choose the row that has the column headings.";
+  for (const f of REQUIRED_FIELDS)
+    if (c.cols[f] === undefined) return f === "party" ? "Choose the column with the party name." : "Choose the column with the amount.";
+  const width = Math.max(...rows.slice(0, HEADER_SEARCH_ROWS + 50).map((r) => r.length), 0);
+  const used = Object.values(c.cols).filter((v): v is number => v !== undefined);
+  if (used.some((v) => !Number.isInteger(v) || v < 0 || v >= width)) return "A chosen column isn't in the file.";
+  if (new Set(used).size !== used.length) return "Each column can be used for one thing only.";
+  return null;
+}
+
+/** The first rows as text, for the column picker (dates as "12 Oct 2026"). */
+export function sampleRows(rows: Cell[][], n = HEADER_SEARCH_ROWS, maxCols = 30): string[][] {
+  return rows.slice(0, n).map((r) =>
+    r.slice(0, maxCols).map((c) => (c instanceof Date ? formatDateOnly(dateOnlyFromCell(c)) : (c ?? "").slice(0, 80)))
+  );
+}
 
 /** Finds the header row (first 20 rows) and the column of each field. */
 export function findHeader(
   rows: Cell[][]
 ): { row: number; cols: Partial<Record<Field, number>> } | null {
-  for (let r = 0; r < Math.min(rows.length, 20); r++) {
+  for (let r = 0; r < Math.min(rows.length, HEADER_SEARCH_ROWS); r++) {
     const cells = rows[r].map(norm);
     const cols: Partial<Record<Field, number>> = {};
     for (const field of Object.keys(ALIASES) as Field[]) {
@@ -129,9 +184,14 @@ const NOT_A_BILL =
 
 export function parseBills(
   rows: Cell[][],
-  opts: { kind: BillKind; asOf: Date; defaultCreditDays: number }
+  /** `columns`: use these instead of finding the header (a person's or a saved choice, P3-T1b). */
+  opts: { kind: BillKind; asOf: Date; defaultCreditDays: number; columns?: Columns }
 ): ParseResult {
-  const header = findHeader(rows);
+  if (opts.columns) {
+    const problem = checkColumns(rows, opts.columns);
+    if (problem) return { ok: false, error: problem };
+  }
+  const header = opts.columns ? { row: opts.columns.headerRow, cols: opts.columns.cols } : findHeader(rows);
   if (!header) {
     return {
       ok: false,

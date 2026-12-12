@@ -15,6 +15,11 @@ Load your outstanding bills from Tally or Busy instead of typing them one by one
 
 **Nothing is saved yet.** You see a preview first.
 
+### If the app can't find the columns / कॉलम चुनें
+Some exports have different headings (for example *Khata* instead of *Party's Name*). Then, under the form, the app shows the first rows of your file. Choose the **row with the column headings**, then which column has the **party name** and the **pending amount** (both needed), and, if the file has them, the bill no., bill date, due date and overdue days. Keep **Remember these columns** ticked: the next file with the same headings is read straight away. Press **Preview with these columns**.
+
+Picked the wrong column? On the preview, press **Upload again and choose the columns**, then discard the old preview.
+
 ## 3. Check the preview
 Every line of the file gets one status:
 

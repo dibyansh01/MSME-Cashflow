@@ -503,11 +503,29 @@ DROP TYPE "ImportKind";
 DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261212090000_import_framework';
 ```
 
+## 2026-12-12: `20261212150000_import_mappings` (Task `P3-T1b`) [HUMAN GATE]
+
+- **Objective:** remember the columns a person chose for a file layout. New table `ImportMapping` (organization, kind, header signature, chosen column numbers as JSON object), unique per organization + kind + signature. CHECKs on signature length and JSON shape; RLS; app-role grants; nothing for `anon`/`authenticated`.
+- **Safety assessment:** additive only, one new empty table. Stores no file contents.
+- **Verified:** applied on dev, test and the rehearsal copy; no drift; rollback SQL tested in a transaction; RLS tests include the table; integration tests cover choose, remember, reuse and another company.
+- **Deploy order:** migration first, then this app version. The previous version ignores the table.
+- **Production check after deploy:**
+  ```sql
+  SELECT relrowsecurity FROM pg_class WHERE relname = 'ImportMapping';  -- true
+  ```
+
+### Rollback SQL
+```sql
+-- Rollback 20261212150000_import_mappings (deploy the previous app version first). Saved column choices are lost.
+DROP TABLE "ImportMapping";
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261212150000_import_mappings';
+```
+
 ## Production upgrade: rehearsal and procedure (2026-12-12)
 
 **State of Supabase on 2026-12-12** (read-only `prisma migrate status`):
 - Applied up to `20261022203000_tenancy_foundation`.
-- **10 pending**, `tenancy_hardening` → `import_framework`.
+- **10 pending** at the time of the check, `tenancy_hardening` → `import_framework`; **11** now, with `import_mappings` (additive; applied to the rehearsal copy too).
 - The live app (`main`) is 86+ commits behind `dev`.
 
 **Rehearsal, all passed.** It ran on a local copy built to the same migration state, with Supabase-like `anon` and `authenticated` roles. The copy held 2 companies, 200 invoices (29 stored as OVERDUE), 200 payments, 80 invoices with paid amounts but no payment rows, vendors and expenses.

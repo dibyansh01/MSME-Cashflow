@@ -48,3 +48,8 @@ No new dependency (ExcelJS was already used by exports). The migration `20261212
 - Imported invoices have no GST split and no original amount. The cash plan doesn't need either; GST reports should ignore imported bills (they have `importBatchId` set).
 - Rollback is impossible once the bills are in use. That is deliberate: undoing receipts silently would lose money records.
 - Advances in the file are not imported yet, so a file's grand total equals the ready total minus the skipped advances (worked example in `docs/architecture/imports.md`).
+
+## Addendum 2026-12-12 (P3-T1b): column choice
+- When the header row can't be found (or the person asks), preview returns the file's first 20 rows and a guess instead of a batch; the person picks the heading row and the party/amount (required), bill no., bill date, due date and overdue columns. The upload form keeps the file selected and sends it again with the choice, so **the raw file is still never stored**.
+- The choice can be remembered per organization and file kind, keyed by the header signature (`ImportMapping`). A remembered layout is used before the automatic header search; asking to choose starts from it, and choosing again replaces it.
+- Alternatives rejected: storing the uploaded cells until mapping is done (keeps customer data we don't need); client-side parsing (would ship ExcelJS to the browser).
