@@ -39,7 +39,11 @@ export type PreviewResult =
 
 export type CommitResult =
   | { ok: true; created: number; newParties: number; total: Decimal }
-  | { ok: false; error: "NOT_FOUND" | "NOT_PREVIEWED" | "NOTHING_TO_IMPORT" | "CONFLICT" };
+  | { ok: false; error: "NOT_FOUND" | "NOT_PREVIEWED" | "NOTHING_TO_IMPORT" | "CONFLICT" | "PARTY_GONE" };
+
+export type MatchResult =
+  | { ok: true; rows: number; partyName: string | null }
+  | { ok: false; error: "NOT_FOUND" | "NOT_PREVIEWED" | "PARTY_NOT_FOUND" | "NO_ROWS" };
 
 export type RollbackResult =
   | { ok: true; deletedBills: number; deletedParties: number }
@@ -165,6 +169,44 @@ export async function commitImport(orgId: string, actorId: string, batchId: stri
 
       // New parties, named as in the file (first spelling seen).
       const partyIds = new Map(now.existingParties);
+      // Names the person matched to an existing party (P3-T3): that party must still exist.
+      const matched = new Map<string, string>();
+      for (const r of toCreate) if (r.data.matchedPartyId) matched.set(r.data.partyKey, r.data.matchedPartyId);
+      if (matched.size) {
+        const ids = [...new Set(matched.values())];
+        const found: { id: string }[] = isVendor(kind)
+          ? await tx.vendor.findMany({ where: { id: { in: ids } }, select: { id: true } })
+          : await tx.customer.findMany({ where: { id: { in: ids } }, select: { id: true } });
+        if (found.length !== ids.length) throw new Refused({ ok: false, error: "PARTY_GONE" });
+        for (const [key, id] of matched) partyIds.set(key, id);
+      }
+      // A matched name's bills were keyed under the file's spelling, so an earlier import under
+      // another spelling (or a bill typed in) isn't caught by billKey: also skip a bill whose number
+      // the chosen party already has.
+      const sameNumber = new Set<string>();
+      if (matched.size) {
+        const ids = [...new Set(matched.values())];
+        const have: { partyId: string; invoiceNo: string }[] = isVendor(kind)
+          ? (await tx.vendorInvoice.findMany({ where: { vendorId: { in: ids } }, select: { vendorId: true, invoiceNo: true } })).map(
+              (b: { vendorId: string; invoiceNo: string }) => ({ partyId: b.vendorId, invoiceNo: b.invoiceNo })
+            )
+          : (await tx.invoice.findMany({ where: { customerId: { in: ids } }, select: { customerId: true, invoiceNo: true } })).map(
+              (b: { customerId: string; invoiceNo: string }) => ({ partyId: b.customerId, invoiceNo: b.invoiceNo })
+            );
+        for (const b of have) sameNumber.add(`${b.partyId}|${b.invoiceNo.trim().toLowerCase()}`);
+      }
+      const repeatsByNumber = toCreate.filter(
+        (r) => r.data.matchedPartyId && r.data.ref && sameNumber.has(`${r.data.matchedPartyId}|${r.data.ref.trim().toLowerCase()}`)
+      );
+      if (repeatsByNumber.length) {
+        await tx.importRow.updateMany({
+          where: { id: { in: repeatsByNumber.map((r) => r.id) } },
+          data: { status: "DUPLICATE", message: "this party already has a bill with this number; skipped" },
+        });
+        const skip = new Set(repeatsByNumber.map((r) => r.id));
+        toCreate.splice(0, toCreate.length, ...toCreate.filter((r) => !skip.has(r.id)));
+        if (toCreate.length === 0) throw new Refused({ ok: false, error: "NOTHING_TO_IMPORT" });
+      }
       const newNames = new Map<string, string>();
       const createdParties: { id: string; name: string }[] = [];
       for (const r of toCreate) if (!partyIds.has(r.data.partyKey) && !newNames.has(r.data.partyKey)) newNames.set(r.data.partyKey, r.data.party);
@@ -214,6 +256,7 @@ export async function commitImport(orgId: string, actorId: string, batchId: stri
           bills: ids.length,
           total,
           newParties: createdParties,
+          matchedParties: [...matched].map(([key, id]) => ({ fileName: toCreate.find((r) => r.data.partyKey === key)!.data.party, id })),
           billIds: ids.map((b) => b.id),
         },
       });
@@ -234,6 +277,54 @@ export async function commitImport(orgId: string, actorId: string, batchId: stri
     if ((e as { code?: string })?.code === "P2002") return { ok: false, error: "CONFLICT" };
     throw e;
   }
+}
+
+const NEW_OR_MATCHED = /^(new party|same as .* \(your choice\))/;
+
+/**
+ * P3-T3: the person says a new name in a previewed file is an existing party (partyId), or undoes
+ * that (null). Changes only the staged rows of that name; commit then uses the party.
+ */
+export async function matchParty(
+  orgId: string,
+  batchId: string,
+  key: string,
+  partyId: string | null
+): Promise<MatchResult> {
+  return withTenantTransaction(orgId, async (tx) => {
+    const batch = await tx.importBatch.findUnique({ where: { id: batchId }, select: { kind: true } });
+    if (!batch) return { ok: false, error: "NOT_FOUND" } as const;
+    // Lock the batch row so a commit can't read the rows halfway through this change.
+    const open = await tx.importBatch.updateMany({ where: { id: batchId, status: "PREVIEWED" }, data: { status: "PREVIEWED" } });
+    if (open.count !== 1) return { ok: false, error: "NOT_PREVIEWED" } as const;
+    let party: { id: string; name: string } | null = null;
+    if (partyId) {
+      const where = { id: partyId };
+      party = isVendor(batch.kind as BillImportKind)
+        ? await tx.vendor.findUnique({ where, select: { id: true, name: true } })
+        : await tx.customer.findUnique({ where, select: { id: true, name: true } });
+      if (!party) return { ok: false, error: "PARTY_NOT_FOUND" } as const;
+    }
+    const rows: { id: string; data: StagedBill; message: string | null }[] = await tx.importRow.findMany({
+      where: { batchId, status: "READY", data: { path: ["partyKey"], equals: key } },
+      select: { id: true, data: true, message: true },
+    });
+    const mine = rows.filter((r) => r.data.partyId === null);
+    if (!mine.length) return { ok: false, error: "NO_ROWS" } as const;
+    for (const r of mine) {
+      const data: StagedBill = { ...r.data };
+      delete data.matchedPartyId;
+      delete data.matchedPartyName;
+      if (party) Object.assign(data, { matchedPartyId: party.id, matchedPartyName: party.name });
+      const label = party ? `same as ${party.name} (your choice)` : "new party";
+      await tx.importRow.update({
+        where: { id: r.id },
+        // A function, so "$&" etc. in a party name is not read as a replacement pattern.
+        data: { data, message: (r.message ?? "new party").replace(NEW_OR_MATCHED, () => label) },
+      });
+    }
+    return { ok: true, rows: mine.length, partyName: party?.name ?? null } as const;
+  });
 }
 
 /** Deletes everything a committed batch created, if nothing has been recorded against it. */

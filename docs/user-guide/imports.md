@@ -29,11 +29,14 @@ Click a count to see only those lines. **Download the lines that won't be import
 
 **Worked example:** a Bills Receivable file has 9 bills worth ₹12,61,550.50 and one advance of ₹25,000. The preview shows 9 Ready (₹12,61,550.50) and 1 Skipped. The file's Grand Total of ₹12,36,550.50 is 12,61,550.50 − 25,000.
 
+### Check these names / नाम जाँचें
+If a name in the file is not exactly like one of your customers (or vendors) but looks close, for example *Kaveri Builders* in the file and *M/s Kaveri Builders Pvt. Ltd.* in the app, the preview asks you. For each name choose **Same as …** if it is the same firm, or **Create a new customer**, then press **Save**. Nothing is joined unless you choose it. You can change your choice until you import.
+
 ## 4. Import, or discard
 - **Import N bills** creates the bills and any new parties in one go, for example: *"Imported 9 bills (₹12,61,550.50), 4 new parties."* The import is recorded in the Audit Log.
 - **Discard preview** throws the preview away. Nothing was saved.
 
-Existing customers and vendors are matched by name, ignoring capitals and extra spaces.
+Existing customers and vendors with exactly the same name (ignoring capitals and extra spaces) are used automatically. Close names are only suggested; see *Check these names*.
 
 ## 5. Undo an import / आयात वापस लें
 Open the import and tick **"Yes, remove the bills from this import"**, then press **Undo import**. This removes its bills, and any customers or vendors it created that nothing else uses.

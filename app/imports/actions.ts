@@ -5,8 +5,15 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { authorize } from '@/lib/auth/guard'
 import { parseDateOnly, todayIST } from '@/lib/utils/date'
-import { commitImport, discardImport, MAX_IMPORT_BYTES, previewImport, rollbackImport } from '@/lib/services/importService'
-import { commitMessage, rollbackMessage } from './messages'
+import {
+  commitImport,
+  discardImport,
+  matchParty,
+  MAX_IMPORT_BYTES,
+  previewImport,
+  rollbackImport,
+} from '@/lib/services/importService'
+import { commitMessage, matchMessage, rollbackMessage } from './messages'
 
 export type ImportFormState = { error?: string; message?: string; success?: boolean }
 
@@ -20,6 +27,10 @@ const StartInput = z.object({
     .max(365, 'Credit days: 0 to 365'),
 })
 const BatchInput = z.object({ batchId: z.string().min(1).max(100) })
+const MatchInput = BatchInput.extend({
+  partyKey: z.string().min(1).max(300),
+  partyId: z.string().max(100),
+})
 
 /** Upload → preview. On success, opens the preview page. */
 export async function startImport(_prev: ImportFormState, formData: FormData): Promise<ImportFormState> {
@@ -95,4 +106,20 @@ export async function discardImportAction(_prev: ImportFormState, formData: Form
   revalidatePath('/imports')
   revalidatePath(`/imports/${parsed.data.batchId}`)
   return done ? { success: true, message: 'Preview discarded. Nothing was imported.' } : { error: 'This import was already committed or discarded.' }
+}
+
+/** P3-T3: a new name in the file is an existing customer/vendor (partyId), or really new (''). */
+export async function matchPartyAction(_prev: ImportFormState, formData: FormData): Promise<ImportFormState> {
+  const auth = await authorize('data:import')
+  if (!auth.ok) return { error: auth.error }
+  const parsed = MatchInput.safeParse({
+    batchId: formData.get('batchId'),
+    partyKey: formData.get('partyKey'),
+    partyId: formData.get('partyId') ?? '',
+  })
+  if (!parsed.success) return { error: 'Choose an option and try again.' }
+  const { batchId, partyKey, partyId } = parsed.data
+  const r = await matchParty(auth.orgId, batchId, partyKey, partyId || null)
+  if (r.ok) revalidatePath(`/imports/${batchId}`)
+  return r.ok ? { success: true, message: matchMessage(r) } : { error: matchMessage(r) }
 }

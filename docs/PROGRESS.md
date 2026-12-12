@@ -40,7 +40,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ## Phase 3 — Import pipeline (weeks 9–11)
 - [~] P3-T1 Import framework: **part a done** 2026-12-12 (batches, staging, preview, commit, rollback by batch, idempotent bill identity, outstanding-bills kinds; ADR 0005). Part b: remembered column mappings and the other file kinds.
 - [ ] P3-T2 Parsers for Tally/Busy exports (needs real fixtures)
-- [ ] P3-T3 Party matching
+- [x] P3-T3 Party matching: done 2026-12-12 (exact → normalised → suggestions, never auto-joined; review list on the preview page; choice used at commit, audited)
 - [~] P3-T4 Import UI: **part a done** 2026-12-12 (upload, preview with filters, import, discard, undo, error CSV, empty state with Tally steps; Owner/Accounts). Part b: the column-mapping step, with P3-T1b.
 - [-] P3-T5 LLM-assisted mapping
 
@@ -88,6 +88,16 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-12: P3-T3 Party matching
+**What you get:** fewer duplicate customers when Tally spells a name differently from the app.
+- On the import preview, **Check these names / नाम जाँचें** lists names that are close to one of your customers (or vendors). Example: the file says *Kaveri Builders*, the app has *M/s Kaveri Builders Pvt. Ltd.*
+- For each, choose **Same as …** or **Create a new customer**, then Save. Nothing is joined unless you choose it, because joining two different firms would put one firm's bills on the other's account.
+- It ignores M/s, Pvt Ltd/Limited, punctuation, Shree/Shri/Sri, Engg/Engineering and small spelling differences. Names that only share a word like "Enterprises" or "Traders" are not suggested.
+- Undo of an import never removes the customer you matched to.
+- Re-importing a file where the name is spelt differently doesn't double a bill: if the customer you matched already has that bill number, the line is skipped.
+- Works with Hindi names too, and stays fast with thousands of customers.
+- **Checked:** 10 unit tests (names that must *not* be suggested, Hindi names, speed) and 3 database tests (choose, change your mind, commit, undo; a matched customer deleted before commit stops the import; re-import under another spelling). Cross-reviewed by a second model; its fixes are in.
 
 ### 2026-12-12: P3-T4a Import screens
 **What you get:** you can now load your Tally outstanding list yourself. Sidebar → **System → Import Data**.
