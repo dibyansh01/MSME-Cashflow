@@ -1,6 +1,11 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-12 — P3-T1b: column choice and remembered layouts [HUMAN GATE: migration, additive]
+- Kept ADR 0005's "never store the raw file": the column picker is filled from the preview call's response, and the same form (file still selected: submitted with startTransition, not a form action, which would reset it) is sent again with the choice.
+- `ImportMapping` keyed by org + kind + header signature; saved layouts are tried before the alias search; `chooseColumns` forces the picker starting from the saved layout.
+- Migration `20261212150000_import_mappings`: applied to dev/test/rehearsal, rollback tested in a transaction, RLS + grants checked. Production now 11 pending.
+
 ## 2026-12-12 — P3-T3: party matching
 - Pure `lib/domain/imports/matching.ts` (match name, core without generic trade words, Dice score, suggestions ≥ 0.75, best 3). No dependency added (hand-written Dice).
 - Suggestions computed at view time (`namesToCheck` in importReads), choice stored in staged row JSON (`matchedPartyId`), so no migration. `matchParty` locks the batch row (no-op update on PREVIEWED) to serialise with commit. Commit re-checks matched parties exist (PARTY_GONE) and audits `matchedParties`.

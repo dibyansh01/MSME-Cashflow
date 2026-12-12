@@ -10,10 +10,25 @@
  *            recorded against those bills (receipts, adjustments, credit notes, follow-ups,
  *            promises, vendor payments). One audit entry holds the deleted bills.
  *
+ *   columns  (P3-T1b) a layout the person mapped before (same header signature) is used first;
+ *            otherwise the header is found automatically. When it can't be, or the person asks,
+ *            preview returns the file's first rows so they can choose; their choice can be
+ *            remembered (ImportMapping). The file itself is never stored.
+ *
  * All writes run in withTenantTransaction; reads take the tenant-scoped client.
  */
 import { createHash } from "node:crypto";
-import { parseBills } from "@/lib/domain/imports/bills";
+import { z } from "zod";
+import {
+  checkColumns,
+  findHeader,
+  headerSignature,
+  HEADER_SEARCH_ROWS,
+  parseBills,
+  sampleRows,
+  type Cell,
+  type Columns,
+} from "@/lib/domain/imports/bills";
 import { partyKey, planBillImport, type StagedBill } from "@/lib/domain/imports/plan";
 import { rowsFromFile, UnsupportedFileError } from "@/lib/imports/readRows";
 import { add, d, zero, type Decimal } from "@/lib/money";
@@ -33,9 +48,46 @@ export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 /** Most rows staged from one file. */
 export const MAX_IMPORT_ROWS = 5000;
 
+/** What the column picker needs: the file's first rows and a starting guess. */
+export type ColumnsPrompt = { rows: string[][]; guess: Columns | null };
+
 export type PreviewResult =
-  | { ok: true; batchId: string; readyCount: number; readyTotal: Decimal; newParties: number }
-  | { ok: false; error: string };
+  | {
+      ok: true;
+      batchId: string;
+      readyCount: number;
+      readyTotal: Decimal;
+      newParties: number;
+      columnsFrom: "detected" | "saved" | "chosen";
+    }
+  | { ok: false; error: string; chooseColumns?: ColumnsPrompt };
+
+const SavedColumns = z.object({
+  party: z.number().int().min(0),
+  amount: z.number().int().min(0),
+  ref: z.number().int().min(0).optional(),
+  billDate: z.number().int().min(0).optional(),
+  dueDate: z.number().int().min(0).optional(),
+  overdue: z.number().int().min(0).optional(),
+});
+
+/** A layout this company mapped before whose header row appears in this file, if any. */
+async function savedColumns(db: Db | Tx, kind: BillImportKind, cells: Cell[][]): Promise<Columns | null> {
+  const saved: { signature: string; columns: unknown }[] = await db.importMapping.findMany({
+    where: { kind },
+    select: { signature: true, columns: true },
+  });
+  if (!saved.length) return null;
+  const bySignature = new Map(saved.map((m) => [m.signature, m.columns]));
+  for (let r = 0; r < Math.min(cells.length, HEADER_SEARCH_ROWS); r++) {
+    const hit = bySignature.get(headerSignature(cells[r]));
+    if (hit === undefined) continue;
+    const cols = SavedColumns.safeParse(hit);
+    const columns = cols.success ? { headerRow: r, cols: cols.data } : null;
+    if (columns && !checkColumns(cells, columns)) return columns;
+  }
+  return null;
+}
 
 export type CommitResult =
   | { ok: true; created: number; newParties: number; total: Decimal }
@@ -83,6 +135,12 @@ export async function previewImport(
     bytes: Uint8Array;
     asOf: Date;
     defaultCreditDays: number;
+    /** The person's column choice (from the column picker). */
+    columns?: Columns;
+    /** Save `columns` for files with the same header row. */
+    rememberColumns?: boolean;
+    /** Show the column picker even if the header is found. */
+    chooseColumns?: boolean;
   }
 ): Promise<PreviewResult> {
   if (input.bytes.byteLength === 0) return { ok: false, error: "The file is empty." };
@@ -96,12 +154,30 @@ export async function previewImport(
   }
   if (cells.length > MAX_IMPORT_ROWS) return { ok: false, error: `The file has more than ${MAX_IMPORT_ROWS} rows; split it.` };
 
+  const saved = input.columns ? null : await savedColumns(db, input.kind, cells);
+  const columns = input.columns ?? saved ?? undefined;
+  const prompt = (error: string): PreviewResult => {
+    const found = findHeader(cells);
+    return {
+      ok: false,
+      error,
+      chooseColumns: {
+        rows: sampleRows(cells),
+        guess: input.columns ?? saved ?? (found ? { headerRow: found.row, cols: found.cols } : null),
+      },
+    };
+  };
+  if (!input.columns && input.chooseColumns) return prompt("Choose which column holds what, then upload.");
+  if (!columns && !findHeader(cells))
+    return prompt("Couldn't find the column headings. Choose the heading row and columns below.");
+
   const parsed = parseBills(cells, {
     kind: isVendor(input.kind) ? "payable" : "receivable",
     asOf: input.asOf,
     defaultCreditDays: input.defaultCreditDays,
+    columns,
   });
-  if (!parsed.ok) return { ok: false, error: parsed.error };
+  if (!parsed.ok) return input.columns ? prompt(parsed.error) : { ok: false, error: parsed.error };
 
   const plan = planBillImport({ bills: parsed.bills, skipped: parsed.skipped, ...(await existingFor(db, input.kind)) });
   const fileSha256 = createHash("sha256").update(input.bytes).digest("hex");
@@ -119,6 +195,13 @@ export async function previewImport(
         createdById: input.actorId,
       },
     });
+    const signature = input.columns && input.rememberColumns ? headerSignature(cells[input.columns.headerRow]) : "";
+    if (input.columns && signature) {
+      const mapping = { kind: input.kind, signature };
+      const existing = await tx.importMapping.findFirst({ where: mapping, select: { id: true } });
+      if (existing) await tx.importMapping.update({ where: { id: existing.id }, data: { columns: input.columns.cols } });
+      else await tx.importMapping.create({ data: { ...mapping, columns: input.columns.cols, createdById: input.actorId } });
+    }
     if (plan.rows.length) {
       await tx.importRow.createMany({
         data: plan.rows.map((r) => ({
@@ -132,7 +215,14 @@ export async function previewImport(
     }
     return batch.id as string;
   });
-  return { ok: true, batchId, readyCount: plan.readyCount, readyTotal: plan.readyTotal, newParties: plan.newParties };
+  return {
+    ok: true,
+    batchId,
+    readyCount: plan.readyCount,
+    readyTotal: plan.readyTotal,
+    newParties: plan.newParties,
+    columnsFrom: input.columns ? "chosen" : saved ? "saved" : "detected",
+  };
 }
 
 /** Creates the batch's READY bills (and new parties) in one transaction. Commits at most once. */

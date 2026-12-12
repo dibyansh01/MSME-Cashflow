@@ -38,10 +38,10 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [x] PX-T1 `tools/pilot/` script: Tally export → one-page Weekly Cash Plan PDF (3 days max) (merged into dev 2026-12-11; cross-reviewed by Sonnet, no blockers)
 
 ## Phase 3 — Import pipeline (weeks 9–11)
-- [~] P3-T1 Import framework: **part a done** 2026-12-12 (batches, staging, preview, commit, rollback by batch, idempotent bill identity, outstanding-bills kinds; ADR 0005). Part b: remembered column mappings and the other file kinds.
+- [~] P3-T1 Import framework: **part a done** 2026-12-12 (batches, staging, preview, commit, rollback by batch, idempotent bill identity, outstanding-bills kinds; ADR 0005). **Part b (column choice, remembered per layout) done** 2026-12-12 (migration `import_mappings`). Left: the other file kinds (party master, bank balance), with real files.
 - [ ] P3-T2 Parsers for Tally/Busy exports (needs real fixtures)
 - [x] P3-T3 Party matching: done 2026-12-12 (exact → normalised → suggestions, never auto-joined; review list on the preview page; choice used at commit, audited)
-- [~] P3-T4 Import UI: **part a done** 2026-12-12 (upload, preview with filters, import, discard, undo, error CSV, empty state with Tally steps; Owner/Accounts). Part b: the column-mapping step, with P3-T1b.
+- [x] P3-T4 Import UI: **part a done** 2026-12-12 (upload, preview with filters, import, discard, undo, error CSV, empty state with Tally steps; Owner/Accounts). **Part b done** 2026-12-12: the column-choosing step.
 - [-] P3-T5 LLM-assisted mapping
 
 ## ⛔ Week-12 GO / NO-GO review (see playbook §6c) — [ ] decision recorded in DEVLOG
@@ -88,6 +88,15 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-12: P3-T1b Choose and remember columns
+**What you get:** files with unusual headings can be imported too.
+- If the app can't recognise the headings (for example *Khata*, *Bakaya Rs*), it shows the first rows of your file right under the upload form. Pick the row with the headings, the **party** and **amount** columns, and any of bill no., bill date, due date, overdue days.
+- **Remember these columns** (ticked by default): the next file with the same headings is read straight away, without asking.
+- On a preview, **Upload again and choose the columns** lets you fix a wrong guess.
+- Your file is still not stored; only the column choice is.
+- **Database:** new migration `import_mappings` (one new table, additive; rollback tested). **Production now has 11 pending migrations**; the procedure in `docs/runbooks/migrations.md` covers them all.
+- **Checked:** 4 unit tests and 3 database tests (asked when unknown, a bad choice asked again, remembered, reused, updated not duplicated, never shared with another company).
 
 ### 2026-12-12: P3-T3 Party matching
 **What you get:** fewer duplicate customers when Tally spells a name differently from the app.

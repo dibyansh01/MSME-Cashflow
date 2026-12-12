@@ -75,6 +75,16 @@ export default async function ImportPage({
 
       <BatchActions batchId={batch.id} status={batch.status} readyCount={batch.readyCount} readyTotal={batch.readyTotal} />
 
+      {batch.status === 'PREVIEWED' && (
+        <p className="text-sm text-gray-500">
+          Wrong party or amount column?{' '}
+          <Link href="/imports/new?choose=1" className="text-primary underline">
+            Upload again and choose the columns
+          </Link>{' '}
+          (then discard this preview).
+        </p>
+      )}
+
       {toFix > 0 && (
         <p className="text-sm">
           <a href={`/imports/${id}/errors`} className="text-primary underline">

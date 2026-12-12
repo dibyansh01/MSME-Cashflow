@@ -31,6 +31,7 @@ model Organization {
   vendorPayments     VendorPayment[]
   auditLogs          AuditLog[]
   importBatches      ImportBatch[]
+  importMappings     ImportMapping[]
   importRows         ImportRow[]
 }
 
@@ -589,6 +590,24 @@ model ImportBatch {
   vendorInvoices VendorInvoice[]
 
   @@index([organizationId, createdAt])
+}
+
+/// Columns a person chose for a file layout (P3-T1b), reused when a file with the same header
+/// row is uploaded again. `signature` = the header row's cells, normalised, joined by "|".
+/// `columns` = { "party": 2, "amount": 3, ... } (0-based column numbers). Never the file itself.
+model ImportMapping {
+  id             String     @id @default(uuid())
+  organizationId String
+  kind           ImportKind
+  signature      String
+  columns        Json
+  createdById    String
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, kind, signature])
 }
 
 /// A staged row of an import, with its outcome. `data` holds the normalised values (amounts as

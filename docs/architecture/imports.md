@@ -57,6 +57,15 @@ Header aliases and their priority order are listed in `bills.ts` (`ALIASES`). Th
 - Uploading the same file again: 9 DUPLICATE, nothing to import.
 - Rollback: 9 bills and 4 customers deleted. The existing Gupta Hardware stays.
 
+## Choosing columns (P3-T1b)
+Order for each upload: **remembered layout** (this company, this file kind, a row in the first 20 whose signature matches) → **automatic header search** (aliases like "Party's Name", "Pending Amount") → **ask**. Asking returns the first 20 rows (as text, at most 30 columns) and a guess; the form shows the column picker and sends the same file again with `col_headerRow`, `col_party`, `col_amount` (required), `col_ref`, `col_billDate`, `col_dueDate`, `col_overdue`, and `rememberColumns`. A bad choice ("Choose the column with the amount.", a column twice, a column outside the file) shows the picker again with the problem.
+
+- **Signature:** header cells normalised (trim, lower case, single spaces), trailing empty cells dropped, joined by "|". Example: `Khata | Bill | Bakaya Rs | Mudat` → `khata|bill|bakaya rs|mudat`.
+- A remembered layout that doesn't fit a file (a column past the file's width) is ignored, and the automatic search runs.
+- "Wrong party or amount column?" on a preview opens the upload with the picker (`/imports/new?choose=1`).
+
+Worked example (test `choosing and remembering columns`): a payables file with headings Khata, Bill, Bakaya Rs, Mudat isn't recognised, so the picker is shown. The owner picks A = party, B = bill no., C = amount, D = due date and ticks Remember: 2 bills ready (₹1,85,000.00 and ₹64,500.50). The next upload of the same layout previews straight away ("saved").
+
 ## Party matching (P3-T3)
 A name in the file joins an existing customer/vendor **automatically only when its partyKey is equal** (case, spaces, trailing dots). Anything looser is a suggestion the person confirms on the preview page (**Check these names**). We never join on a guess: joining two different firms puts one firm's bills on the other's account.
 

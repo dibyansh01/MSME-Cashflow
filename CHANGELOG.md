@@ -1,6 +1,7 @@
 # Changelog
 ## [Unreleased]
 ### Added
+- **P3-T1b: choose and remember columns** (migration `20261212150000_import_mappings`). When an upload's headings aren't recognised, the form shows the file's first rows and lets you pick the heading row and the party, amount, bill no., dates and overdue columns. Tick Remember and the next file with the same headings is read straight away. "Upload again and choose the columns" on a preview fixes a wrong guess. The file itself is still never stored.
 - **P3-T3: party matching on import.** The preview lists names in the file that look like an existing customer or vendor (ignoring M/s, Pvt Ltd, punctuation, Shree/Shri, small spelling differences) under **Check these names**. Choose **Same as …** or **Create new**; nothing is joined automatically. Commit uses the choice and records it in the audit log; undo never removes the matched party. No migration.
 - **P3-T4a: import screens** (`/imports`, sidebar **System → Import Data**; Owner and Accounts).
   - Upload a Tally/Busy Bills Receivable or Bills Payable file with the report date, then see every line as Ready, Already imported, Skipped or To fix, with counts you can click to filter.

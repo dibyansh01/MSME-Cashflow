@@ -81,7 +81,7 @@ Every action above that creates an invoice, vendor bill, expense or payment writ
 - Message helpers shared by actions live in plain modules (e.g. `app/promises/messages.ts`): anything exported from a server-action file becomes a callable endpoint, and `tests/unit/authz-guard.test.ts` refuses that.
 
 ### Imports (P3-T4)
-- `startImport(form)`: multipart `kind` (`CUSTOMER_OUTSTANDING` | `VENDOR_OUTSTANDING`), `file` (.xlsx/.csv, ≤ 5 MB, ≤ 5,000 rows), `asOf` (`YYYY-MM-DD`, not in the future, India time), `creditDays` (0–365, default 30). Creates a PREVIEWED batch and redirects to `/imports/[id]`. Nothing is written outside the batch tables.
+- `startImport(form)`: multipart `kind` (`CUSTOMER_OUTSTANDING` | `VENDOR_OUTSTANDING`), `file` (.xlsx/.csv, ≤ 5 MB, ≤ 5,000 rows), `asOf` (`YYYY-MM-DD`, not in the future, India time), `creditDays` (0–365, default 30). Optional (P3-T1b): `col_headerRow` (0–19) with `col_party`, `col_amount`, `col_ref`, `col_billDate`, `col_dueDate`, `col_overdue` (0–199 or empty), `rememberColumns=on`, `chooseColumns=1`. Creates a PREVIEWED batch and redirects to `/imports/[id]`; or returns `{ error, columns: { rows, guess } }` when columns must be chosen. Nothing is written outside the batch tables (and `ImportMapping` when remembering).
 - `commitImportAction(batchId)`: PREVIEWED → COMMITTED; creates bills and new parties; audited. Errors: not found, already committed/discarded, nothing to import, conflict (concurrent import).
 - `rollbackImportAction(batchId, confirm=on)`: COMMITTED → ROLLED_BACK; refused while receipts, payments, adjustments, credit notes, follow-ups or promises point at its bills; audited.
 - `discardImportAction(batchId)`: PREVIEWED → DISCARDED.
