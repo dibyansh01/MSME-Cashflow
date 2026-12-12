@@ -1,6 +1,10 @@
 # Changelog
 ## [Unreleased]
 ### Added
+- **P3-T4a: import screens** (`/imports`, sidebar **System → Import Data**; Owner and Accounts).
+  - Upload a Tally/Busy Bills Receivable or Bills Payable file with the report date, then see every line as Ready, Already imported, Skipped or To fix, with counts you can click to filter.
+  - Import, discard the preview, or undo a committed import (with a confirmation tick). Download the lines that won't be imported as a CSV with the reason for each.
+  - New permission `data:import`. No migration.
 - **P3-T1a: import framework** (migration `20261212090000_import_framework`, ADR 0005).
   - A Tally/Busy outstanding-bills file (customers or vendors, .xlsx or .csv) is previewed row by row first, showing ready, duplicate, skipped and error rows and the total. It is then committed in one go and can be rolled back as a whole while nothing has been recorded against its bills.
   - Uploading the same file again creates nothing twice. New parties are created, and existing ones are matched by name.

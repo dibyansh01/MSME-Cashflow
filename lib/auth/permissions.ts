@@ -38,6 +38,8 @@ export const PERMISSIONS = [
   "export:vendors",
   "export:expenses",
   "export:vendor-invoices",
+  // Data: import Tally/Busy files (P3-T4): Owner, Accounts
+  "data:import",
   // Administration
   "audit:view",
   "team:manage",

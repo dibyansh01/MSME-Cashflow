@@ -1,6 +1,14 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-12 — P3-T4a: import screens
+- Built `/imports` (list + empty state), `/imports/new` (upload form), `/imports/[id]` (counts as filters, rows, actions) and `/imports/[id]/errors` (CSV, formula-safe). Server actions in `app/imports/actions.ts`, all `authorize('data:import')`; reads in `lib/services/importReads.ts`; messages in a plain module so they are not endpoints.
+- New permission `data:import` (Owner, Accounts). Server-action body limit 6 MB for the upload.
+- Reused: importService (preview/commit/rollback/discard), formatINR, ui patterns from receipts/promises pages.
+- Production run on Supabase was attempted on the owner's request: the read-only `migrate status` showed 10 pending; the next step (backup + deploy against the production host) was refused by the session's permission guard, so it was not done. The owner runs the runbook procedure, or allows the production connection explicitly.
+- Mapping step of the plan's stepper deferred to P3-T1b.
+- Cross-review (Sonnet): no blockers. Fixed: result messages now stay visible after the page changes state; tests for another company's batch, double commit, discard and wrong file type; `csvCell` extracted with unit tests (plain negative numbers no longer prefixed); error CSV queries only non-ready rows; clearer credit-days and file-type messages.
+
 ## 2026-12-12 — Production rehearsal and P3-T1a import framework
 - The real Supabase state was behind my assumption: 9 pending, not 7, because tenancy_hardening and membership_role_enum were never applied there. I rehearsed on a copy built to that exact migration state, with data shaped to hit every conversion path (stored OVERDUE, payments versus opening receipts, two companies). It passed. Running it on Supabase was blocked by the permission system, so it's left to the owner, with the procedure in the runbook.
 - Imports: the pilot parser moved into `lib/domain/imports/bills.ts` (rule 3: one parser). `readRows` gained `rowsFromFile(name, bytes)` for uploads.

@@ -1,0 +1,98 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
+import { z } from 'zod'
+import { authorize } from '@/lib/auth/guard'
+import { parseDateOnly, todayIST } from '@/lib/utils/date'
+import { commitImport, discardImport, MAX_IMPORT_BYTES, previewImport, rollbackImport } from '@/lib/services/importService'
+import { commitMessage, rollbackMessage } from './messages'
+
+export type ImportFormState = { error?: string; message?: string; success?: boolean }
+
+const StartInput = z.object({
+  kind: z.enum(['CUSTOMER_OUTSTANDING', 'VENDOR_OUTSTANDING'], { message: 'Choose what the file contains' }),
+  asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose the date the report was taken'),
+  creditDays: z.coerce
+    .number({ message: 'Credit days must be a number' })
+    .int('Credit days must be a whole number')
+    .min(0, 'Credit days: 0 to 365')
+    .max(365, 'Credit days: 0 to 365'),
+})
+const BatchInput = z.object({ batchId: z.string().min(1).max(100) })
+
+/** Upload → preview. On success, opens the preview page. */
+export async function startImport(_prev: ImportFormState, formData: FormData): Promise<ImportFormState> {
+  const auth = await authorize('data:import')
+  if (!auth.ok) return { error: auth.error }
+
+  const parsed = StartInput.safeParse({
+    kind: formData.get('kind'),
+    asOf: formData.get('asOf'),
+    creditDays: formData.get('creditDays') || 30,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Please check the form' }
+  const file = formData.get('file')
+  if (!(file instanceof File) || file.size === 0) return { error: 'Choose a file to upload.' }
+  if (file.size > MAX_IMPORT_BYTES) return { error: 'The file is larger than 5 MB.' }
+  if (!/\.(xlsx|csv)$/i.test(file.name)) return { error: 'Upload an .xlsx or .csv file. Old .xls files: open and save as .xlsx first.' }
+  const asOf = parseDateOnly(parsed.data.asOf)
+  if (!asOf || asOf > todayIST()) return { error: 'The report date can’t be in the future.' }
+
+  const result = await previewImport(auth.db, {
+    orgId: auth.orgId,
+    actorId: auth.session.user.id,
+    kind: parsed.data.kind,
+    fileName: file.name,
+    bytes: new Uint8Array(await file.arrayBuffer()),
+    asOf,
+    defaultCreditDays: parsed.data.creditDays,
+  })
+  if (!result.ok) return { error: result.error }
+  revalidatePath('/imports')
+  redirect(`/imports/${result.batchId}`)
+}
+
+export async function commitImportAction(_prev: ImportFormState, formData: FormData): Promise<ImportFormState> {
+  const auth = await authorize('data:import')
+  if (!auth.ok) return { error: auth.error }
+  const parsed = BatchInput.safeParse({ batchId: formData.get('batchId') })
+  if (!parsed.success) return { error: 'Import not found.' }
+  const r = await commitImport(auth.orgId, auth.session.user.id, parsed.data.batchId)
+  if (r.ok) {
+    revalidatePath('/imports')
+    revalidatePath(`/imports/${parsed.data.batchId}`)
+    revalidatePath('/invoices')
+    revalidatePath('/vendor-invoices')
+    revalidatePath('/dashboard')
+  }
+  return r.ok ? { success: true, message: commitMessage(r) } : { error: commitMessage(r) }
+}
+
+export async function rollbackImportAction(_prev: ImportFormState, formData: FormData): Promise<ImportFormState> {
+  const auth = await authorize('data:import')
+  if (!auth.ok) return { error: auth.error }
+  const parsed = BatchInput.safeParse({ batchId: formData.get('batchId') })
+  if (!parsed.success) return { error: 'Import not found.' }
+  if (formData.get('confirm') !== 'on') return { error: 'Tick the box to confirm you want to remove these bills.' }
+  const r = await rollbackImport(auth.orgId, auth.session.user.id, parsed.data.batchId)
+  if (r.ok) {
+    revalidatePath('/imports')
+    revalidatePath(`/imports/${parsed.data.batchId}`)
+    revalidatePath('/invoices')
+    revalidatePath('/vendor-invoices')
+    revalidatePath('/dashboard')
+  }
+  return r.ok ? { success: true, message: rollbackMessage(r) } : { error: rollbackMessage(r) }
+}
+
+export async function discardImportAction(_prev: ImportFormState, formData: FormData): Promise<ImportFormState> {
+  const auth = await authorize('data:import')
+  if (!auth.ok) return { error: auth.error }
+  const parsed = BatchInput.safeParse({ batchId: formData.get('batchId') })
+  if (!parsed.success) return { error: 'Import not found.' }
+  const done = await discardImport(auth.orgId, parsed.data.batchId)
+  revalidatePath('/imports')
+  revalidatePath(`/imports/${parsed.data.batchId}`)
+  return done ? { success: true, message: 'Preview discarded. Nothing was imported.' } : { error: 'This import was already committed or discarded.' }
+}

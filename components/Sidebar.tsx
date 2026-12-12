@@ -19,7 +19,8 @@ import {
     ClipboardList,
     History,
     Wallet,
-    Handshake
+    Handshake,
+    Upload
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { can, type Permission } from '@/lib/auth/permissions'
@@ -62,6 +63,7 @@ const navGroups = [
     {
         title: 'System',
         items: [
+            { name: 'Import Data', href: '/imports', icon: Upload, permission: 'data:import' as Permission },
             { name: 'Audit Log', href: '/audit', icon: History, permission: 'audit:view' as Permission },
         ]
     },

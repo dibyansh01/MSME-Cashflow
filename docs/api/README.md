@@ -27,6 +27,7 @@ Specifications for server actions, route handlers, and export APIs.
 | `createExpense` | `app/expenses/actions.ts` | `expense:create` |
 | `addTeamMember` / `changeTeamRole` / `removeTeamMember` | `app/settings/team/actions.ts` | `team:manage` |
 | `changePassword` | `app/settings/password/actions.ts` | `account:password` |
+| `startImport` / `commitImportAction` / `rollbackImportAction` / `discardImportAction` | `app/imports/actions.ts` | `data:import` |
 
 Team actions (P1-T7b) validate input with zod, lock the organization's `Membership` rows (`SELECT … FOR UPDATE`) and apply `lib/auth/team.ts` rules (at least one Owner; no self-removal; no duplicates) in one transaction with an `AuditLog` row (`entity = 'Membership'`). Errors come back as `{ error }` with a plain message. `changePassword` requires the current password.
 
@@ -39,6 +40,7 @@ Every action above that creates an invoice, vendor bill, expense or payment writ
 | `/settings` | `account:password` (every role; shows Team to the Owner) |
 | `/settings/team` | `team:manage` (Owner only) |
 | `/settings/password` | `account:password` |
+| `/imports`, `/imports/new`, `/imports/[id]` | `data:import` (Owner, Accounts) |
 
 ## Route Handlers
 
@@ -77,3 +79,11 @@ Every action above that creates an invoice, vendor bill, expense or payment writ
 - `logPromise(formData)`: `customerId`, `amount` (`parseAmountInput`), `madeOn`, `promisedFor` (YYYY-MM-DD), optional `invoiceId` (must be this customer's), `assigneeId` (must be a member of the organization), `notes`. Audited (`PaymentPromise`).
 - `createFollowUpAction` (now zod-validated): with `status = PROMISED`, `promiseAmount` and `promisedFor` are required; the follow-up and the promise are saved in one transaction (a refused promise saves neither). The promise is assigned to the person logging it.
 - Message helpers shared by actions live in plain modules (e.g. `app/promises/messages.ts`): anything exported from a server-action file becomes a callable endpoint, and `tests/unit/authz-guard.test.ts` refuses that.
+
+### Imports (P3-T4)
+- `startImport(form)`: multipart `kind` (`CUSTOMER_OUTSTANDING` | `VENDOR_OUTSTANDING`), `file` (.xlsx/.csv, ≤ 5 MB, ≤ 5,000 rows), `asOf` (`YYYY-MM-DD`, not in the future, India time), `creditDays` (0–365, default 30). Creates a PREVIEWED batch and redirects to `/imports/[id]`. Nothing is written outside the batch tables.
+- `commitImportAction(batchId)`: PREVIEWED → COMMITTED; creates bills and new parties; audited. Errors: not found, already committed/discarded, nothing to import, conflict (concurrent import).
+- `rollbackImportAction(batchId, confirm=on)`: COMMITTED → ROLLED_BACK; refused while receipts, payments, adjustments, credit notes, follow-ups or promises point at its bills; audited.
+- `discardImportAction(batchId)`: PREVIEWED → DISCARDED.
+- `GET /imports/[id]/errors` (route handler, `data:import`): CSV (UTF-8 with BOM) of the batch's non-ready lines: `Row, Status, Party, Bill no., Due date, Amount, Why`. Cells starting with `= + - @` are prefixed with `'`. 404 for an unknown or other company's batch.
+- Server-action body limit is raised to 6 MB in `next.config.ts` for the upload.

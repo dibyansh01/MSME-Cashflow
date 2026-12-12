@@ -27,6 +27,7 @@ Every person in your company signs in with their own account and has one **role*
 | Download customers / invoices | ✅ | ✅ | ✅ | — | ✅ |
 | Download the collection list | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Download vendors / vendor bills / expenses | ✅ | ✅ | — | — | ✅ |
+| Import bills from Tally/Busy, undo an import / डेटा आयात | ✅ | ✅ | — | — | — |
 | Audit log (who changed money records) / ऑडिट लॉग | ✅ | — | — | — | — |
 | Team: add people, change roles, remove / टीम | ✅ | — | — | — | — |
 | Change own password / अपना पासवर्ड बदलें | ✅ | ✅ | ✅ | ✅ | ✅ |
