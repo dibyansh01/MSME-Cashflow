@@ -6,7 +6,7 @@
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15%2B-336791?style=flat&logo=postgresql)](https://www.postgresql.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4.0-38B2AC?style=flat&logo=tailwind-css)](https://tailwindcss.com/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?style=flat&logo=typescript)](https://www.typescriptlang.org/)
-[![License](https://img.shields.io/badge/License-Proprietary-red)](#)
+[![Personal project](https://img.shields.io/badge/Project-Personal-lightgrey)](#-about-this-project)
 
 A modern, production-grade financial operations and cash flow intelligence platform engineered specifically for **Micro, Small, and Medium Enterprises (MSMEs)**. 
 
@@ -816,6 +816,6 @@ npx -y tsx scripts/verify-optional-invoice.ts
 
 ---
 
-## 📄 License & Intellectual Property
+## 📄 About this project
 
-This project is proprietary software developed for MSME financial operations. All rights reserved. For commercial licensing or enterprise customization, contact the engineering team.
+A personal, non-commercial portfolio project built in my own time to explore Next.js 16, React 19 Server Components, Prisma 7 / PostgreSQL and real-world MSME cash-flow and GST workflows. It is not a commercial product and is not affiliated with any employer. Feedback and suggestions are welcome via GitHub Issues.
