@@ -97,8 +97,11 @@ type StoredPromise = {
  * Receipts are read for the same customers from the earliest promise date; opening receipts are
  * left out (they weren't paid after any promise).
  */
-export async function listPromises(db: Db, opts: { customerId?: string; sinceDays?: number } = {}): Promise<PromiseRow[]> {
-  const today = todayIST();
+export async function listPromises(
+  db: Db,
+  opts: { customerId?: string; sinceDays?: number; today?: Date } = {}
+): Promise<PromiseRow[]> {
+  const today = opts.today ?? todayIST();
   const since = addDays(today, -(opts.sinceDays ?? 90));
   const promises: StoredPromise[] = await db.paymentPromise.findMany({
     where: { promisedFor: { gte: since }, ...(opts.customerId ? { customerId: opts.customerId } : {}) },

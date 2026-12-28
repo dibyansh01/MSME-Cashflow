@@ -98,6 +98,31 @@ describe("customer behaviour", () => {
   });
 });
 
+describe("trend and lookback edges", () => {
+  const W = [{ id: "W", segment: null }];
+  const trendOf = (settled: SettledInvoice[]) => customerBehaviour({ today, settled, customers: W }).get("W")!.trend;
+  const older = [0, 2, 4, 1, 3, 5].map((l, i) => paid("W", l, 200 - i)); // median 3
+  const recent = (l: number) => [0, 1, 2].map((i) => paid("W", l, 10 + i));
+  it("exactly 7 days later is steady, 8 is worsening; earlier is improving", () => {
+    expect(trendOf([...older, ...recent(10)])).toBe("STEADY");
+    expect(trendOf([...older, ...recent(11)])).toBe("WORSENING");
+    expect(trendOf([...older, ...recent(-4)])).toBe("STEADY");
+    expect(trendOf([...older, ...recent(-5)])).toBe("IMPROVING");
+  });
+  it("invoices settled on one day: same trend whatever the row order", () => {
+    const sameDay = [0, 0, 0, 30, 30, 30, 30, 30, 30].map((l) => paid("W", l, 10));
+    expect(trendOf(sameDay)).toBe("IMPROVING"); // later due (smaller lag) counts as later
+    expect(trendOf([...sameDay].reverse())).toBe("IMPROVING");
+  });
+  it("settled 365 days ago counts, 366 does not; no minus zero", () => {
+    const b = (ago: number) =>
+      customerBehaviour({ today, settled: [paid("W", 1, ago), paid("W", 1), paid("W", 1)], customers: W }).get("W")!;
+    expect(b(365).sampleSize).toBe(3);
+    expect(b(366).sampleSize).toBe(2);
+    expect(Object.is(medianDays([-1, 0]), 0)).toBe(true);
+  });
+});
+
 describe("lag in words", () => {
   it("late, early, on the day; singular", () => {
     expect([lagLabel(10), lagLabel(1), lagLabel(0), lagLabel(-1), lagLabel(-3)]).toEqual([

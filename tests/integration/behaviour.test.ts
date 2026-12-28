@@ -33,7 +33,7 @@ async function invoice(
   customerId: string,
   due: number,
   paidOn: number[],
-  opts: { outstanding?: number; opening?: boolean; writeOff?: boolean; organizationId?: string } = {}
+  opts: { outstanding?: number; opening?: boolean; writeOff?: boolean; tds?: boolean; organizationId?: string } = {}
 ) {
   const o = opts.organizationId ?? org;
   const id = `it-beh-i-${randomUUID()}`;
@@ -56,12 +56,20 @@ async function invoice(
       [randomUUID(), o, r, id]
     );
   }
-  if (opts.writeOff) {
+  if (opts.writeOff || opts.tds) {
     await owner.query(
-      `INSERT INTO "Adjustment" (id, "organizationId", "invoiceId", type, amount, "adjustedOn") VALUES ($1, $2, $3, 'WRITE_OFF', 500, $4)`,
-      [randomUUID(), o, id, day(paidOn.at(-1) ?? 0)]
+      `INSERT INTO "Adjustment" (id, "organizationId", "invoiceId", type, amount, "adjustedOn") VALUES ($1, $2, $3, $4, 500, $5)`,
+      [randomUUID(), o, id, opts.writeOff ? "WRITE_OFF" : "TDS", day(paidOn.at(-1) ?? 0)]
     );
   }
+}
+
+async function promise(customerId: string, amount: number, madeOn: number, promisedFor: number) {
+  await owner.query(
+    `INSERT INTO "PaymentPromise" (id, "organizationId", "customerId", amount, "madeOn", "promisedFor", "createdById")
+     VALUES ($1, $2, $3, $4, $5, $6, 'it-beh-user')`,
+    [randomUUID(), org, customerId, amount, day(madeOn), day(promisedFor)]
+  );
 }
 
 beforeAll(async () => {
@@ -72,7 +80,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!owner) return;
-  for (const t of ["Adjustment", "ReceiptAllocation", "Receipt", "Invoice", "Customer"]) {
+  for (const t of ["PaymentPromise", "Adjustment", "ReceiptAllocation", "Receipt", "Invoice", "Customer"]) {
     await owner.query(`DELETE FROM "${t}" WHERE "organizationId" IN ($1, $2)`, [org, otherOrg]);
   }
   await owner.query(`DELETE FROM "Organization" WHERE id IN ($1, $2)`, [org, otherOrg]);
@@ -97,6 +105,11 @@ describe("customer payment behaviour", () => {
     const b = await customer("Bala & Co", " distributor ");
     await invoice(b, -10, [-5]);
     const fresh = await customer("New Party");
+    // Promises: Bala paid ₹500 on day −5 after promising ₹500 by −4 (kept); New Party promised and paid nothing (broken);
+    // one still open (not counted).
+    await promise(b, 500, -8, -4);
+    await promise(fresh, 100, -10, -5);
+    await promise(fresh, 100, -2, 5);
     const other = await customer("Elsewhere", "Distributor", otherOrg);
     for (let i = 0; i < 3; i++) await invoice(other, -100, [-1], { organizationId: otherOrg });
 
@@ -108,11 +121,17 @@ describe("customer payment behaviour", () => {
     expect(m.get(fresh)).toMatchObject({ sampleSize: 0, source: "ORG", medianLag: 8 });
     expect(m.has(other)).toBe(false);
     expect(m.get(a)!.promises).toEqual({ kept: 0, broken: 0, reliability: null, trusted: false });
+    expect(m.get(b)!.promises).toMatchObject({ kept: 1, broken: 0, reliability: 1, trusted: false });
+    expect(m.get(fresh)!.promises).toMatchObject({ kept: 0, broken: 1, reliability: 0 });
   });
 
   it("each company is computed on its own rows only", async () => {
+    // A TDS deduction is not a write-off: the invoice still counts.
+    const t = await customer("TDS Party", null, otherOrg);
+    for (const due of [-30, -20, -10]) await invoice(t, due, [due + 2], { tds: true, organizationId: otherOrg });
     const m = await getCustomerBehaviour(getTenantClient(otherOrg), today);
-    expect([...m.values()].map((x) => x.source)).toEqual(["CUSTOMER"]);
+    expect([...m.values()].map((x) => x.source)).toEqual(["CUSTOMER", "CUSTOMER"]);
+    expect(m.get(t)).toMatchObject({ sampleSize: 3, medianLag: 2 });
     const empty = await getCustomerBehaviour(getTenantClient(`it-beh-none-${randomUUID()}`), today);
     expect(empty.size).toBe(0);
   });

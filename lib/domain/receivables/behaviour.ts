@@ -56,7 +56,7 @@ export type Behaviour = {
 export function medianDays(sorted: readonly number[]): number | null {
   const n = sorted.length;
   if (!n) return null;
-  return n % 2 ? sorted[(n - 1) / 2] : Math.ceil((sorted[n / 2 - 1] + sorted[n / 2]) / 2);
+  return n % 2 ? sorted[(n - 1) / 2] : Math.ceil((sorted[n / 2 - 1] + sorted[n / 2]) / 2) || 0; // no -0
 }
 
 /** Nearest-rank percentile (0 < p ≤ 1); sorted ascending input; empty → null. */
@@ -74,8 +74,15 @@ export function lagLabel(days: number): string {
 
 const asc = (xs: number[]) => [...xs].sort((a, b) => a - b);
 
-function trendOf(byDate: readonly { lag: number; on: Date }[]): Trend {
-  const latestFirst = [...byDate].sort((a, b) => b.on.getTime() - a.on.getTime()).map((x) => x.lag);
+function trendOf(byDate: readonly { lag: number; on: Date; due: Date }[]): Trend {
+  // Latest settled first; one lump receipt often settles several invoices on a day: later due first, then
+  // the larger lag, so the result never depends on row order.
+  const latestFirst = [...byDate]
+    .sort(
+      (a, b) =>
+        b.on.getTime() - a.on.getTime() || b.due.getTime() - a.due.getTime() || b.lag - a.lag
+    )
+    .map((x) => x.lag);
   const recent = latestFirst.slice(0, 3);
   const before = latestFirst.slice(3, 9);
   if (recent.length < 3 || before.length < 3) return "UNKNOWN";
@@ -90,15 +97,17 @@ export function customerBehaviour(input: {
   /** Decided promises per customer (OPEN ones don't count). */
   promises?: ReadonlyMap<string, { kept: number; broken: number }>;
 }): Map<string, Behaviour> {
-  const lags = new Map<string, { lag: number; on: Date }[]>();
+  const lags = new Map<string, { lag: number; on: Date; due: Date }[]>();
   for (const s of input.settled) {
     const age = diffDays(s.settledOn, input.today);
     if (age < 0 || age > LOOKBACK_DAYS) continue;
     const list = lags.get(s.customerId) ?? [];
-    list.push({ lag: diffDays(s.dueDate, s.settledOn), on: s.settledOn });
+    list.push({ lag: diffDays(s.dueDate, s.settledOn), on: s.settledOn, due: s.dueDate });
     lags.set(s.customerId, list);
   }
-  const segmentOf = new Map(input.customers.map((c) => [c.id, c.segment?.trim().toLowerCase() || null]));
+  const segmentOf = new Map(
+    input.customers.map((c) => [c.id, c.segment?.trim().toLowerCase().replace(/\s+/g, " ") || null])
+  );
   const bySegment = new Map<string, number[]>();
   const all: number[] = [];
   for (const [id, list] of lags) {
@@ -135,14 +144,17 @@ export function customerBehaviour(input: {
       sampleSize: own.length,
       medianLag: sorted ? medianDays(sorted)! : DEFAULT_MEDIAN_LAG,
       // The conservative lag is never earlier than the median one.
-      p80Lag: sorted ? Math.max(percentileDays(sorted, 0.8)!, medianDays(sorted)!) : DEFAULT_P80_LAG,
+      p80Lag: sorted
+        ? Math.max(percentileDays(sorted, 0.8)!, medianDays(sorted)!)
+        : DEFAULT_P80_LAG,
       source,
       trend: trendOf(own),
       promises: {
         kept: p.kept,
         broken: p.broken,
         reliability,
-        trusted: reliability !== null && decided >= RELIABLE_MIN_DECIDED && reliability >= RELIABLE_SHARE,
+        trusted:
+          reliability !== null && decided >= RELIABLE_MIN_DECIDED && reliability >= RELIABLE_SHARE,
       },
     });
   }

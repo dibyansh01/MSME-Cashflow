@@ -37,12 +37,14 @@ export async function getCustomerBehaviour(db: Db, today: Date = todayIST()): Pr
         adjustments: { where: { type: "WRITE_OFF" }, select: { id: true } },
       },
     }) as Promise<StoredSettled[]>,
-    listPromises(db, { sinceDays: PROMISE_LOOKBACK_DAYS }),
+    listPromises(db, { sinceDays: PROMISE_LOOKBACK_DAYS, today }),
   ]);
 
   const settled: SettledInvoice[] = [];
   for (const inv of invoices) {
     // Written off, or partly paid before the app (opening: no real date): not paying behaviour.
+    // Settled date = the last receipt, as spec D4a says, even if a credit note or discount closed the
+    // rest later (such an invoice can look early).
     if (inv.adjustments.length || inv.allocations.some((a) => a.receipt.isOpening)) continue;
     let last = inv.allocations[0].receipt.receivedOn;
     for (const a of inv.allocations) if (a.receipt.receivedOn > last) last = a.receipt.receivedOn;

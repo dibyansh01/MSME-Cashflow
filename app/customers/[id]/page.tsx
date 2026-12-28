@@ -204,10 +204,10 @@ const TREND_TEXT = { WORSENING: 'Paying slower lately', IMPROVING: 'Paying faste
 /** Payment behaviour (P4-T2): what the forecast assumes about when this customer pays. */
 function HowTheyPay({ b, segment }: { b: Behaviour; segment: string | null }) {
   const basis = {
-    CUSTOMER: `Based on ${b.sampleSize} paid invoices in the last ${Math.round(LOOKBACK_DAYS / 30)} months.`,
-    SEGMENT: `Too few paid invoices of their own (${b.sampleSize}): based on other ${segment?.trim()} customers.`,
-    ORG: `Too few paid invoices of their own (${b.sampleSize}): based on all your customers.`,
-    DEFAULT: `Not enough payment history yet: an assumption until there are 3 paid invoices.`,
+    CUSTOMER: `Based on their ${b.sampleSize} fully paid invoices of the last ${Math.round(LOOKBACK_DAYS / 30)} months.`,
+    SEGMENT: `Too few fully paid invoices of their own (${b.sampleSize}): based on all your ${segment?.trim()} customers.`,
+    ORG: `Too few fully paid invoices of their own (${b.sampleSize}): based on all your customers.`,
+    DEFAULT: `Not enough payment history yet, so this is an assumption until 3 invoices are fully paid.`,
   }[b.source]
   const trend = TREND_TEXT[b.trend]
   const decided = b.promises.kept + b.promises.broken
@@ -215,7 +215,8 @@ function HowTheyPay({ b, segment }: { b: Behaviour; segment: string | null }) {
     <div className="rounded-xl border border-gray-200 bg-white p-4 text-sm dark:border-gray-800 dark:bg-gray-900">
       <p className="font-medium">How they pay / भुगतान का तरीका</p>
       <p className="mt-1">
-        Usually <strong>{lagLabel(b.medianLag)}</strong> · slow case <strong>{lagLabel(b.p80Lag)}</strong>
+        {b.source === 'DEFAULT' ? 'Assumed' : 'Usually'} <strong>{lagLabel(b.medianLag)}</strong> · slow case{' '}
+        <strong>{lagLabel(b.p80Lag)}</strong>
         {trend && (
           <>
             {' '}
@@ -226,7 +227,7 @@ function HowTheyPay({ b, segment }: { b: Behaviour; segment: string | null }) {
       <p className="mt-1 text-gray-500">
         {basis}
         {decided > 0 &&
-          ` Promises kept ${b.promises.kept} of ${decided}${b.promises.trusted ? '' : ' (not relied on for the forecast)'}.`}
+          ` Logged promises kept ${b.promises.kept} of ${decided} (last 6 months)${b.promises.trusted ? '' : ', too few or too often broken to rely on'}.`}
       </p>
     </div>
   )

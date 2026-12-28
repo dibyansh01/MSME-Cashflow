@@ -15,7 +15,7 @@ Click a customer's name in **Customers** to open their page:
 - **On account / अग्रिम:** money they paid that isn't applied to an invoice yet. Apply it from the receipt.
 - **Net / शुद्ध बकाया:** owes minus on account. A negative net means they have paid ahead.
 - **Risk / जोखिम:** High, Medium or Low, with broken promises shown as "2 of 5" (see [Promises](promises.md)).
-- **How they pay / भुगतान का तरीका:** when they usually pay compared with the due date ("10 days late"), the slow case (1 in 5 invoices is paid later than this), whether they are paying slower or faster lately, and promises kept. It uses their fully paid invoices of the last 12 months; with fewer than 3, it uses similar customers (same segment) or all your customers, and says so. The cash forecast uses these numbers to guess when money will come in.
+- **How they pay / भुगतान का तरीका:** when they usually pay compared with the due date ("10 days late"), the slow case (about 1 in 5 invoices is paid later than this), whether they are paying slower or faster lately, and promises kept. It uses their fully paid invoices of the last 12 months; with fewer than 3, it uses all customers of the same segment or all your customers, or else an assumption (15 days late), and says so. Promises counted here are logged promises of the last 6 months. The cash forecast will use these numbers to guess when money comes in.
 - **Lists:** unpaid invoices (oldest due first), promises, and the last 10 receipts.
 - **Buttons:** Record receipt, Log a promise, and Edit, if your role allows them.
 
