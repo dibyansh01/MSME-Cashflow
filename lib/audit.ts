@@ -19,6 +19,8 @@ export const AUDITED_ENTITIES = [
   "VendorInvoice",
   "VendorPayment",
   "Expense",
+  "BankBalanceSnapshot", // P4-T1: bank balance entries (added, removed)
+  "Commitment", // P4-T1: known future payments (salary, rent, EMI, tax)
   "ImportBatch", // P3-T1a: commit and rollback of an import (one entry per batch, ADR 0005)
   // Not money, but changes to who has access are audited too (P1-T7b).
   "Membership",

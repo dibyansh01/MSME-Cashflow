@@ -7,6 +7,7 @@ Documentation and workflows for MSME business owners, accounts teams, and collec
 - **[Customers and vendors](parties.md)**: GSTIN, credit limit, segment, MSME details; adding and editing.
 - **[Promises to pay](promises.md)**: logging promises, kept / broken / open.
 - **[Receipts](receipts.md)**: one payment for several invoices, advances (money on account), TDS/discount/write-off and credit notes.
+- **[Cash and commitments](cash.md)**: bank balance, cash today, salary/rent/EMI/GST/TDS payments for the forecast.
 - **[Import from Tally or Busy](imports.md)**: upload outstanding bills, check the preview, import, undo.
 
 ## Planned Guides

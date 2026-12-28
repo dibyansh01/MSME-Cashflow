@@ -32,6 +32,8 @@ export const TENANT_MODELS = [
   "ImportBatch",
   "ImportRow",
   "ImportMapping",
+  "BankBalanceSnapshot",
+  "Commitment",
   "Vendor",
   "ExpenseCategory",
   "Expense",

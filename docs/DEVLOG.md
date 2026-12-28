@@ -1,6 +1,15 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-28 — Week-12 GO decision; P4-T1: bank balance and commitments [HUMAN GATE: migration, additive]
+- **GO / NO-GO (H9): GO**, given by the owner on 2026-12-28 ("go ahead" to Phase 4).
+- Owner also said the Supabase account is up. Not used for development or tests (the integration suite creates and deletes rows); the production upgrade stays the one-sitting runbook procedure, now 12 migrations.
+- Built `BankBalanceSnapshot` (append-only for edits) and `Commitment` (stop, never delete), pure `lib/domain/cashflow/cash.ts` and `commitments.ts`, `lib/services/cashService.ts` (audited writes), `/cash` pages, permission `cash:manage`.
+- Bug caught by a test before commit: `tenancy_hardening`'s default privileges grant new tables UPDATE/DELETE to the app role, so the intended "no UPDATE on balances / no DELETE on commitments" needed explicit REVOKEs. Local databases rebuilt after correcting the unreleased migration.
+- Deferred: hiding expense cost-accounting views (plan A2) → P4-T9, ask the owner.
+
+**Cross-review follow-ups:** onSubmit+startTransition in both cash forms (React 19 `<form action>` resets fields even on error); `key={savedId}` resets only after a save. `removeAccount` deletes by `accountKey` (case/space-insensitive) in one transaction with one audit row. `commitmentsDue(from,to)` + `HORIZON_DAYS=91` moved into the domain with unit tests (day 90 inclusive, day 91 out, stopped, ended). Integration: earlier-dated correction ignored, removing the wrong entry, removeAccount case variants and cross-org, edit without status refused, restarting a stopped commitment.
+
 ## 2026-12-12 — P3-T1b: column choice and remembered layouts [HUMAN GATE: migration, additive]
 - Kept ADR 0005's "never store the raw file": the column picker is filled from the preview call's response, and the same form (file still selected: submitted with startTransition, not a form action, which would reset it) is sent again with the choice.
 - `ImportMapping` keyed by org + kind + header signature; saved layouts are tried before the alias search; `chooseColumns` forces the picker starting from the saved layout.

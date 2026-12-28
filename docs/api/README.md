@@ -27,6 +27,7 @@ Specifications for server actions, route handlers, and export APIs.
 | `createExpense` | `app/expenses/actions.ts` | `expense:create` |
 | `addTeamMember` / `changeTeamRole` / `removeTeamMember` | `app/settings/team/actions.ts` | `team:manage` |
 | `changePassword` | `app/settings/password/actions.ts` | `account:password` |
+| `addBalance` / `removeBalanceAction` / `removeAccountAction` / `saveCommitment` | `app/cash/actions.ts` | `cash:manage` |
 | `startImport` / `commitImportAction` / `rollbackImportAction` / `discardImportAction` / `matchPartyAction` | `app/imports/actions.ts` | `data:import` |
 
 Team actions (P1-T7b) validate input with zod, lock the organization's `Membership` rows (`SELECT … FOR UPDATE`) and apply `lib/auth/team.ts` rules (at least one Owner; no self-removal; no duplicates) in one transaction with an `AuditLog` row (`entity = 'Membership'`). Errors come back as `{ error }` with a plain message. `changePassword` requires the current password.
@@ -41,6 +42,8 @@ Every action above that creates an invoice, vendor bill, expense or payment writ
 | `/settings/team` | `team:manage` (Owner only) |
 | `/settings/password` | `account:password` |
 | `/imports`, `/imports/new`, `/imports/[id]` | `data:import` (Owner, Accounts) |
+| `/cash` | `cashflow:view` (forms shown with `cash:manage`) |
+| `/cash/commitments/new`, `/cash/commitments/[id]` | `cash:manage` |
 
 ## Route Handlers
 
@@ -88,3 +91,10 @@ Every action above that creates an invoice, vendor bill, expense or payment writ
 - `matchPartyAction(batchId, partyKey, partyId)` (P3-T3): while PREVIEWED, says a new name is an existing customer/vendor (`partyId`), or new again (`''`). Errors: not found, not a preview, party not found (incl. another company's), no bills with that name. Commit then refuses with "PARTY_GONE" if the chosen party was deleted.
 - `GET /imports/[id]/errors` (route handler, `data:import`): CSV (UTF-8 with BOM) of the batch's non-ready lines: `Row, Status, Party, Bill no., Due date, Amount, Why`. Cells starting with `= + - @` are prefixed with `'`. 404 for an unknown or other company's batch.
 - Server-action body limit is raised to 6 MB in `next.config.ts` for the upload.
+
+### Cash and commitments (P4-T1)
+- `addBalance(form)`: `accountLabel` (1–60), `balance` (amount text, ≤ 2 decimals), `overdrawn=on` (makes it negative), `asOf` (`YYYY-MM-DD`, not after today, India time), `note` (≤ 200). Creates a `BankBalanceSnapshot`; audited.
+- `removeBalanceAction(form)`: `id`. Deletes one entry of this company; audited with the removed row.
+- `removeAccountAction(form)`: `accountLabel`. Deletes every entry of that account (name compared ignoring case and spaces); one audit row whose `before` holds the account and all removed entries. Unknown account → "not found".
+- `saveCommitment` with `id` (edit) also needs `active` = `on`/`off`; without it: "Choose the status (active or stopped)."
+- `saveCommitment(form)`: `label` (1–100), `kind` (SALARY/RENT/EMI/GST/TDS/OTHER), `amount` (> 0), `frequency` (ONCE/WEEKLY/MONTHLY/QUARTERLY/YEARLY), `firstDueOn`, `endsOn` (optional, ≥ firstDueOn), `notes`; with `id`: an edit, and `active` (`on`/`off`) stops or restarts it. Audited; redirects to `/cash`.

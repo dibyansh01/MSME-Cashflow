@@ -19,6 +19,7 @@ import {
     ClipboardList,
     History,
     Wallet,
+    Landmark,
     Handshake,
     Upload
 } from 'lucide-react'
@@ -37,6 +38,7 @@ const navGroups = [
         title: 'Overview',
         items: [
             { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, permission: 'dashboard:view' as Permission },
+            { name: 'Cash & Commitments', href: '/cash', icon: Landmark, permission: 'cashflow:view' as Permission },
             { name: 'Cash Flow', href: '/cash-flow', icon: PieChart, permission: 'cashflow:view' as Permission },
             { name: 'GST Insights', href: '/gst-analytics', icon: FileText, permission: 'gst:view' as Permission },
         ]

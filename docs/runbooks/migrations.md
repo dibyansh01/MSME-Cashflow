@@ -521,11 +521,35 @@ DROP TABLE "ImportMapping";
 DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261212150000_import_mappings';
 ```
 
+## 2026-12-28: `20261228090000_cash_position` (Task `P4-T1`) [HUMAN GATE]
+
+- **Objective:** inputs of the 13-week forecast. New tables `BankBalanceSnapshot` and `Commitment`, enums `CommitmentKind` and `CommitmentFrequency`. CHECKs (commitment amount > 0, ends on/after first due date, label lengths). RLS. Grants: balances SELECT/INSERT/DELETE (no UPDATE), commitments SELECT/INSERT/UPDATE (no DELETE); the default privileges from `tenancy_hardening` are explicitly revoked where not needed. Nothing for `anon`/`authenticated`.
+- **Safety assessment:** additive only: two new empty tables.
+- **Verified:** applied on fresh dev and test databases; no drift; rollback SQL tested in a transaction; privileges checked (`information_schema.role_table_grants`); integration tests cover roles, audit, another company, and that the app role can't update a balance or delete a commitment.
+- **Deploy order:** migration first, then this app version.
+- **Production check after deploy:**
+  ```sql
+  SELECT relname, relrowsecurity FROM pg_class WHERE relname IN ('BankBalanceSnapshot', 'Commitment');  -- both true
+  SELECT table_name, string_agg(privilege_type, ',' ORDER BY privilege_type) FROM information_schema.role_table_grants
+   WHERE grantee = 'cashflow_app' AND table_name IN ('BankBalanceSnapshot', 'Commitment') GROUP BY 1;
+  -- BankBalanceSnapshot DELETE,INSERT,SELECT · Commitment INSERT,SELECT,UPDATE
+  ```
+
+### Rollback SQL
+```sql
+-- Rollback 20261228090000_cash_position (deploy the previous app version first). Entered balances and commitments are lost.
+DROP TABLE "Commitment";
+DROP TABLE "BankBalanceSnapshot";
+DROP TYPE "CommitmentFrequency";
+DROP TYPE "CommitmentKind";
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261228090000_cash_position';
+```
+
 ## Production upgrade: rehearsal and procedure (2026-12-12)
 
 **State of Supabase on 2026-12-12** (read-only `prisma migrate status`):
 - Applied up to `20261022203000_tenancy_foundation`.
-- **10 pending** at the time of the check, `tenancy_hardening` → `import_framework`; **11** now, with `import_mappings` (additive; applied to the rehearsal copy too).
+- **10 pending** at the time of the check, `tenancy_hardening` → `import_framework`; **12** now, with `import_mappings` and `cash_position` (both additive).
 - The live app (`main`) is 86+ commits behind `dev`.
 
 **Rehearsal, all passed.** It ran on a local copy built to the same migration state, with Supabase-like `anon` and `authenticated` roles. The copy held 2 companies, 200 invoices (29 stored as OVERDUE), 200 payments, 80 invoices with paid amounts but no payment rows, vendors and expenses.
