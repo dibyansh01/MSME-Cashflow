@@ -10,11 +10,12 @@ import type { getTenantClient } from "@/lib/db/tenant";
 import { getCashPosition } from "./cashService";
 import { getCustomerBehaviour } from "./behaviourService";
 import { listPromises } from "./promiseService";
+import { onAccountForAll } from "./receiptReads";
 
 type Db = ReturnType<typeof getTenantClient>;
 
 export async function getForecast(db: Db, today: Date = todayIST()): Promise<Forecast> {
-  const [cash, invoices, promises, behaviour, bills, commitments] = await Promise.all([
+  const [cash, invoices, promises, behaviour, bills, commitments, onAccount] = await Promise.all([
     getCashPosition(db, today),
     db.invoice.findMany({
       where: { outstandingAmount: { gt: 0 } },
@@ -31,6 +32,7 @@ export async function getForecast(db: Db, today: Date = todayIST()): Promise<For
       where: { active: true },
       select: { frequency: true, firstDueOn: true, endsOn: true, amount: true, active: true },
     }) as Promise<{ frequency: Frequency; firstDueOn: Date; endsOn: Date | null; amount: Decimal; active: boolean }[]>,
+    onAccountForAll(db),
   ]);
   return buildForecast({
     today,
@@ -40,6 +42,7 @@ export async function getForecast(db: Db, today: Date = todayIST()): Promise<For
       .filter((p) => p.status === "OPEN")
       .map((p) => ({ customerId: p.customerId, invoiceId: p.invoiceId, promisedFor: p.promisedFor, remaining: p.short })),
     behaviour,
+    onAccount,
     bills: bills.map((b) => ({ id: b.id, vendorId: b.vendorId, dueDate: b.dueDate, outstanding: d(b.outstandingAmount) })),
     commitments: commitments.map((c) => ({ ...c, amount: d(c.amount) })),
   });

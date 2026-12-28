@@ -4,6 +4,7 @@ import {
   buildForecast,
   expectedReceiptDate,
   forecastAssumptions,
+  netOnAccount,
   type OpenInvoice,
 } from "@/lib/domain/cashflow/forecast";
 import type { Behaviour } from "@/lib/domain/receivables/behaviour";
@@ -200,8 +201,90 @@ describe("assumptions shown with the forecast", () => {
       fmt
     );
     expect(stale[0]).toBe(
-      "Starts from cash ₹5,000.00 as on 18 Dec 2026 (12 days old: money in or out since then is missing, so update the balance)."
+      "Starts from cash ₹5,000.00 as on 18 Dec 2026 (12 days old: money received or paid since then is missing, so update the balance)."
     );
     expect(stale.at(-1)).toBe("Expected after these 13 weeks, not shown: ₹0.00 in, ₹10.00 of bills out.");
+  });
+});
+
+describe("review follow-ups", () => {
+  const inv = (id: string, customerId: string, due: string, amount: string): OpenInvoice => ({
+    id,
+    customerId,
+    dueDate: D(due),
+    outstanding: d(amount),
+  });
+  const weekOfAmount = (f: ReturnType<typeof buildForecast>, k: "receipts" | "receiptsConservative" | "payments" | "commitments") =>
+    f.weeks.map((w, i) => [i, w[k].toFixed(0)] as const).filter(([, x]) => x !== "0");
+  const none = { promises: [], behaviour: new Map(), bills: [], commitments: [] };
+
+  it("money on account is set against invoices oldest due first, not forecast again", () => {
+    const n = netOnAccount([inv("new", "A", "2027-02-01", "100"), inv("old", "A", "2027-01-01", "30")], d("50"));
+    expect(n.invoices.map((i) => [i.id, i.outstanding.toFixed(2)])).toEqual([["new", "80.00"]]);
+    expect(n.used.toFixed(2)).toBe("50.00");
+    expect(netOnAccount([inv("x", "A", "2027-01-01", "10")], d("25")).used.toFixed(2)).toBe("10.00");
+    const f = buildForecast({
+      today,
+      cash: null,
+      ...none,
+      invoices: [inv("a", "A", "2027-01-10", "1000"), inv("b", "B", "2027-01-10", "500")],
+      onAccount: new Map([["A", d("1000")]]),
+    });
+    expect(f.weeks.reduce((t, w) => t.add(w.receipts), d(0)).toFixed(2)).toBe("500.00");
+    expect(f.onAccountUsed.toFixed(2)).toBe("1000.00");
+    expect(f.lagSources).toEqual({ CUSTOMER: 0, SEGMENT: 0, ORG: 0, DEFAULT: 1 }); // A owes nothing left
+  });
+
+  it("careful line never gets promised money earlier than the expected line", () => {
+    const f = buildForecast({
+      today,
+      cash: null,
+      ...none,
+      invoices: [inv("a", "A", "2027-01-01", "100")],
+      behaviour: new Map([["A", behaviour("A", 0, 3, true)]]), // slow case 04-01 (week 2)
+      promises: [{ customerId: "A", invoiceId: "a", promisedFor: D("2027-02-15"), remaining: d("100") }], // week 8
+    });
+    expect(weekOfAmount(f, "receipts")).toEqual([[7, "100"]]);
+    expect(weekOfAmount(f, "receiptsConservative")).toEqual([[7, "100"]]);
+  });
+
+  it("a promise naming an invoice no longer open is not moved to other invoices", () => {
+    const r = applyPromises(
+      [inv("open", "A", "2027-01-01", "100")],
+      [{ customerId: "A", invoiceId: "paid", promisedFor: D("2027-01-02"), remaining: d("100") }]
+    );
+    expect(r.pieces).toEqual([]);
+  });
+
+  it("commitments since the bank balance date land in week 1; one due today counts once", () => {
+    const salary = { frequency: "MONTHLY" as const, firstDueOn: D("2026-12-29"), endsOn: null, amount: d("30000"), active: true };
+    const f = (asOf: string | null) =>
+      buildForecast({
+        today,
+        ...none,
+        commitments: [salary],
+        invoices: [],
+        cash: asOf ? { total: d("0"), asOf: D(asOf), stale: false } : null,
+      });
+    expect(weekOfAmount(f("2026-12-27"), "commitments")[0]).toEqual([0, "30000"]); // 29 Dec, after the 27 Dec balance
+    expect(weekOfAmount(f("2026-12-29"), "commitments")[0]).toEqual([4, "30000"]); // 29 Dec is in the balance; next 29 Jan
+    expect(weekOfAmount(f(null), "commitments")[0]).toEqual([4, "30000"]); // no balance: from today
+    const dueToday = buildForecast({ today, ...none, invoices: [], cash: null, commitments: [{ ...salary, firstDueOn: today, frequency: "ONCE" as const }] });
+    expect(weekOfAmount(dueToday, "commitments")).toEqual([[0, "30000"]]);
+  });
+
+  it("last day of week 13 is in; the day after is not", () => {
+    const f = buildForecast({
+      today,
+      cash: null,
+      ...none,
+      invoices: [],
+      bills: [
+        { id: "in", vendorId: "X", dueDate: D("2027-03-28"), outstanding: d("1") },
+        { id: "out", vendorId: "X", dueDate: D("2027-03-29"), outstanding: d("2") },
+      ],
+    });
+    expect(weekOfAmount(f, "payments")).toEqual([[12, "1"]]);
+    expect(f.afterHorizon.payments.toFixed(0)).toBe("2");
   });
 });

@@ -94,6 +94,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - **Rules** with a hand-computed worked example: `docs/domain/forecast.md` (Forecast v1). Guide: `docs/user-guide/forecast.md`.
 - **Changed:** `lib/domain/cashflow/forecast.ts` (new, pure), `lib/services/forecastService.ts` (new), `app/forecast/` (page + chart, reusing Recharts), menu link. No migration.
 - **Tests:** unit 562 (+9: golden 13-week example, receipt-date rules, promises over invoices, empty data, assumptions), integration 180 (+2: stored rows end to end, company isolation). Build OK; `/forecast` checked in the production build.
+- **Cross-review (Sonnet):** 1 blocker fixed: money on account (advances) was counted twice (in the bank and as a coming receipt); now set against invoices first. Also fixed: careful line never earlier than expected for promised money; banner shows an earlier careful shortfall and never says "all fine" without a fresh balance; commitments due since the balance date are counted; promise naming a closed invoice not moved to others; assumptions say how many customers use their own history vs an assumption; integration test on a fixed date. Tests now unit 567, integration 180.
 - **Left for later (BACKLOG):** backtest against "pay on due date" (needs a pilot's history), safety balance setting, choosing a bill's pay date, legal clocks (CA review).
 
 ### 2026-12-28: P4-T2 Customer payment behaviour

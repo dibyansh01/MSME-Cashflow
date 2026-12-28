@@ -14,6 +14,7 @@ export default async function ForecastPage() {
   const f = await getForecast(db)
   const assumptions = forecastAssumptions(f, { money: (x) => formatINR(x), date: formatDateOnly })
   const low = f.shortfall ?? f.shortfallConservative
+  const trusted = f.openingAsOf !== null && !f.openingStale
   const money = (x: Parameters<typeof formatINR>[0]) => formatINR(x)
 
   return (
@@ -54,22 +55,30 @@ export default async function ForecastPage() {
         className={`rounded-xl border p-4 text-sm ${
           low
             ? 'border-red-300 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200'
-            : 'border-green-300 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-200'
+            : trusted
+              ? 'border-green-300 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-200'
+              : 'border-gray-200 bg-white text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300'
         }`}
       >
-        {f.shortfall ? (
+        {f.shortfall && (
           <p>
             <strong>Cash runs short in the week of {formatDateOnly(f.shortfall.weekStart)}</strong> by {money(f.shortfall.amount)}; at the worst
             point you are short by {money(f.shortfall.worst)}.
           </p>
-        ) : f.shortfallConservative ? (
-          <p>
-            Expected to stay above {money(f.safety)}, but <strong>if customers pay slowly</strong> cash runs short in the week of{' '}
-            {formatDateOnly(f.shortfallConservative.weekStart)} by {money(f.shortfallConservative.amount)} (worst {money(f.shortfallConservative.worst)}).
-          </p>
-        ) : (
-          <p>Cash stays above {money(f.safety)} for all 13 weeks, even if customers pay slowly.</p>
         )}
+        {f.shortfallConservative && (!f.shortfall || f.shortfallConservative.weekIndex < f.shortfall.weekIndex) && (
+          <p className={f.shortfall ? 'mt-1' : ''}>
+            {f.shortfall ? 'If customers pay slowly, it is sooner:' : `Expected not to go below ${money(f.safety)}, but if customers pay slowly`} cash
+            runs short in the week of <strong>{formatDateOnly(f.shortfallConservative.weekStart)}</strong> by {money(f.shortfallConservative.amount)}{' '}
+            (worst {money(f.shortfallConservative.worst)}).
+          </p>
+        )}
+        {!low &&
+          (trusted ? (
+            <p>Cash does not go below {money(f.safety)} in any of the 13 weeks, even if customers pay slowly.</p>
+          ) : (
+            <p>No shortfall shown, but {f.openingAsOf ? 'the bank balance is old' : 'no bank balance is entered'}, so don&apos;t rely on it yet.</p>
+          ))}
       </div>
 
       <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">

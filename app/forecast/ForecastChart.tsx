@@ -10,7 +10,14 @@ export function ForecastChart({ data, safety }: { data: { label: string; closing
   const grid = dark ? '#334155' : '#E2E8F0'
   const text = dark ? '#94a3b8' : '#64748B'
   const inr = (v: number) => `₹${Math.round(v).toLocaleString('en-IN')}`
-  const short = (v: number) => (Math.abs(v) >= 100000 ? `₹${(v / 100000).toFixed(1)}L` : Math.abs(v) >= 1000 ? `₹${(v / 1000).toFixed(0)}k` : `₹${v}`)
+  const short = (v: number) => {
+    const sign = v < 0 ? '−' : ''
+    const n = Math.abs(v)
+    if (n >= 1e7) return `${sign}₹${(n / 1e7).toFixed(1)}Cr`
+    if (n >= 1e5) return `${sign}₹${(n / 1e5).toFixed(1)}L`
+    if (n >= 1e3) return `${sign}₹${(n / 1e3).toFixed(0)}k`
+    return `${sign}₹${n}`
+  }
   return (
     <div className="h-[300px] w-full min-w-0">
       <ResponsiveContainer width="100%" height="100%">

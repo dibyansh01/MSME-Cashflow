@@ -46,4 +46,4 @@
 - [medium] Forecast backtest (plan D4): compare v1 with "everyone pays on the due date" on real history and record the error in docs/domain/forecast.md. Needs a pilot company's 6–12 months of data — found in P4-T3.
 - [medium] Forecast safety balance as a company setting (default ₹0; migration on Organization) and per-bill planned pay dates (D4d override) — with P4-T5/P4-T7 — found in P4-T3.
 - [low] Old `/cash-flow` "Cash Flow Analysis" page overlaps the new forecast; decide keep/hide in P4-T9 navigation (ask the owner) — found in P4-T3.
-- [low] `/forecast` loads all open invoices, settled invoices of the year and promises on every view; cache or store when P4-T8 jobs exist if it gets slow — found in P4-T3.
+- [low] `/forecast` loads all open invoices, settled invoices of the year, receipts and promises on every view (`listPromises` runs twice: forecast and behaviour); cache or store when P4-T8 jobs exist if it gets slow — found in P4-T3.

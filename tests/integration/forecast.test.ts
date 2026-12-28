@@ -7,13 +7,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getForecast } from "@/lib/services/forecastService";
 import { getTenantClient } from "@/lib/db/tenant";
 import { add, formatINR, zero } from "@/lib/money";
-import { addDays, diffDays, todayIST } from "@/lib/utils/date";
+import { addDays, diffDays, parseDateOnly } from "@/lib/utils/date";
 
 const OWNER_URL = process.env.INTEGRATION_OWNER_URL!;
 const org = `it-fc-${randomUUID()}`;
 const otherOrg = `it-fc-other-${randomUUID()}`;
 let owner: Client;
-const today = todayIST();
+// A fixed Wednesday, so week boundaries and monthly dates never depend on the day the test runs.
+const today = parseDateOnly("2027-01-13")!;
 const day = (n: number) => addDays(today, n).toISOString().slice(0, 10);
 
 async function seed(o: string, scale: number) {
@@ -59,6 +60,11 @@ async function seed(o: string, scale: number) {
       [randomUUID(), o, 30000 * scale, first, active]
     );
   }
+  // ₹3,000 received and not applied (on account): already in the bank.
+  await owner.query(
+    `INSERT INTO "Receipt" (id, "organizationId", "customerId", amount, "receivedOn", method) VALUES ($1, $2, $3, $4, $5, 'BANK')`,
+    [randomUUID(), o, c, 3000 * scale, day(-2)]
+  );
   // An open promise from a customer with no promise record yet: not relied on.
   await owner.query(
     `INSERT INTO "PaymentPromise" (id, "organizationId", "customerId", "invoiceId", amount, "madeOn", "promisedFor", "createdById")
@@ -77,7 +83,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!owner) return;
-  for (const t of ["PaymentPromise", "Commitment", "BankBalanceSnapshot", "VendorInvoice", "Vendor", "Invoice", "Customer"]) {
+  for (const t of ["PaymentPromise", "Receipt", "Commitment", "BankBalanceSnapshot", "VendorInvoice", "Vendor", "Invoice", "Customer"]) {
     await owner.query(`DELETE FROM "${t}" WHERE "organizationId" IN ($1, $2)`, [org, otherOrg]);
   }
   await owner.query(`DELETE FROM "Organization" WHERE id IN ($1, $2)`, [org, otherOrg]);
@@ -89,15 +95,17 @@ describe("cash forecast from stored rows", () => {
     const f = await getForecast(getTenantClient(org), today);
     const sum = (k: "receipts" | "receiptsConservative" | "payments" | "commitments") => f.weeks.reduce((s, w) => add(s, w[k]), zero());
     expect(formatINR(f.opening)).toBe("₹1,00,000.00");
-    expect(formatINR(add(sum("receipts"), f.afterHorizon.receipts))).toBe("₹63,000.50");
-    expect(formatINR(add(sum("receiptsConservative"), f.afterHorizon.receiptsConservative))).toBe("₹63,000.50");
+    // Owed 63,000.50 less 3,000 on account.
+    expect(formatINR(add(sum("receipts"), f.afterHorizon.receipts))).toBe("₹60,000.50");
+    expect(formatINR(add(sum("receiptsConservative"), f.afterHorizon.receiptsConservative))).toBe("₹60,000.50");
+    expect(formatINR(f.onAccountUsed)).toBe("₹3,000.00");
     expect(formatINR(f.afterHorizon.receipts)).toBe("₹1,000.00");
     expect(formatINR(sum("payments"))).toBe("₹85,000.00");
     // The overdue bill is paid this week; the other on its due date (today + 20).
     const dueWeek = Math.floor(diffDays(f.weeks[0].start, addDays(today, 20)) / 7);
     expect(f.weeks.map((w) => w.payments.toFixed(0)).filter((x) => x !== "0")).toEqual(dueWeek === 0 ? ["85000"] : ["60000", "25000"]);
     expect(f.weeks[dueWeek].payments.gte(25000)).toBe(true);
-    // Monthly salary from tomorrow: 3 payments in 13 weeks (the stopped one is left out).
+    // Monthly salary from 14 Jan: 14 Jan, 14 Feb, 14 Mar (week 13 ends 11 Apr) (the stopped one is left out).
     expect(formatINR(sum("commitments"))).toBe("₹90,000.00");
     expect([f.promisesUsedFor, f.promisesIgnoredFor]).toEqual([0, 1]);
     const last = f.weeks[12];

@@ -6,6 +6,7 @@
 - Decisions: careful line ignores promises (it is the "if things go wrong" line); promised amounts are capped at what is owed; commitments earlier this week are taken as paid; vendor bills at due date (protect-deadlines waits for CA-approved clocks); safety balance fixed at ₹0 until a setting exists.
 - The pilot tool's `tools/pilot/plan.ts` keeps its own simplified copy (throwaway, PX-T1); P4-T7 replaces it.
 - Guard test caught `dueDate < today` in the domain; switched to `diffDays`.
+- Cross-review: blocker = on-account money double counted → `netOnAccount` (oldest due first) + `onAccountForAll` (one receipts read + allocations groupBy). Careful line for promised pieces = max(promise, P80 date). Commitments from asOf+1 (week index clamped to 0). `lagSources` and `onAccountUsed` in the output for the assumptions.
 
 ## 2026-12-28 — P4-T2: customer payment behaviour (D4a)
 - Pure `customerBehaviour` (median rounds up, nearest-rank P80 ≥ median, CUSTOMER→SEGMENT→ORG→DEFAULT, trend 3 vs 6, reliability ≥ 60% over ≥ 3). `lagLabel` for UI words.

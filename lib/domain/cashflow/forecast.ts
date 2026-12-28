@@ -3,18 +3,21 @@
  *
  *   weeks        = 13 weeks of Monday–Sunday, the first one holding today (IST calendar dates).
  *   opening      = cash today (latest balance per account, cash.ts); ₹0 when none is entered.
- *   receipts     = each open invoice's outstanding amount on its expected date (D4b):
+ *   receipts     = each open invoice's outstanding amount on its expected date (D4b), after the
+ *                  customer's money on account (already in the bank) is set against their invoices
+ *                  oldest due first:
  *                  1. trusted promises first (customer keeps ≥ 60% of ≥ 3 decided promises): the open
  *                     promises' remaining amounts on their dates, to the named invoice first, then to
  *                     the customer's invoices oldest due first; a promise larger than what is owed
  *                     only covers what is owed;
  *                  2. the rest: not overdue → max(today, due + median lag);
  *                     overdue → today + max(median lag − days overdue, 7).
- *                  Conservative line: P80 lag for everything, promises not relied on.
+ *                  Careful line: P80 lag; promised amounts not before the promise date either.
+ *                  A promise naming an invoice that is no longer open is not used.
  *   payments     = each open vendor bill on its due date; overdue bills today (D4d without the
  *                  legal clocks: those rules are not CA-approved yet).
- *   commitments  = active commitments' due dates from today to the last day (earlier days of
- *                  this week are taken as paid).
+ *   commitments  = active commitments' due dates after the bank balance date (from today when there
+ *                  is none) to the last day; those before today fall in the first week.
  *   closing      = opening + Σ receipts − Σ payments − Σ commitments, week by week.
  *   shortfall    = the first week whose closing is below the safety balance (default ₹0):
  *                  amount = safety − that closing; worst = the largest gap over the 13 weeks.
@@ -45,6 +48,7 @@ export type OpenPromise = {
 };
 export type OpenBill = { id: string; vendorId: string; dueDate: Date; outstanding: Decimal };
 export type ForecastCommitment = CommitmentSchedule & { amount: Decimal; active: boolean };
+export type LagSource = Behaviour["source"];
 
 export type ForecastWeek = {
   start: Date;
@@ -79,6 +83,10 @@ export type Forecast = {
   promisesUsedFor: number;
   /** Customers with open promises that were not relied on (kept too few). */
   promisesIgnoredFor: number;
+  /** Customers owing money, by where their payment lag came from. */
+  lagSources: Record<LagSource, number>;
+  /** Money on account set against open invoices. */
+  onAccountUsed: Decimal;
 };
 
 /** D4b rules 2–3: when an amount of this invoice is expected, for a given lag. */
@@ -114,6 +122,8 @@ export function applyPromises(
   };
   const byDate = [...promises].sort((a, b) => a.promisedFor.getTime() - b.promisedFor.getTime());
   for (const p of byDate) {
+    // Named an invoice that is no longer open (paid, credited, written off): don't move it to others.
+    if (p.invoiceId && !left.has(p.invoiceId)) continue;
     let rest = p.invoiceId ? take(p.invoiceId, p.promisedFor, p.remaining) : p.remaining;
     for (const inv of oldestFirst) {
       if (!gt(rest, 0)) break;
@@ -121,6 +131,28 @@ export function applyPromises(
     }
   }
   return { pieces, left };
+}
+
+/** Money on account set against invoices, oldest due first; returns what is left owing. */
+export function netOnAccount(
+  invoices: readonly OpenInvoice[],
+  onAccount: Decimal
+): { invoices: OpenInvoice[]; used: Decimal } {
+  let rest = onAccount;
+  const out: OpenInvoice[] = [];
+  const oldestFirst = [...invoices].sort(
+    (a, b) => a.dueDate.getTime() - b.dueDate.getTime() || a.id.localeCompare(b.id)
+  );
+  for (const inv of oldestFirst) {
+    const used = gt(rest, 0) ? minDec(rest, inv.outstanding) : zero();
+    rest = sub(rest, used);
+    if (gt(sub(inv.outstanding, used), 0))
+      out.push({ ...inv, outstanding: sub(inv.outstanding, used) });
+  }
+  return {
+    invoices: out,
+    used: gt(onAccount, 0) ? sub(onAccount, gt(rest, 0) ? rest : zero()) : zero(),
+  };
 }
 
 function findShortfall(
@@ -144,6 +176,8 @@ export function buildForecast(input: {
   invoices: readonly OpenInvoice[];
   promises: readonly OpenPromise[];
   behaviour: ReadonlyMap<string, Behaviour>;
+  /** Money each customer has on account (received, not yet applied). */
+  onAccount?: ReadonlyMap<string, Decimal>;
   bills: readonly OpenBill[];
   commitments: readonly ForecastCommitment[];
   safety?: Decimal;
@@ -163,7 +197,7 @@ export function buildForecast(input: {
     closingConservative: zero(),
   }));
   const after = { receipts: zero(), receiptsConservative: zero(), payments: zero() };
-  const weekOf = (on: Date) => Math.floor(diffDays(start, on) / 7);
+  const weekOf = (on: Date) => Math.max(0, Math.floor(diffDays(start, on) / 7));
   const put = (
     on: Date,
     amount: Decimal,
@@ -191,22 +225,36 @@ export function buildForecast(input: {
   }
   let promisesUsedFor = 0;
   let promisesIgnoredFor = 0;
-  for (const [customerId, invs] of invoicesOf) {
+  let onAccountUsed = zero();
+  const lagSources: Record<LagSource, number> = { CUSTOMER: 0, SEGMENT: 0, ORG: 0, DEFAULT: 0 };
+  for (const [customerId, owed] of invoicesOf) {
+    const netted = netOnAccount(owed, input.onAccount?.get(customerId) ?? zero());
+    onAccountUsed = add(onAccountUsed, netted.used);
+    const invs = netted.invoices;
+    if (!invs.length) continue;
     const b = input.behaviour.get(customerId);
+    lagSources[b?.source ?? "DEFAULT"]++;
     const median = b?.medianLag ?? DEFAULT_MEDIAN_LAG;
     const p80 = b?.p80Lag ?? DEFAULT_P80_LAG;
     const promised = promisesOf.get(customerId) ?? [];
     let left = new Map(invs.map((i) => [i.id, i.outstanding]));
     if (promised.length && b?.promises.trusted) {
       const applied = applyPromises(invs, promised);
-      for (const piece of applied.pieces) put(piece.on, piece.amount, "receipts");
+      const dueOf = new Map(invs.map((i) => [i.id, i.dueDate]));
+      for (const piece of applied.pieces) {
+        put(piece.on, piece.amount, "receipts");
+        // Careful: not before the promise, and not before the slow case either.
+        const slow = expectedReceiptDate(dueOf.get(piece.invoiceId)!, today, p80);
+        put(slow > piece.on ? slow : piece.on, piece.amount, "receiptsConservative");
+      }
       left = applied.left;
-      promisesUsedFor++;
+      if (applied.pieces.length) promisesUsedFor++;
     } else if (promised.length) promisesIgnoredFor++;
     for (const inv of invs) {
       const rest = left.get(inv.id)!;
-      if (gt(rest, 0)) put(expectedReceiptDate(inv.dueDate, today, median), rest, "receipts");
-      put(expectedReceiptDate(inv.dueDate, today, p80), inv.outstanding, "receiptsConservative");
+      if (!gt(rest, 0)) continue;
+      put(expectedReceiptDate(inv.dueDate, today, median), rest, "receipts");
+      put(expectedReceiptDate(inv.dueDate, today, p80), rest, "receiptsConservative");
     }
   }
 
@@ -216,10 +264,12 @@ export function buildForecast(input: {
     put(diffDays(bill.dueDate, today) > 0 ? today : bill.dueDate, bill.outstanding, "payments");
   }
 
-  // Commitments from today on (beyond the 13 weeks they are not counted at all).
+  // Commitments due after the bank balance date (not in it yet), or from today without one;
+  // beyond the 13 weeks they are not counted at all.
+  const commitFrom = input.cash && input.cash.asOf < today ? addDays(input.cash.asOf, 1) : today;
   for (const c of input.commitments) {
     if (!c.active) continue;
-    for (const on of dueDatesBetween(c, today, lastDay)) {
+    for (const on of dueDatesBetween(c, commitFrom, lastDay)) {
       const i = weekOf(on);
       weeks[i].commitments = add(weeks[i].commitments, c.amount);
     }
@@ -248,6 +298,8 @@ export function buildForecast(input: {
     afterHorizon: after,
     promisesUsedFor,
     promisesIgnoredFor,
+    lagSources,
+    onAccountUsed,
   };
 }
 
@@ -266,19 +318,34 @@ export function forecastAssumptions(
     out.push(
       `Starts from cash ${fmt.money(f.opening)} as on ${fmt.date(f.openingAsOf)}` +
         (f.openingStale
-          ? ` (${age} days old: money in or out since then is missing, so update the balance).`
+          ? ` (${age} days old: money received or paid since then is missing, so update the balance).`
           : ".")
     );
   }
+  const s = f.lagSources;
+  const pooled = s.SEGMENT + s.ORG;
   out.push(
-    "Customers pay as they usually do: their usual days after the due date (from fully paid invoices). The careful line uses their slow case."
+    "Customers pay as they usually do (days after the due date); the careful line uses their slow case. " +
+      [
+        s.CUSTOMER && `${s.CUSTOMER} customer(s) from their own paid invoices`,
+        pooled && `${pooled} from similar customers`,
+        s.DEFAULT &&
+          `${s.DEFAULT} with no history, assumed ${DEFAULT_MEDIAN_LAG} days late (careful ${DEFAULT_P80_LAG})`,
+      ]
+        .filter(Boolean)
+        .join("; ") +
+      "."
   );
+  if (gt(f.onAccountUsed, 0))
+    out.push(
+      `${fmt.money(f.onAccountUsed)} customers paid in advance (on account) is already in the bank, so it is taken off what they owe.`
+    );
   out.push(
-    `Overdue invoices are expected ${MIN_DAYS_FOR_OVERDUE} days from today at the earliest, never dropped.`
+    `Overdue invoices are expected ${MIN_DAYS_FOR_OVERDUE} days from today at the earliest, never dropped, so very old dues all land in the next couple of weeks.`
   );
   if (f.promisesUsedFor)
     out.push(
-      `Promised dates are used for ${f.promisesUsedFor} customer(s) who keep most promises (not in the careful line).`
+      `Promised dates are used for ${f.promisesUsedFor} customer(s) who keep most promises (the careful line waits for their slow case).`
     );
   if (f.promisesIgnoredFor)
     out.push(
@@ -286,9 +353,16 @@ export function forecastAssumptions(
     );
   out.push("Vendor bills are paid on their due date; overdue bills this week.");
   out.push(
-    "Salary, rent and other commitments as entered; any due earlier this week are taken as already paid."
+    f.openingAsOf
+      ? "Salary, rent and other commitments as entered, from the day after the bank balance date; any already due are in the first week."
+      : "Salary, rent and other commitments as entered, from today."
   );
-  out.push("New sales and new bills from today on are not included.");
+  out.push(
+    "New sales and new bills from today on are not included. Only week-end balances are checked, not dips within a week."
+  );
+  out.push(
+    "An overdraft or cash-credit limit is not counted: below ₹0 means you are using the limit."
+  );
   if (gt(f.afterHorizon.receipts, 0) || gt(f.afterHorizon.payments, 0))
     out.push(
       `Expected after these 13 weeks, not shown: ${fmt.money(f.afterHorizon.receipts)} in, ${fmt.money(f.afterHorizon.payments)} of bills out.`
