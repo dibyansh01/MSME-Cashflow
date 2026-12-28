@@ -8,6 +8,8 @@
 - Bug caught by a test before commit: `tenancy_hardening`'s default privileges grant new tables UPDATE/DELETE to the app role, so the intended "no UPDATE on balances / no DELETE on commitments" needed explicit REVOKEs. Local databases rebuilt after correcting the unreleased migration.
 - Deferred: hiding expense cost-accounting views (plan A2) → P4-T9, ask the owner.
 
+**Cross-review follow-ups:** onSubmit+startTransition in both cash forms (React 19 `<form action>` resets fields even on error); `key={savedId}` resets only after a save. `removeAccount` deletes by `accountKey` (case/space-insensitive) in one transaction with one audit row. `commitmentsDue(from,to)` + `HORIZON_DAYS=91` moved into the domain with unit tests (day 90 inclusive, day 91 out, stopped, ended). Integration: earlier-dated correction ignored, removing the wrong entry, removeAccount case variants and cross-org, edit without status refused, restarting a stopped commitment.
+
 ## 2026-12-12 — P3-T1b: column choice and remembered layouts [HUMAN GATE: migration, additive]
 - Kept ADR 0005's "never store the raw file": the column picker is filled from the preview call's response, and the same form (file still selected: submitted with startTransition, not a form action, which would reset it) is sent again with the choice.
 - `ImportMapping` keyed by org + kind + header signature; saved layouts are tried before the alias search; `chooseColumns` forces the picker starting from the saved layout.

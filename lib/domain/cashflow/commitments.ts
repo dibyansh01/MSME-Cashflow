@@ -13,6 +13,7 @@
  *
  * Worked example: rent ₹50,000 monthly from 31-01-2027 → 31 Jan, 28 Feb, 31 Mar, 30 Apr 2027.
  */
+import { add, mul, zero, type Decimal } from "@/lib/money";
 import { addDays, diffDays } from "@/lib/utils/date";
 
 export type Frequency = "ONCE" | "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY";
@@ -82,4 +83,32 @@ export function checkCommitment(c: CommitmentSchedule & { label: string; amountP
   if (!c.amountPositive) return { ok: false, error: "AMOUNT_NOT_POSITIVE" };
   if (c.endsOn && c.endsOn < c.firstDueOn) return { ok: false, error: "ENDS_BEFORE_START" };
   return { ok: true };
+}
+
+/** Days in the forecast horizon: 13 weeks, today included (today … today + 90). */
+export const HORIZON_DAYS = 91;
+
+/**
+ * What active commitments add up to between two dates (both inclusive): the total, the number of
+ * payments, and how many commitments fall due at least once. Stopped ones are left out.
+ * Worked example: rent ₹50,000 monthly from 31-01-2027, from 28-12-2026 to 28-03-2027 →
+ * 31 Jan and 28 Feb: ₹1,00,000.00, 2 payments, 1 commitment.
+ */
+export function commitmentsDue(
+  commitments: readonly (CommitmentSchedule & { amount: Decimal; active: boolean })[],
+  from: Date,
+  to: Date
+): { total: Decimal; payments: number; commitments: number } {
+  let total = zero();
+  let payments = 0;
+  let count = 0;
+  for (const c of commitments) {
+    if (!c.active) continue;
+    const n = dueDatesBetween(c, from, to).length;
+    if (!n) continue;
+    payments += n;
+    count++;
+    total = add(total, mul(c.amount, n));
+  }
+  return { total, payments, commitments: count };
 }

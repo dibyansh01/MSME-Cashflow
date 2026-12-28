@@ -2,11 +2,11 @@ import Link from 'next/link'
 import { requirePagePermission } from '@/lib/auth/guard'
 import { can } from '@/lib/auth/permissions'
 import { accountLabels, getCashPosition, listCommitments, recentBalances } from '@/lib/services/cashService'
-import { dueDatesBetween } from '@/lib/domain/cashflow/commitments'
+import { commitmentsDue, HORIZON_DAYS } from '@/lib/domain/cashflow/commitments'
 import { STALE_AFTER_DAYS } from '@/lib/domain/cashflow/cash'
-import { add, formatINR, isNegative, mul, zero } from '@/lib/money'
+import { formatINR, isNegative } from '@/lib/money'
 import { addDays, formatDateOnly, todayIST } from '@/lib/utils/date'
-import { BalanceForm, RemoveBalance } from './BalanceForm'
+import { BalanceForm, RemoveAccount, RemoveBalance } from './BalanceForm'
 import { FREQUENCY_LABEL, KIND_LABEL } from './messages'
 
 const card = 'rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900'
@@ -22,15 +22,9 @@ export default async function CashPage() {
     listCommitments(db, today),
     accountLabels(db),
   ])
-  // Known payments over the forecast horizon (13 weeks = 91 days from today).
-  const horizonEnd = addDays(today, 90)
-  let horizonTotal = zero()
-  let horizonCount = 0
-  for (const c of commitments.filter((c) => c.active)) {
-    const n = dueDatesBetween(c, today, horizonEnd).length
-    horizonCount += n
-    horizonTotal = add(horizonTotal, mul(c.amount, n))
-  }
+  // Known payments over the forecast horizon (13 weeks, today included).
+  const horizonEnd = addDays(today, HORIZON_DAYS - 1)
+  const due = commitmentsDue(commitments, today, horizonEnd)
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-4 md:p-6">
@@ -55,18 +49,23 @@ export default async function CashPage() {
                   (older than {STALE_AFTER_DAYS} days).
                 </p>
               )}
-              {position.accounts.length > 1 && (
-                <ul className="mt-2 space-y-1 text-sm">
-                  {position.accounts.map((a) => (
-                    <li key={a.entryId} className="flex justify-between gap-2">
-                      <span>{a.accountLabel}</span>
-                      <span>
-                        {formatINR(a.balance)} <span className="text-xs text-gray-500">· {formatDateOnly(a.asOf)}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <ul className="mt-2 space-y-1 text-sm">
+                {position.accounts.map((a) => (
+                  <li key={a.entryId} className="flex flex-wrap justify-between gap-2">
+                    <span>
+                      {a.accountLabel}
+                      {manage && (
+                        <span className="ml-2">
+                          <RemoveAccount label={a.accountLabel} />
+                        </span>
+                      )}
+                    </span>
+                    <span>
+                      {formatINR(a.balance)} <span className="text-xs text-gray-500">· {formatDateOnly(a.asOf)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </>
           ) : (
             <p className="mt-1 text-sm text-gray-500">No bank balance entered yet.{manage && ' Enter it below.'}</p>
@@ -74,10 +73,10 @@ export default async function CashPage() {
         </div>
         <div className={card}>
           <p className="text-xs text-gray-500">Known payments in the next 13 weeks</p>
-          <p className="mt-1 text-2xl font-semibold">{formatINR(horizonTotal)}</p>
+          <p className="mt-1 text-2xl font-semibold">{formatINR(due.total)}</p>
           <p className="text-xs text-gray-500">
-            {horizonCount} payment{horizonCount === 1 ? '' : 's'} from {commitments.filter((c) => c.active).length} active commitment
-            {commitments.filter((c) => c.active).length === 1 ? '' : 's'}, till {formatDateOnly(horizonEnd)}. Vendor bills are counted separately.
+            {due.payments} payment{due.payments === 1 ? '' : 's'} from {due.commitments} commitment{due.commitments === 1 ? '' : 's'}, till{' '}
+            {formatDateOnly(horizonEnd)}. Vendor bills are counted separately.
           </p>
         </div>
       </section>
@@ -141,6 +140,7 @@ export default async function CashPage() {
       {history.length > 0 && (
         <section className={card}>
           <h2 className="mb-2 font-medium">Recent balance entries</h2>
+          <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <tbody>
               {history.map((h) => (
@@ -156,6 +156,7 @@ export default async function CashPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </section>
       )}
     </div>

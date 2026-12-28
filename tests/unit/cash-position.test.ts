@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonthsClamped, dueDatesBetween, nextDueOn, type CommitmentSchedule } from "@/lib/domain/cashflow/commitments";
+import { addMonthsClamped, commitmentsDue, dueDatesBetween, HORIZON_DAYS, nextDueOn, type CommitmentSchedule } from "@/lib/domain/cashflow/commitments";
 import { cashPosition, STALE_AFTER_DAYS } from "@/lib/domain/cashflow/cash";
 import { d, formatINR } from "@/lib/money";
 import { parseDateOnly } from "@/lib/utils/date";
@@ -94,5 +94,33 @@ describe("cash today", () => {
     expect(formatINR(p.total)).toBe("₹5,000.00");
     expect(cashPosition([], today)).toBeNull();
     expect(cashPosition([e("2", "Main", "2027-01-02", "1.00")], today)).toBeNull();
+  });
+});
+
+describe("commitments in the 13-week horizon", () => {
+  const today = D("2026-12-28");
+  const end = new Date(today.getTime() + (HORIZON_DAYS - 1) * 86400000);
+  const c = (frequency: CommitmentSchedule["frequency"], first: string, amount: string, active = true, ends?: string) => ({
+    ...sched(frequency, first, ends),
+    amount: d(amount),
+    active,
+  });
+  it("worked example; both ends inclusive; stopped and ended ones left out", () => {
+    expect(iso(end)).toBe("2027-03-28");
+    const r = commitmentsDue([c("MONTHLY", "2027-01-31", "50000")], today, end);
+    expect([formatINR(r.total), r.payments, r.commitments]).toEqual(["₹1,00,000.00", 2, 1]);
+    const edges = commitmentsDue(
+      [
+        c("ONCE", "2026-12-28", "100"), // today
+        c("ONCE", "2027-03-28", "200"), // last day
+        c("ONCE", "2027-03-29", "400"), // just outside
+        c("MONTHLY", "2026-01-05", "1000", false), // stopped
+        c("MONTHLY", "2026-01-05", "2000", true, "2026-12-05"), // ended
+      ],
+      today,
+      end
+    );
+    expect([formatINR(edges.total), edges.payments, edges.commitments]).toEqual(["₹300.00", 2, 2]);
+    expect(commitmentsDue([], today, end).payments).toBe(0);
   });
 });

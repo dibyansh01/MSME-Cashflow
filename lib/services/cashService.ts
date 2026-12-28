@@ -3,7 +3,7 @@
  * Writes run in withTenantTransaction with one audit row each; reads take the tenant client.
  * Rules live in lib/domain/cashflow/cash.ts and commitments.ts.
  */
-import { cashPosition, type BalanceEntry, type CashPosition } from "@/lib/domain/cashflow/cash";
+import { accountKey, cashPosition, type BalanceEntry, type CashPosition } from "@/lib/domain/cashflow/cash";
 import { checkCommitment, nextDueOn, type CommitmentCheck, type Frequency } from "@/lib/domain/cashflow/commitments";
 import { isPositive, type Decimal } from "@/lib/money";
 import { todayIST } from "@/lib/utils/date";
@@ -49,7 +49,9 @@ export async function accountLabels(db: Db): Promise<string[]> {
     select: { accountLabel: true },
     take: 50,
   });
-  return rows.map((r) => r.accountLabel);
+  // One suggestion per account ("HDFC" and "hdfc" are the same account).
+  const seen = new Set<string>();
+  return rows.map((r) => r.accountLabel).filter((l) => !seen.has(accountKey(l)) && !!seen.add(accountKey(l)));
 }
 
 export type BalanceInput = { accountLabel: string; asOf: Date; balance: Decimal; note: string | null };
@@ -76,6 +78,32 @@ export async function removeBalance(orgId: string, actorId: string, id: string):
     await tx.bankBalanceSnapshot.delete({ where: { id } });
     await writeAudit(tx, { actorId, entity: "BankBalanceSnapshot", entityId: id, action: "DELETE", before });
     return true;
+  });
+}
+
+/**
+ * Removes every entry of one account (closed, or a mistyped name), so it leaves cash today.
+ * One audit row lists the removed entries. Returns how many were removed.
+ */
+export async function removeAccount(orgId: string, actorId: string, label: string): Promise<number> {
+  const key = accountKey(label);
+  if (!key) return 0;
+  return withTenantTransaction(orgId, async (tx) => {
+    const all: { id: string; accountLabel: string; asOf: Date; balance: Decimal }[] = await tx.bankBalanceSnapshot.findMany({
+      select: { id: true, accountLabel: true, asOf: true, balance: true },
+      orderBy: { asOf: "desc" },
+    });
+    const mine = all.filter((e) => accountKey(e.accountLabel) === key);
+    if (!mine.length) return 0;
+    await tx.bankBalanceSnapshot.deleteMany({ where: { id: { in: mine.map((e) => e.id) } } });
+    await writeAudit(tx, {
+      actorId,
+      entity: "BankBalanceSnapshot",
+      entityId: mine[0].id,
+      action: "DELETE",
+      before: { account: mine[0].accountLabel, entries: mine },
+    });
+    return mine.length;
   });
 }
 

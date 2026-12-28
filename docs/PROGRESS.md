@@ -97,6 +97,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - **Database:** migration `cash_position` (two new tables, additive, rollback tested). A database test caught that new tables were getting edit/delete rights by default; the migration now removes the rights that aren't needed. **Production now has 12 pending migrations.**
 - **Checked:** 7 unit tests (month ends, leap years, long-ago starts, cash today) and 4 database tests.
 - **Not in this task:** hiding the old expense category screens (plan A2) — that is a navigation change for P4-T9, and you'll be asked first.
+- Cross-review (Sonnet): no blockers. Fixed: forms no longer clear on an error; account box pre-filled only when there is one account; **Remove account** for closed/mistyped accounts; editing a commitment must state active/stopped; "next 13 weeks" total now has one tested definition (today + 90 days, both ends). Docs explain that a correction needs the same or a later date.
 
 ### 2026-12-12: P3-T1b Choose and remember columns
 **What you get:** files with unusual headings can be imported too.

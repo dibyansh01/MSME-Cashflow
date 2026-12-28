@@ -5,8 +5,8 @@ import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getServerSession, type Session } from "next-auth";
-import { addBalance, removeBalanceAction, saveCommitment } from "@/app/cash/actions";
-import { getCashPosition, listCommitments, recentBalances } from "@/lib/services/cashService";
+import { addBalance, removeAccountAction, removeBalanceAction, saveCommitment } from "@/app/cash/actions";
+import { accountLabels, getCashPosition, listCommitments, recentBalances } from "@/lib/services/cashService";
 import { getTenantClient } from "@/lib/db/tenant";
 import { formatINR } from "@/lib/money";
 import { addDays, parseDateOnly, todayIST } from "@/lib/utils/date";
@@ -94,6 +94,32 @@ describe("bank balance", () => {
     expect(del.before.accountLabel).toBe("SBI CC");
     // Another company sees nothing.
     expect(await getCashPosition(getTenantClient(otherOrg), today)).toBeNull();
+
+    // A correction dated earlier than the wrong entry doesn't count; removing the wrong one does.
+    await addBalance({}, form({ accountLabel: "Axis", balance: "9,99,999", asOf: ymd(today) }));
+    await addBalance({}, form({ accountLabel: "Axis", balance: "10,000", asOf: y }));
+    expect(formatINR((await getCashPosition(db, today))!.total)).toBe("₹14,19,999.50");
+    const wrong = (await recentBalances(db)).find((r) => r.accountLabel === "Axis" && ymd(r.asOf) === ymd(today))!;
+    await removeBalanceAction({}, form({ id: wrong.id }));
+    expect(formatINR((await getCashPosition(db, today))!.total)).toBe("₹4,30,000.50");
+
+    // A mistyped account is removed as a whole (all its entries), with one audit row.
+    await addBalance({}, form({ accountLabel: "HDFC curent", balance: "5", asOf: y }));
+    await addBalance({}, form({ accountLabel: "hdfc CURENT", balance: "6", asOf: ymd(today) }));
+    expect(await accountLabels(db)).toHaveLength(3); // case variants suggested once
+    as("OWNER", otherOrg);
+    expect((await removeAccountAction({}, form({ accountLabel: "HDFC curent" }))).error).toMatch(/not found/);
+    as("OWNER");
+    expect(await removeAccountAction({}, form({ accountLabel: "HDFC curent" }))).toEqual({
+      success: true,
+      message: "Removed HDFC curent (2 entries).",
+    });
+    expect((await getCashPosition(db, today))!.accounts.map((a) => a.accountLabel)).toEqual(["Axis", "hdfc CURRENT"]);
+    const [acct] = await q(
+      `SELECT before FROM "AuditLog" WHERE "organizationId" = $1 AND action = 'DELETE' AND before ? 'entries'`,
+      [org]
+    );
+    expect(acct.before.entries).toHaveLength(2);
   });
 
   it("the app role can't edit a balance entry or delete a commitment (database grants)", async () => {
@@ -139,12 +165,17 @@ describe("commitments", () => {
     const after = (await listCommitments(db, parseDateOnly("2026-12-28")!)).find((c) => c.id === rent.id)!;
     expect([after.active, formatINR(after.amount), after.nextDue]).toEqual([false, "₹55,000.00", null]);
     const audits = await q(`SELECT action, before, after FROM "AuditLog" WHERE "organizationId" = $1 AND entity = 'Commitment' ORDER BY at, action`, [org]);
-    expect(audits.map((a) => a.action)).toEqual(["CREATE", "CREATE", "UPDATE"]);
+    expect(audits.map((a) => a.action).slice(0, 3)).toEqual(["CREATE", "CREATE", "UPDATE"]);
     expect([audits[2].before.amount, audits[2].after.amount, audits[2].after.active]).toEqual(["50000", "55000", false]);
+
+    // An edit must state the status; restarting a stopped one works.
+    expect((await saveCommitment({}, form({ ...base, id: rent.id }))).error).toMatch(/status/);
+    expect(await redirected(saveCommitment({}, form({ ...base, id: rent.id, active: "on" })))).toBe("/cash");
+    expect((await listCommitments(db, parseDateOnly("2026-12-28")!)).find((c) => c.id === rent.id)!.active).toBe(true);
 
     // Another company can't edit it.
     as("OWNER", otherOrg);
-    expect((await saveCommitment({}, form({ ...base, id: rent.id }))).error).toMatch(/not found/);
+    expect((await saveCommitment({}, form({ ...base, id: rent.id, active: "on" }))).error).toMatch(/not found/);
     expect(await listCommitments(getTenantClient(otherOrg))).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState } from 'react'
+import { startTransition, useActionState, type FormEvent } from 'react'
 import { saveCommitment, type CashFormState } from '../actions'
 import { Field, fieldInput } from '@/app/components/forms/Field'
 import { FREQUENCY_LABEL, KIND_LABEL } from '../messages'
@@ -19,8 +19,14 @@ export type CommitmentValues = {
 
 export default function CommitmentForm({ values }: { values: CommitmentValues }) {
   const [state, action, pending] = useActionState<CashFormState, FormData>(saveCommitment, {})
+  // Submitted by hand so an error keeps the edits (a form action would reset them to the stored values).
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const data = new FormData(e.currentTarget)
+    startTransition(() => action(data))
+  }
   return (
-    <form action={action} className="space-y-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+    <form onSubmit={submit} className="space-y-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
       {state.error && (
         <p role="alert" className="rounded border border-yellow-300 bg-yellow-50 p-2 text-sm text-yellow-800">
           ⚠ {state.error}

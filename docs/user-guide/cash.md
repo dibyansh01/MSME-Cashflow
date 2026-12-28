@@ -8,7 +8,7 @@ The 13-week forecast starts from **what is in the bank today** and subtracts **p
 
 ## Bank balance / बैंक बैलेंस
 Enter what net banking or the statement shows:
-- **Bank account:** use the same name each time, e.g. *HDFC current*. Names you used before are suggested.
+- **Bank account:** use the same name each time, e.g. *HDFC current*. Names you used before are suggested (the box is pre-filled only when you have one account).
 - **Balance** and **As on** date. The date can't be in the future.
 - Tick **Overdrawn** for a cash-credit or OD account in use; it then counts as minus.
 
@@ -16,7 +16,11 @@ Enter what net banking or the statement shows:
 
 Example: HDFC ₹4,20,000 on 27 Dec and SBI CC overdrawn ₹1,50,000 on 18 Dec gives cash today **₹2,70,000, as on 18 Dec**.
 
-**Made a mistake?** Enter the right balance again; the newest entry counts. To delete a wrong entry altogether (e.g. a wrong account name), press **Remove** next to it in *Recent balance entries*. Every entry and removal is in the Audit Log.
+**Made a mistake?** For each account the entry with the **latest date** counts (on the same date, the one entered last). So enter the right balance with the **same or a later date**. If the wrong entry has a later date than the right one, press **Remove** next to it in *Recent balance entries*.
+
+**Closed an account, or mistyped its name?** In the *Cash today* card, press **Remove account** next to it. That removes all its entries, so it no longer adds to cash today or makes it look old.
+
+Every entry and removal is in the Audit Log.
 
 ## Commitments / तय भुगतान
 Payments you know are coming that aren't vendor bills: **salary, rent, loan EMI, GST and TDS payments**, and anything else. Press **Add commitment**:
