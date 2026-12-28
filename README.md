@@ -228,6 +228,11 @@ flowchart TD
 - **Commitments:** salary, rent, EMI, GST/TDS payments with a frequency (once, weekly, monthly, quarterly, yearly) and optional end date; next due date shown; month-end dates handled (31 Jan → 28 Feb → 31 Mar).
 - Guide: [docs/user-guide/cash.md](docs/user-guide/cash.md). Rules: [docs/domain/forecast.md](docs/domain/forecast.md).
 
+### 9b. 13-week cash forecast
+- **Route:** `/forecast` (Owner, Accounts, Viewer: `cashflow:view`). Read only.
+- Starts from cash today and adds, week by week (Monday–Sunday), the money customers are expected to pay (from **how each customer pays**, shown on the customer page), minus vendor bills on their due dates and commitments. Two lines: **expected** and **careful** (slow payers). Shows the first week cash runs short, the worst gap, and every assumption in plain words.
+- Guide: [docs/user-guide/forecast.md](docs/user-guide/forecast.md). Rules and worked example: [docs/domain/forecast.md](docs/domain/forecast.md).
+
 ### 10a. Import from Tally / Busy
 - **Routes:** `/imports`, `/imports/new`, `/imports/[id]`, `/imports/[id]/errors` (CSV). Owner and Accounts only (`data:import`).
 - Upload a Bills Receivable or Bills Payable export (.xlsx or .csv, up to 5 MB). Every line is previewed as Ready, Already imported, Skipped (advances) or To fix, with the total, before anything is saved.

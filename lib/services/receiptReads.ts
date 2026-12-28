@@ -72,6 +72,26 @@ export async function onAccountByCustomer(db: Db, customerIds: readonly string[]
   return new Map(customerIds.map((id, i) => [id, totals[i]]));
 }
 
+/** Money on account of every customer of the company that has some (one pass, for the forecast). */
+export async function onAccountForAll(db: Db): Promise<Map<string, Decimal>> {
+  const [receipts, allocated] = await Promise.all([
+    db.receipt.findMany({ where: { isOpening: false }, select: { id: true, customerId: true, amount: true } }) as Promise<
+      { id: string; customerId: string; amount: Decimal }[]
+    >,
+    db.receiptAllocation.groupBy({ by: ["receiptId"], _sum: { amount: true } }) as Promise<
+      { receiptId: string; _sum: { amount: Decimal | null } }[]
+    >,
+  ]);
+  const used = new Map(allocated.map((a) => [a.receiptId, d(a._sum.amount ?? 0)]));
+  const out = new Map<string, Decimal>();
+  for (const r of receipts) {
+    const left = onAccount(d(r.amount), [used.get(r.id) ?? d(0)]);
+    if (left.isZero()) continue;
+    out.set(r.customerId, (out.get(r.customerId) ?? d(0)).add(left));
+  }
+  return out;
+}
+
 /** Money one receipt still holds on account. */
 export function receiptOnAccount(receipt: { amount: Decimal; allocations: { amount: Decimal }[] }): Decimal {
   return onAccount(d(receipt.amount), receipt.allocations.map((a) => d(a.amount)));

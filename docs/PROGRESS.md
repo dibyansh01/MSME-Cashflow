@@ -49,7 +49,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ## Phase 4 — Cash engine (weeks 12–17)
 - [x] P4-T1 Bank balance + commitments: **done** 2026-12-28 (bank balances per account, cash today with staleness, recurring commitments with next due date; migration `cash_position`). Hiding the old expense cost-accounting screens (plan A2) moves to P4-T9 navigation, where you decide what goes.
 - [x] P4-T2 Customer payment-behaviour metrics: **done** 2026-12-28 (median / slow-case days after due, trend, promise reliability, sample size, with segment → company → default fallbacks; shown as **How they pay** on the customer page). Computed on demand; a stored copy refreshed by a job waits for the scheduler (P4-T8) and only if needed.
-- [ ] P4-T3 13-week forecast v1
+- [x] P4-T3 Forecast v1: **done** 2026-12-28 (13 weekly buckets from cash today; expected receipts from customer behaviour and trusted promises; careful line on slow-case lags; vendor bills and commitments; first shortfall week, worst gap, assumptions; `/forecast` page). Not yet: backtest on real history, safety balance setting, per-bill pay dates (BACKLOG).
 - [ ] P4-T4 Obligation clocks (43B(h), 180-day ITC) + year-end report **[HUMAN GATE: CA review]**
 - [ ] P4-T5 Payables prioritisation
 - [ ] P4-T6 Insight rules (5)
@@ -88,6 +88,14 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-28: P4-T3 13-week cash forecast
+- **What you get:** a **Cash Forecast** page (menu): cash at the end of each of the next 13 weeks, an *expected* and a *careful* line on a chart and in a table, the first week cash runs short with the amount and the worst gap, and a plain list of what it assumes. Warns when the bank balance is missing or older than 7 days.
+- **Rules** with a hand-computed worked example: `docs/domain/forecast.md` (Forecast v1). Guide: `docs/user-guide/forecast.md`.
+- **Changed:** `lib/domain/cashflow/forecast.ts` (new, pure), `lib/services/forecastService.ts` (new), `app/forecast/` (page + chart, reusing Recharts), menu link. No migration.
+- **Tests:** unit 562 (+9: golden 13-week example, receipt-date rules, promises over invoices, empty data, assumptions), integration 180 (+2: stored rows end to end, company isolation). Build OK; `/forecast` checked in the production build.
+- **Cross-review (Sonnet):** 1 blocker fixed: money on account (advances) was counted twice (in the bank and as a coming receipt); now set against invoices first. Also fixed: careful line never earlier than expected for promised money; banner shows an earlier careful shortfall and never says "all fine" without a fresh balance; commitments due since the balance date are counted; promise naming a closed invoice not moved to others; assumptions say how many customers use their own history vs an assumption; integration test on a fixed date. Tests now unit 567, integration 180.
+- **Left for later (BACKLOG):** backtest against "pay on due date" (needs a pilot's history), safety balance setting, choosing a bill's pay date, legal clocks (CA review).
 
 ### 2026-12-28: P4-T2 Customer payment behaviour
 - **What you get:** each customer page has a **How they pay / भुगतान का तरीका** card: "Usually 10 days late · slow case 25 days late · Paying slower lately", what it is based on, and promises kept. The cash forecast (P4-T3, next) uses the same numbers.

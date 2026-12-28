@@ -43,3 +43,7 @@
 - [low] Imports: the 5,000-row limit is checked after an .xlsx is unpacked, so a small, highly compressed file could still use a lot of memory. Only signed-in Owner/Accounts users can upload. Add a streaming row count if uploads are ever opened wider. Found in P3-T1a review.
 - [low] Imports: no screen lists or forgets remembered column layouts; today choosing again ("Upload again and choose the columns") replaces one. Add Settings → Import layouts if owners ask — found in P3-T1b review.
 - [medium] Plan A2: hide the expense cost-accounting views (categories, per-vendor expense) now that commitments exist; keep expense data. Removes screens, so ask the owner — do with P4-T9 navigation. Found in P4-T1.
+- [medium] Forecast backtest (plan D4): compare v1 with "everyone pays on the due date" on real history and record the error in docs/domain/forecast.md. Needs a pilot company's 6–12 months of data — found in P4-T3.
+- [medium] Forecast safety balance as a company setting (default ₹0; migration on Organization) and per-bill planned pay dates (D4d override) — with P4-T5/P4-T7 — found in P4-T3.
+- [low] Old `/cash-flow` "Cash Flow Analysis" page overlaps the new forecast; decide keep/hide in P4-T9 navigation (ask the owner) — found in P4-T3.
+- [low] `/forecast` loads all open invoices, settled invoices of the year, receipts and promises on every view (`listPromises` runs twice: forecast and behaviour); cache or store when P4-T8 jobs exist if it gets slow — found in P4-T3.
