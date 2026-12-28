@@ -9,6 +9,8 @@ import { customerPosition } from '@/lib/domain/receivables/position'
 import { openInvoiceRows, receiptOnAccount, totalOnAccount } from '@/lib/services/receiptReads'
 import { listPromises } from '@/lib/services/promiseService'
 import { getCustomerRiskSummary } from '@/lib/services/customerRiskService'
+import { getCustomerBehaviour } from '@/lib/services/behaviourService'
+import { lagLabel, LOOKBACK_DAYS, type Behaviour } from '@/lib/domain/receivables/behaviour'
 
 const RISK_BADGE = { HIGH: 'danger', MEDIUM: 'warning', LOW: 'success' } as const
 const PROMISE_BADGE = { OPEN: 'default', BROKEN: 'danger', KEPT: 'success' } as const
@@ -22,7 +24,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
 
   const seesMoney = can(role, 'invoice:view')
   const seesPromises = can(role, 'followup:view')
-  const [invoices, onAccount, risk, promises, receipts] = await Promise.all([
+  const [invoices, onAccount, risk, promises, receipts, behaviour] = await Promise.all([
     seesMoney ? openInvoiceRows(db, id) : Promise.resolve([]),
     seesMoney ? totalOnAccount(db, id) : Promise.resolve(d(0)),
     seesMoney && seesPromises ? getCustomerRiskSummary(orgId, id).then((r) => r[0]) : Promise.resolve(undefined),
@@ -35,6 +37,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           select: { id: true, amount: true, receivedOn: true, method: true, allocations: { select: { amount: true } } },
         })
       : Promise.resolve([]),
+    seesMoney && seesPromises ? getCustomerBehaviour(db).then((m) => m.get(id)) : Promise.resolve(undefined),
   ])
   const pos = customerPosition({
     outstanding: invoices.map((i) => i.outstanding),
@@ -105,6 +108,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           </span>
         </div>
       )}
+
+      {behaviour && <HowTheyPay b={behaviour} segment={customer.segment} />}
 
       {seesMoney && (
         <Section title="Unpaid invoices / बकाया बिल" empty="Nothing owed." rows={invoices.length}>
@@ -190,6 +195,39 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           </tbody>
         </Section>
       )}
+    </div>
+  )
+}
+
+const TREND_TEXT = { WORSENING: 'Paying slower lately', IMPROVING: 'Paying faster lately', STEADY: 'Steady', UNKNOWN: null } as const
+
+/** Payment behaviour (P4-T2): what the forecast assumes about when this customer pays. */
+function HowTheyPay({ b, segment }: { b: Behaviour; segment: string | null }) {
+  const basis = {
+    CUSTOMER: `Based on ${b.sampleSize} paid invoices in the last ${Math.round(LOOKBACK_DAYS / 30)} months.`,
+    SEGMENT: `Too few paid invoices of their own (${b.sampleSize}): based on other ${segment?.trim()} customers.`,
+    ORG: `Too few paid invoices of their own (${b.sampleSize}): based on all your customers.`,
+    DEFAULT: `Not enough payment history yet: an assumption until there are 3 paid invoices.`,
+  }[b.source]
+  const trend = TREND_TEXT[b.trend]
+  const decided = b.promises.kept + b.promises.broken
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white p-4 text-sm dark:border-gray-800 dark:bg-gray-900">
+      <p className="font-medium">How they pay / भुगतान का तरीका</p>
+      <p className="mt-1">
+        Usually <strong>{lagLabel(b.medianLag)}</strong> · slow case <strong>{lagLabel(b.p80Lag)}</strong>
+        {trend && (
+          <>
+            {' '}
+            · <span className={b.trend === 'WORSENING' ? 'text-red-600 dark:text-red-400' : ''}>{trend}</span>
+          </>
+        )}
+      </p>
+      <p className="mt-1 text-gray-500">
+        {basis}
+        {decided > 0 &&
+          ` Promises kept ${b.promises.kept} of ${decided}${b.promises.trusted ? '' : ' (not relied on for the forecast)'}.`}
+      </p>
     </div>
   )
 }

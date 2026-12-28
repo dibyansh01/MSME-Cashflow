@@ -1,6 +1,12 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-28 — P4-T2: customer payment behaviour (D4a)
+- Pure `customerBehaviour` (median rounds up, nearest-rank P80 ≥ median, CUSTOMER→SEGMENT→ORG→DEFAULT, trend 3 vs 6, reliability ≥ 60% over ≥ 3). `lagLabel` for UI words.
+- Service loads the whole company once (pools need everyone even for one customer); settled = outstanding 0 with a non-opening receipt in the lookback; excluded in code: write-offs, any opening allocation. Settled date = max receipt date.
+- Deviation from plan: no derived table/job yet (needs P4-T8 scheduler); on-demand is one query per input. Revisit if a company has > ~20k settled invoices a year.
+- Customer page card only for roles with invoice:view and followup:view (same as risk).
+
 ## 2026-12-28 — Week-12 GO decision; P4-T1: bank balance and commitments [HUMAN GATE: migration, additive]
 - **GO / NO-GO (H9): GO**, given by the owner on 2026-12-28 ("go ahead" to Phase 4).
 - Owner also said the Supabase account is up. Not used for development or tests (the integration suite creates and deletes rows); the production upgrade stays the one-sitting runbook procedure, now 12 migrations.
