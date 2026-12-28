@@ -16,6 +16,8 @@ const ENTITY_LABELS: Record<AuditedEntity, string> = {
   CreditNote: 'Credit note',
   PaymentPromise: 'Payment promise',
   ImportBatch: 'Import',
+  BankBalanceSnapshot: 'Bank balance',
+  Commitment: 'Commitment',
   Customer: 'Customer',
   Vendor: 'Vendor',
   VendorInvoice: 'Vendor bill',

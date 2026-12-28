@@ -27,6 +27,8 @@ Every person in your company signs in with their own account and has one **role*
 | Download customers / invoices | ✅ | ✅ | ✅ | — | ✅ |
 | Download the collection list | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Download vendors / vendor bills / expenses | ✅ | ✅ | — | — | ✅ |
+| Cash today and commitments (see) / नकद | ✅ | ✅ | — | — | 👁 |
+| Enter bank balances; add or change commitments (salary, rent, EMI, GST/TDS) | ✅ | ✅ | — | — | — |
 | Import bills from Tally/Busy, undo an import / डेटा आयात | ✅ | ✅ | — | — | — |
 | Audit log (who changed money records) / ऑडिट लॉग | ✅ | — | — | — | — |
 | Team: add people, change roles, remove / टीम | ✅ | — | — | — | — |

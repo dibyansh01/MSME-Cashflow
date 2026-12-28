@@ -42,3 +42,4 @@
 - [low] GST figures include imported bills only through their (empty) GST, so they add nothing. Make reports say "excludes imported bills" when that matters. Found in P3-T1a.
 - [low] Imports: the 5,000-row limit is checked after an .xlsx is unpacked, so a small, highly compressed file could still use a lot of memory. Only signed-in Owner/Accounts users can upload. Add a streaming row count if uploads are ever opened wider. Found in P3-T1a review.
 - [low] Imports: no screen lists or forgets remembered column layouts; today choosing again ("Upload again and choose the columns") replaces one. Add Settings → Import layouts if owners ask — found in P3-T1b review.
+- [medium] Plan A2: hide the expense cost-accounting views (categories, per-vendor expense) now that commitments exist; keep expense data. Removes screens, so ask the owner — do with P4-T9 navigation. Found in P4-T1.

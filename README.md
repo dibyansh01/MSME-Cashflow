@@ -222,6 +222,12 @@ flowchart TD
 - **Passwords (P1-T7c):** people added by an Owner must choose their own password at first sign-in (until then only Change password opens); changing a password signs out every other device within about 5 minutes; sign-in errors don't reveal whether an email has an account.
 - **Organization required to sign in:** every user signs in to an organization they belong to (a `Membership`). An account with no membership is refused with a plain message ("Your account isn't linked to a company yet. Ask your owner to invite you."); there is no default organization. With several memberships, the oldest is used until an organization switcher exists.
 
+### 9a. Cash and commitments (forecast inputs)
+- **Routes:** `/cash`, `/cash/commitments/new`, `/cash/commitments/[id]`. See: Owner, Accounts, Viewer (`cashflow:view`); change: Owner, Accounts (`cash:manage`).
+- **Bank balance:** enter what each bank account shows (overdrafts as minus). **Cash today** = latest balance of each account, dated by the oldest; warns when older than 7 days.
+- **Commitments:** salary, rent, EMI, GST/TDS payments with a frequency (once, weekly, monthly, quarterly, yearly) and optional end date; next due date shown; month-end dates handled (31 Jan → 28 Feb → 31 Mar).
+- Guide: [docs/user-guide/cash.md](docs/user-guide/cash.md). Rules: [docs/domain/forecast.md](docs/domain/forecast.md).
+
 ### 10a. Import from Tally / Busy
 - **Routes:** `/imports`, `/imports/new`, `/imports/[id]`, `/imports/[id]/errors` (CSV). Owner and Accounts only (`data:import`).
 - Upload a Bills Receivable or Bills Payable export (.xlsx or .csv, up to 5 MB). Every line is previewed as Ready, Already imported, Skipped (advances) or To fix, with the total, before anything is saved.

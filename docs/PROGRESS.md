@@ -44,10 +44,10 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [x] P3-T4 Import UI: **part a done** 2026-12-12 (upload, preview with filters, import, discard, undo, error CSV, empty state with Tally steps; Owner/Accounts). **Part b done** 2026-12-12: the column-choosing step.
 - [-] P3-T5 LLM-assisted mapping
 
-## ⛔ Week-12 GO / NO-GO review (see playbook §6c) — [ ] decision recorded in DEVLOG
+## ⛔ Week-12 GO / NO-GO review (see playbook §6c) — [x] decision recorded in DEVLOG: **GO**, owner, 2026-12-28
 
 ## Phase 4 — Cash engine (weeks 12–17)
-- [ ] P4-T1 Bank balance + commitments
+- [x] P4-T1 Bank balance + commitments: **done** 2026-12-28 (bank balances per account, cash today with staleness, recurring commitments with next due date; migration `cash_position`). Hiding the old expense cost-accounting screens (plan A2) moves to P4-T9 navigation, where you decide what goes.
 - [ ] P4-T2 Customer payment-behaviour metrics
 - [ ] P4-T3 13-week forecast v1
 - [ ] P4-T4 Obligation clocks (43B(h), 180-day ITC) + year-end report **[HUMAN GATE: CA review]**
@@ -83,11 +83,20 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 - [ ] H6 Mystery-shop CredFlow, Recordent, Zoho Books Premium, Accountune — month 1
 - [ ] H7 Create WhatsApp Business account and templates — before P5-T2
 - [ ] H8 Payment gateway/billing account, domain, hosting — before P6-T1
-- [ ] H9 Week-12 go/no-go decision — week 12
+- [x] H9 Week-12 go/no-go decision — **GO** (owner, 2026-12-28)
 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-28: P4-T1 Bank balance and commitments (Phase 4 starts: GO decided by you)
+**What you get:** the two things the 13-week forecast starts from. Sidebar → **Overview → Cash & Commitments**.
+- **Bank balance:** enter what each bank account shows; tick *Overdrawn* for a CC/OD account. **Cash today** adds the latest balance of each account and warns when it is more than 7 days old. Example: HDFC ₹4,20,000 (27 Dec) and SBI CC overdrawn ₹1,50,000 (18 Dec) → ₹2,70,000 as on 18 Dec.
+- **Commitments:** salary, rent, loan EMI, GST and TDS payments (once, weekly, monthly, quarterly or yearly, with an optional last date). The list shows each one's next due date; the card shows the total due in the next 13 weeks. Rent on the 31st falls on 28 Feb, then 31 Mar again.
+- **Who:** Owner and Accounts enter and change; Viewer (your CA) sees; Sales and Collector don't. Every change is in the Audit Log.
+- **Database:** migration `cash_position` (two new tables, additive, rollback tested). A database test caught that new tables were getting edit/delete rights by default; the migration now removes the rights that aren't needed. **Production now has 12 pending migrations.**
+- **Checked:** 7 unit tests (month ends, leap years, long-ago starts, cash today) and 4 database tests.
+- **Not in this task:** hiding the old expense category screens (plan A2) — that is a navigation change for P4-T9, and you'll be asked first.
 
 ### 2026-12-12: P3-T1b Choose and remember columns
 **What you get:** files with unusual headings can be imported too.

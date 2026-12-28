@@ -40,6 +40,9 @@ export const PERMISSIONS = [
   "export:vendor-invoices",
   // Data: import Tally/Busy files (P3-T4): Owner, Accounts
   "data:import",
+  // Cash position (P4-T1): enter bank balances and commitments (salary, rent, EMI, tax).
+  // Seeing them uses "cashflow:view". Owner, Accounts.
+  "cash:manage",
   // Administration
   "audit:view",
   "team:manage",

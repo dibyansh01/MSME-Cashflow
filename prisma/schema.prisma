@@ -32,6 +32,8 @@ model Organization {
   auditLogs          AuditLog[]
   importBatches      ImportBatch[]
   importMappings     ImportMapping[]
+  bankBalances       BankBalanceSnapshot[]
+  commitments        Commitment[]
   importRows         ImportRow[]
 }
 
@@ -626,4 +628,67 @@ model ImportRow {
 
   @@index([organizationId])
   @@index([batchId, rowNumber])
+}
+
+/// P4-T1: what the bank said on a date. Append-only: a correction is a newer entry for the same
+/// account. Cash today = the latest entry of each account, summed (lib/domain/cashflow/cash.ts).
+model BankBalanceSnapshot {
+  id             String   @id @default(uuid())
+  organizationId String
+  /// The bank account, as the owner names it ("HDFC current"). Entries group by this label.
+  accountLabel   String
+  /// The date of the balance (statement or net-banking date).
+  asOf           DateTime @db.Date
+  /// Can be negative (overdraft / cash credit in use).
+  balance        Decimal  @db.Decimal(14, 2)
+  note           String?
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, accountLabel, asOf])
+}
+
+/// P4-T1: kinds of known outflows that aren't vendor bills.
+enum CommitmentKind {
+  SALARY
+  RENT
+  EMI
+  GST
+  TDS
+  OTHER
+}
+
+enum CommitmentFrequency {
+  ONCE
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+/// P4-T1: a known future payment (salary, rent, EMI, tax) for the forecast. Due dates are worked
+/// out from firstDueOn and frequency (lib/domain/cashflow/commitments.ts), never stored.
+model Commitment {
+  id             String              @id @default(uuid())
+  organizationId String
+  label          String
+  kind           CommitmentKind
+  amount         Decimal             @db.Decimal(14, 2)
+  frequency      CommitmentFrequency
+  /// The first (or only) due date; later dates repeat from it.
+  firstDueOn     DateTime            @db.Date
+  /// Last date it can fall due (inclusive). Null = no end.
+  endsOn         DateTime?           @db.Date
+  /// Stopped commitments stay for history but are left out of the forecast.
+  active         Boolean             @default(true)
+  notes          String?
+  createdById    String
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, active])
 }

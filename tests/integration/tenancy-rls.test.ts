@@ -75,6 +75,8 @@ const DELEGATES: Record<(typeof TENANT_MODELS)[number], string> = {
   ImportBatch: "importBatch",
   ImportRow: "importRow",
   ImportMapping: "importMapping",
+  BankBalanceSnapshot: "bankBalanceSnapshot",
+  Commitment: "commitment",
   Vendor: "vendor",
   ExpenseCategory: "expenseCategory",
   Expense: "expense",
@@ -145,6 +147,16 @@ async function seedOrg(db: Client, f: OrgFixture, name: string) {
      VALUES ($1, $2, 'CUSTOMER_OUTSTANDING', $3, '{"party": 0, "amount": 1}', 'it-user', now())`,
     [`${f.importRowId}-map`, f.orgId, `party|amount|${f.orgId}`]
   );
+  await db.query(
+    `INSERT INTO "BankBalanceSnapshot" (id, "organizationId", "accountLabel", "asOf", balance, "createdById")
+     VALUES ($1, $2, 'Main', '2026-12-01', 1000.00, 'it-user')`,
+    [`${f.importRowId}-bank`, f.orgId]
+  );
+  await db.query(
+    `INSERT INTO "Commitment" (id, "organizationId", label, kind, amount, frequency, "firstDueOn", "createdById", "updatedAt")
+     VALUES ($1, $2, 'Rent', 'RENT', 50000.00, 'MONTHLY', '2026-12-05', 'it-user', now())`,
+    [`${f.importRowId}-commit`, f.orgId]
+  );
   await db.query(`INSERT INTO "Vendor" (id, "organizationId", name) VALUES ($1, $2, $3)`, [
     f.vendorId,
     f.orgId,
@@ -194,6 +206,8 @@ async function removeOrg(db: Client, orgId: string) {
     "ImportRow",
     "ImportBatch",
     "ImportMapping",
+    "BankBalanceSnapshot",
+    "Commitment",
     "PaymentEntry",
     "FollowUp",
     "Invoice",

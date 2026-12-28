@@ -41,6 +41,7 @@ const MATRIX: Record<Permission, [boolean, boolean, boolean, boolean, boolean]> 
   "export:expenses": [true, true, false, false, true],
   "export:vendor-invoices": [true, true, false, false, true],
   "data:import": [true, true, false, false, false],
+  "cash:manage": [true, true, false, false, false],
   "audit:view": [true, false, false, false, false],
   "team:manage": [true, false, false, false, false],
   "account:password": [true, true, true, true, true],

@@ -33,7 +33,10 @@ All financial columns in PostgreSQL are typed as `DECIMAL(14,2)` to guarantee ze
    - **ImportRow:** a staged line: `rowNumber` (≥ 1), `status` enum `ImportRowStatus` (READY/DUPLICATE/SKIPPED/ERROR), `data` (JSONB, normalised values; amounts as text), `message`. Cascades with its batch.
    - `Customer`, `Vendor`, `Invoice`, `VendorInvoice` gain `importBatchId` (SET NULL). Bills also gain `externalRef`, with a unique index on `(organizationId, externalRef)`, so a bill is never imported twice.
    - Both tables have RLS. App role: SELECT, INSERT, UPDATE, DELETE.
-9. **Commitment:** Fixed outflows for salary, rent, EMI, and tax.
+9. **Cash position (P4-T1):**
+   - **BankBalanceSnapshot:** what the bank showed: `accountLabel` (1–60 chars, spaces tidied), `asOf` (date), `balance` Decimal(14,2) (negative = overdraft / cash credit in use), `note`, `createdById`. Append-only for editing: the app role has SELECT, INSERT, DELETE (a mistaken entry can be removed, audited) but no UPDATE. Cash today is computed (`lib/domain/cashflow/cash.ts`).
+   - **Commitment:** a known future payment that isn't a vendor bill: `label` (1–100), `kind` enum `CommitmentKind` (SALARY, RENT, EMI, GST, TDS, OTHER), `amount` (> 0), `frequency` enum `CommitmentFrequency` (ONCE, WEEKLY, MONTHLY, QUARTERLY, YEARLY), `firstDueOn`, `endsOn` (≥ firstDueOn, optional), `active`, `notes`. Due dates are computed, never stored (`lib/domain/cashflow/commitments.ts`). App role: SELECT, INSERT, UPDATE; never deleted (stopped instead).
+   - Both have RLS; every change is audited.
 10. **WeeklyPlan:** Persisted weekly cash outlook snapshots.
 11. **AuditLog (P1-T6):** Append-only record of money-affecting changes: `organizationId`, `actorId` (user id, no FK so history survives user removal), `entity` (`Invoice`, `PaymentEntry`, `VendorInvoice`, `VendorPayment`, `Expense`), `entityId`, `action` (enum `AuditAction`: `CREATE`/`UPDATE`/`DELETE`), `before`/`after` (JSONB; money stored as exact decimal strings), `at`. Indexed on `(organizationId, at)` and `(organizationId, entity, entityId)`. RLS-scoped like every tenant table; the app role has only `INSERT` and `SELECT`. Written by `writeAudit(tx, …)` in `lib/audit.ts`, always inside the transaction that makes the change.
 12. **LoginFailure (P1-T7a):** one row per failed sign-in: `emailHash`, `ipHash` (HMAC-SHA256 with `NEXTAUTH_SECRET`, never raw values), `createdAt`. **Not tenant data** (no `organizationId`, no RLS): used before sign-in. App role: `SELECT, INSERT, DELETE`. Rows older than a day are deleted as new failures arrive.
@@ -52,6 +55,8 @@ erDiagram
   ImportBatch ||--o{ ImportRow : "CASCADE"
   ImportBatch ||--o{ Invoice : "SET NULL"
   ImportBatch ||--o{ VendorInvoice : "SET NULL"
+  Organization ||--o{ BankBalanceSnapshot : has
+  Organization ||--o{ Commitment : has
 ```
 
 ## Multi-Tenant Indexing Standard (P1-T3)
@@ -66,4 +71,5 @@ Every tenant-scoped table has an index starting with `organizationId` to ensure 
 - `Expense`: `[organizationId]`, `[organizationId, expenseDate]`
 - `VendorInvoice`: `[organizationId]`, `[organizationId, vendorId]`, `[organizationId, dueDate]`
 - `VendorPayment`: `[organizationId]`, `[organizationId, vendorInvoiceId]`
+- `BankBalanceSnapshot`: `[organizationId, accountLabel, asOf]`; `Commitment`: `[organizationId, active]`
 

@@ -8,7 +8,7 @@ import path from "node:path";
 
 const ROOT = path.resolve(__dirname, "../..");
 const MONEY_MODELS =
-  "invoice|paymentEntry|receipt|receiptAllocation|adjustment|creditNote|vendorInvoice|vendorPayment|expense";
+  "invoice|paymentEntry|receipt|receiptAllocation|adjustment|creditNote|vendorInvoice|vendorPayment|expense|bankBalanceSnapshot|commitment";
 const WRITE =
   "create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany";
 const anyWrite = new RegExp(`\\b(\\w+)\\.(${MONEY_MODELS})\\.(${WRITE})\\(`, "g");
@@ -39,6 +39,7 @@ describe("money writes are audited", () => {
         "app/invoices/actions.ts",
         "lib/services/receiptService.ts",
         "lib/services/importService.ts",
+        "lib/services/cashService.ts",
         "app/vendor-invoices/[id]/payment/actions.ts",
         "app/vendor-invoices/actions.ts",
       ].sort()
