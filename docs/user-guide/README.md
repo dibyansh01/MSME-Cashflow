@@ -8,6 +8,7 @@ Documentation and workflows for MSME business owners, accounts teams, and collec
 - **[Promises to pay](promises.md)**: logging promises, kept / broken / open.
 - **[Receipts](receipts.md)**: one payment for several invoices, advances (money on account), TDS/discount/write-off and credit notes.
 - **[Cash and commitments](cash.md)**: bank balance, cash today, salary/rent/EMI/GST/TDS payments for the forecast.
+- **[Cash forecast](forecast.md)**: the next 13 weeks, expected and careful lines, when cash runs short, and what it assumes.
 - **[Import from Tally or Busy](imports.md)**: upload outstanding bills, check the preview, import, undo.
 
 ## Planned Guides

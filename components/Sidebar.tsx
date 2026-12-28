@@ -21,7 +21,8 @@ import {
     Wallet,
     Landmark,
     Handshake,
-    Upload
+    Upload,
+    TrendingUp
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { can, type Permission } from '@/lib/auth/permissions'
@@ -38,6 +39,7 @@ const navGroups = [
         title: 'Overview',
         items: [
             { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, permission: 'dashboard:view' as Permission },
+            { name: 'Cash Forecast', href: '/forecast', icon: TrendingUp, permission: 'cashflow:view' as Permission },
             { name: 'Cash & Commitments', href: '/cash', icon: Landmark, permission: 'cashflow:view' as Permission },
             { name: 'Cash Flow', href: '/cash-flow', icon: PieChart, permission: 'cashflow:view' as Permission },
             { name: 'GST Insights', href: '/gst-analytics', icon: FileText, permission: 'gst:view' as Permission },

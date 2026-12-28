@@ -1,6 +1,12 @@
 # DEVLOG.md — project diary (newest first)
 *Written by `/implement` (drafts) and `/end-of-day` (final). Plain language: what happened, what was decided, why.*
 
+## 2026-12-28 — P4-T3: forecast v1 (D4b–D4e)
+- Pure `buildForecast` + `expectedReceiptDate` + `applyPromises` + `forecastAssumptions`; reused cash.ts, commitments.ts `dueDatesBetween`, behaviour.ts, `listPromises` (`sinceDays: 0` = open ones, `short` = remaining), Recharts (no new dependency).
+- Decisions: careful line ignores promises (it is the "if things go wrong" line); promised amounts are capped at what is owed; commitments earlier this week are taken as paid; vendor bills at due date (protect-deadlines waits for CA-approved clocks); safety balance fixed at ₹0 until a setting exists.
+- The pilot tool's `tools/pilot/plan.ts` keeps its own simplified copy (throwaway, PX-T1); P4-T7 replaces it.
+- Guard test caught `dueDate < today` in the domain; switched to `diffDays`.
+
 ## 2026-12-28 — P4-T2: customer payment behaviour (D4a)
 - Pure `customerBehaviour` (median rounds up, nearest-rank P80 ≥ median, CUSTOMER→SEGMENT→ORG→DEFAULT, trend 3 vs 6, reliability ≥ 60% over ≥ 3). `lagLabel` for UI words.
 - Service loads the whole company once (pools need everyone even for one customer); settled = outstanding 0 with a non-opening receipt in the lookback; excluded in code: write-offs, any opening allocation. Settled date = max receipt date.
