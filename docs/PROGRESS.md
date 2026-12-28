@@ -48,7 +48,7 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 
 ## Phase 4 — Cash engine (weeks 12–17)
 - [x] P4-T1 Bank balance + commitments: **done** 2026-12-28 (bank balances per account, cash today with staleness, recurring commitments with next due date; migration `cash_position`). Hiding the old expense cost-accounting screens (plan A2) moves to P4-T9 navigation, where you decide what goes.
-- [ ] P4-T2 Customer payment-behaviour metrics
+- [x] P4-T2 Customer payment-behaviour metrics: **done** 2026-12-28 (median / slow-case days after due, trend, promise reliability, sample size, with segment → company → default fallbacks; shown as **How they pay** on the customer page). Computed on demand; a stored copy refreshed by a job waits for the scheduler (P4-T8) and only if needed.
 - [ ] P4-T3 13-week forecast v1
 - [ ] P4-T4 Obligation clocks (43B(h), 180-day ITC) + year-end report **[HUMAN GATE: CA review]**
 - [ ] P4-T5 Payables prioritisation
@@ -88,6 +88,13 @@ Task details live in `docs/DEVELOPMENT_PLAN.md`; **what changed in each task is 
 ---
 
 ## Change log (latest first): what each task changed, in plain language
+
+### 2026-12-28: P4-T2 Customer payment behaviour
+- **What you get:** each customer page has a **How they pay / भुगतान का तरीका** card: "Usually 10 days late · slow case 25 days late · Paying slower lately", what it is based on, and promises kept. The cash forecast (P4-T3, next) uses the same numbers.
+- **Rules** (worked example in `docs/domain/forecast.md`): fully paid invoices of the last 12 months, judged by the last receipt; write-offs and amounts paid before the app are left out. Fewer than 3 → same-segment customers, then all customers, then an assumption (+15 / +30 days).
+- **Changed:** `lib/domain/receivables/behaviour.ts` (new, pure), `lib/services/behaviourService.ts` (new), customer page. No migration.
+- **Tests:** unit 553 (+9), integration 178 (+2: what counts as a sample incl. TDS, segment pool, promise kept/broken, company isolation). Build OK; customer page checked in the browser build.
+- **Cross-review (Sonnet):** no blockers. Fixed: trend no longer depends on row order when several invoices settle on one day; a customer with no history shows "Assumed …" instead of "Usually …"; promise counts say "logged promises, last 6 months"; no forecast claims before the forecast exists; promises evaluated on the same date as the rest.
 
 ### 2026-12-28: P4-T1 Bank balance and commitments (Phase 4 starts: GO decided by you)
 **What you get:** the two things the 13-week forecast starts from. Sidebar → **Overview → Cash & Commitments**.
